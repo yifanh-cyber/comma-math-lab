@@ -1,0 +1,151 @@
+/* 能力分析頁 */
+(function () {
+  'use strict';
+  const { CURRICULUM, TOPIC_INDEX } = MathLab;
+  const P = MathLab.progress;
+  const U = MathLab.ui;
+
+  U.renderConsole('dash');
+  U.renderFoot();
+
+  // 預設只看自己這位太空人的年級；?g= 可切到其他年級，?g=all 看全部
+  const qg = U.param('g');
+  const viewAll = qg === 'all';
+  const myGrade = viewAll ? null : Number(qg) || P.getGrade() || null;
+  const pod = myGrade ? CURRICULUM.find((x) => x.grade === myGrade) : null;
+  const pods = pod ? [pod] : CURRICULUM;
+
+  if (pod) {
+    const rk = U.crewRank(pod.grade);
+    U.qs('#dashLede').textContent = `這是 ${pod.grade} 年級太空人的能力報告 —— 只統計 ${pod.code} ${pod.name}的模組。紅色區塊越滿，代表那個主題越穩定。`;
+    U.qs('#dashTitle').insertAdjacentHTML('beforebegin', `
+      <div class="grade-crew">
+        ${U.mascot({ size: 76, badge: pod.grade, rank: pod.grade, suit: U.crewSuit(pod.grade), title: `${pod.grade} 年級太空人` })}
+        <div>
+          <div class="gc-rank">${'●'.repeat(pod.grade)}　${rk.name}</div>
+          <div class="gc-sub mono">${pod.grade} 年級太空人 · ${pod.code} ${pod.name}</div>
+        </div>
+      </div>`);
+    U.qs('#radarTitle').textContent = `${pod.code} ${pod.name} 精熟度雷達`;
+    U.qs('#radarEyebrow').textContent = `RADAR / ${pod.en}`;
+  }
+  U.qs('#dashSwitch').innerHTML = CURRICULUM.map((x) =>
+    `<a href="dashboard.html?g=${x.grade}" class="${x.grade === myGrade ? 'on' : ''}">${x.code} ${x.grade}年級</a>`).join('')
+    + `<a href="dashboard.html?g=all" class="${viewAll ? 'on' : ''}">ALL 全部六艙</a>`;
+
+  function render() {
+    const ov = P.overall(), gst = pod ? P.gradeStat(pod.grade) : null;
+
+    // 本艙作答統計（只算這個年級的模組）
+    let at = ov.attempts, co = ov.correct, scope = '全部六艙';
+    if (pod) {
+      const ss = pod.topics.map((t) => P.topicStat(t.id));
+      at = ss.reduce((a, b) => a + b.attempts, 0);
+      co = ss.reduce((a, b) => a + b.correct, 0);
+      scope = `${pod.code} ${pod.name}`;
+    }
+    const acc = at ? Math.round((co / at) * 100) : 0;
+
+    U.qs('#topStats').innerHTML = [
+      ['RANK', ov.rank.name, `XP ${ov.xp}`],
+      ['STARS', gst ? `${gst.stars}<small> / ${gst.maxStars}</small>` : `${ov.stars}<small> / ${ov.maxStars}</small>`, `${scope}星數`],
+      ['ACCURACY', `${acc}<small>%</small>`, `作答 ${at} 題`],
+      ['MASTERY', `${gst ? gst.mastery : Math.round(CURRICULUM.reduce((a, g) => a + P.gradeStat(g.grade).mastery, 0) / CURRICULUM.length)}<small>%</small>`, '平均精熟'],
+      ['STREAK', `${ov.streak}<small> 天</small>`, '連續練習'],
+    ].map(([k, v, zh]) =>
+      `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div>
+       <div class="k" style="letter-spacing:0;text-transform:none">${zh}</div></div>`).join('');
+
+    /* 雷達圖 */
+    U.qs('#radarGrid').className = pod ? 'radar-grid solo' : 'radar-grid';
+    U.qs('#radarGrid').innerHTML = pods.map((g) => {
+      const st = P.gradeStat(g.grade);
+      const data = g.topics.map((t) => {
+        const s = P.topicStat(t.id);
+        return { label: t.name.length > 5 ? t.name.slice(0, 4) : t.name, value: s.attempts ? s.mastery : 0 };
+      });
+      return `<div class="radar-card">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+          <div><h4>${g.code} ${U.esc(g.name)}</h4><div class="sub">${g.grade}年級 · ${g.en}</div></div>
+          <div class="mono" style="font-size:18px;font-weight:700;color:${st.mastery >= 60 ? 'var(--red)' : 'var(--txt-dim)'}">${st.mastery}%</div>
+        </div>
+        ${U.radar(data)}
+        <div style="margin-top:10px">${U.segBar(st.stars, st.maxStars)}</div>
+        <div class="mono" style="display:flex;justify-content:space-between;font-size:10px;color:var(--txt-dim);margin-top:6px">
+          <span>${st.stars}/${st.maxStars}★</span><a href="grade.html?g=${g.grade}" style="color:var(--red)">進入學習艙 →</a>
+        </div>
+      </div>`;
+    }).join('');
+
+    /* 弱項排序 */
+    const ids = pod ? pod.topics.map((t) => t.id) : Object.keys(TOPIC_INDEX);
+    const ranked = ids.map((id) => {
+      const s = P.topicStat(id);
+      const t = TOPIC_INDEX[id];
+      return { id, t, s, score: s.attempts === 0 ? -1 : s.mastery };
+    });
+    const played = ranked.filter((x) => x.s.attempts > 0).sort((a, b) => a.s.mastery - b.s.mastery).slice(0, 10);
+    U.qs('#weakList').innerHTML = played.length
+      ? `<div class="bars">${played.map((x) => `
+          <div class="bar-row">
+            <a class="nm" href="play.html?t=${x.id}" title="${U.esc(x.t.name)}">${x.t.code} ${U.esc(x.t.name)}</a>
+            <div class="meter"><span style="width:${x.s.mastery}%"></span></div>
+            <span class="pct">${x.s.mastery}%</span>
+          </div>`).join('')}</div>
+        <p class="mono muted" style="font-size:11px;letter-spacing:.1em;margin:16px 0 0">點模組名稱可直接開始練習</p>`
+      : `<div class="empty"><span class="mono">NO DATA</span>${pod ? `${pod.code} ${pod.name}還沒有作答紀錄，先完成一組任務。` : '還沒有作答紀錄，先去任一個學習艙完成一組任務。'}
+         <div style="margin-top:14px"><a class="btn btn-primary btn-sm" href="grade.html?g=${pod ? pod.grade : 1}">前往 ${pod ? pod.code + ' ' + pod.name : 'L1 啟航艙'}</a></div></div>`;
+
+    /* 最近紀錄 */
+    const inScope = (id) => !pod || ids.includes(id);
+    const log = P.log.filter((l) => inScope(l.topicId));
+    U.qs('#logList').innerHTML = log.length
+      ? log.slice(0, 8).map((l) => {
+        const t = TOPIC_INDEX[l.topicId];
+        const d = new Date(l.ts);
+        return `<div class="task-item">
+          <span class="task-main"><b>${t ? U.esc(t.name) : l.topicId}</b>
+            <span>${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${l.correct}/${l.total}</span>
+          </span>${U.starStr(l.stars)}</div>`;
+      }).join('')
+      : '<div class="empty"><span class="mono">EMPTY</span>尚無任務紀錄</div>';
+
+    /* 錯題本 */
+    const wrong = P.wrong.filter((w) => inScope(w.topicId));
+    U.qs('#wrongList').innerHTML = wrong.length
+      ? `<div class="review-list" style="margin-top:0">${wrong.slice(0, 30).map((w) => {
+        const t = TOPIC_INDEX[w.topicId];
+        return `<div class="review-item">
+          <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+            <div style="flex:1;min-width:0">
+              <span class="tag">${t ? t.code + ' ' + U.esc(t.name) : w.topicId}</span>
+              <div class="rq" style="margin-top:8px">${w.prompt}</div>
+              <div class="ra">正確答案：<b style="color:var(--red)">${U.esc(w.answer)}</b></div>
+              ${w.solution ? `<div class="ra">${w.solution}</div>` : ''}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+              <a class="btn btn-sm btn-primary" href="play.html?t=${w.topicId}">重練</a>
+              <button class="btn btn-sm btn-ghost" data-del="${w.ts}">已學會</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('')}</div>`
+      : `<div class="card bracket empty"><span class="mono">CLEAN</span>錯題本是空的 —— 保持下去。</div>`;
+
+    U.qsa('[data-del]').forEach((b) => b.addEventListener('click', () => {
+      P.removeWrong(Number(b.dataset.del));
+      U.toast('已從錯題本移除');
+      render();
+    }));
+  }
+
+  U.qs('#resetBtn').addEventListener('click', () => {
+    if (confirm('確定要清除這台裝置上的全部學習進度嗎？此動作無法復原。')) {
+      P.resetAll();
+      U.toast('進度已清除');
+      render();
+    }
+  });
+
+  render();
+})();

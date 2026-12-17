@@ -1,0 +1,2002 @@
+/* 逗點 AI 數學實驗室 — 題目生成引擎
+ * 所有題目由演算法即時生成，無題庫檔案。
+ * 題目物件格式：
+ *   { type:'num'|'mc'|'frac', prompt, answer, choices?, unit?, hint, solution }
+ */
+(function (global) {
+  'use strict';
+
+  /* ---------- 基礎工具 ---------- */
+  const R = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+  const pick = (arr) => arr[R(0, arr.length - 1)];
+  const shuffle = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = R(0, i);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const gcd = (a, b) => (b ? gcd(b, Math.abs(a % b)) : Math.abs(a));
+  const lcm = (a, b) => (a / gcd(a, b)) * b;
+  const round = (n, p = 2) => Math.round(n * 10 ** p) / 10 ** p;
+
+  /** 分數排版 */
+  const F = (n, d, whole) => {
+    const w = whole ? `<b class="mix">${whole}</b>` : '';
+    return `${w}<span class="frac"><i>${n}</i><i>${d}</i></span>`;
+  };
+  const reduce = (n, d) => {
+    const g = gcd(n, d) || 1;
+    return [n / g, d / g];
+  };
+
+  /* ---------- 題目建構子 ---------- */
+  const numQ = (prompt, answer, o = {}) =>
+    Object.assign({ type: 'num', prompt, answer: round(answer, 4) }, o);
+  const fracQ = (prompt, n, d, o = {}) =>
+    Object.assign({ type: 'frac', prompt, answer: { n, d } }, o);
+  const mcQ = (prompt, choices, answerIndex, o = {}) =>
+    Object.assign({ type: 'mc', prompt, choices, answer: answerIndex }, o);
+
+  /** 由正解衍生四個選項（數字型） */
+  function mcFromNumber(prompt, answer, o = {}) {
+    const span = o.span || Math.max(2, Math.round(Math.abs(answer) * 0.25));
+    const set = new Set([answer]);
+    let guard = 0;
+    while (set.size < 4 && guard++ < 200) {
+      let v = answer + R(-span, span);
+      if (v === answer) continue;
+      if (o.min !== undefined && v < o.min) continue;
+      set.add(round(v, 2));
+    }
+    const list = shuffle([...set]);
+    return mcQ(prompt, list.map((v) => String(v)), list.indexOf(answer), o);
+  }
+
+  /** 文字型選擇題：自動去重、補齊、定位正解 */
+  function mcText(prompt, correct, wrongs, o = {}) {
+    const list = [correct];
+    wrongs.forEach((w) => { if (w !== correct && !list.includes(w)) list.push(w); });
+    if (list.length < 3) return null;
+    const final = shuffle(list.slice(0, 4));
+    return mcQ(prompt, final, final.indexOf(correct), o);
+  }
+
+  const 中文數 = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  const 名字 = ['小安', '阿哲', '欣妤', '宥辰', '子涵', '柏睿', '采薇', '品瑄', '昊軒', '語彤'];
+  const 物品 = ['貼紙', '積木', '彈珠', '鉛筆', '餅乾', '卡片', '橡皮擦', '氣球'];
+
+  /* ---------- 情境包裝 ----------
+   * 同一道算式換上不同生活場景，避免一組任務裡十題長得一模一樣。
+   * story(op, a, b) → { p: 題幹, u: 單位 }
+   */
+  const 場景 = {
+    add: [
+      () => { const n = pick(名字), t = pick(物品); return { u: '個', p: `${n}原本有 {a} 個${t}，又得到 {b} 個。<br>現在一共有幾個${t}？` }; },
+      () => ({ u: '本', p: `書架上層有 {a} 本書，下層有 {b} 本書。<br>兩層合起來一共幾本書？` }),
+      () => ({ u: '元', p: `${pick(名字)}存了 {a} 元，媽媽再給他 {b} 元。<br>現在一共有多少錢？` }),
+      () => ({ u: '人', p: `操場上原本有 {a} 人，又跑來 {b} 人。<br>操場上現在有幾人？` }),
+      () => ({ u: '下', p: `${pick(名字)}昨天跳繩 {a} 下，今天跳 {b} 下。<br>兩天一共跳幾下？` }),
+      () => ({ u: '顆', p: `果園上午採了 {a} 顆蘋果，下午又採了 {b} 顆。<br>這一天總共採了幾顆？` }),
+      () => ({ u: '輛', p: `停車場早上停了 {a} 輛車，中午又開進 {b} 輛。<br>現在停車場有幾輛車？` }),
+      () => ({ u: '張', p: `${pick(名字)}做了 {a} 張卡片，同學又幫他做 {b} 張。<br>一共完成幾張卡片？` }),
+      () => ({ u: '', p: `比 {a} 多 {b} 的數是多少？` }),
+      () => ({ u: '', p: `<u>？</u> − {b} = {a}` }),
+      () => ({ u: '', p: `{a} + {b} = ?` }),
+    ],
+    sub: [
+      () => { const t = pick(物品); return { u: '個', p: `盤子裡有 {a} 個${t}，被拿走 {b} 個。<br>還剩下幾個${t}？` }; },
+      () => ({ u: '元', p: `${pick(名字)}帶了 {a} 元去買文具，花掉 {b} 元。<br>還剩下多少錢？` }),
+      () => ({ u: '人', p: `公車上原本有 {a} 人，到站下車 {b} 人。<br>車上還剩幾人？` }),
+      () => ({ u: '頁', p: `一本書有 {a} 頁，${pick(名字)}已經看了 {b} 頁。<br>還有幾頁沒看？` }),
+      () => ({ u: '公分', p: `一條繩子長 {a} 公分，剪掉 {b} 公分。<br>剩下的繩子有幾公分？` }),
+      () => ({ u: '顆', p: `樹上有 {a} 顆果實，掉下來 {b} 顆。<br>樹上還有幾顆？` }),
+      () => ({ u: '張', p: `${pick(名字)}有 {a} 張貼紙，送給妹妹 {b} 張。<br>自己還留下幾張？` }),
+      () => ({ u: '', p: `{a} 比 {b} 多多少？` }),
+      () => ({ u: '', p: `比 {a} 少 {b} 的數是多少？` }),
+      () => ({ u: '', p: `{b} + <u>？</u> = {a}` }),
+      () => ({ u: '', p: `{a} − {b} = ?` }),
+    ],
+    mul: [
+      () => { const t = pick(物品); return { u: '個', p: `一盒有 {b} 個${t}，買了 {a} 盒。<br>一共有幾個${t}？` }; },
+      () => ({ u: '元', p: `一包餅乾 {b} 元，${pick(名字)}買了 {a} 包。<br>一共要付多少錢？` }),
+      () => ({ u: '人', p: `每一排坐 {b} 人，教室裡排了 {a} 排。<br>一共可以坐幾人？` }),
+      () => ({ u: '頁', p: `${pick(名字)}每天讀 {b} 頁書，連讀 {a} 天。<br>總共讀了幾頁？` }),
+      () => ({ u: '瓶', p: `一箱飲料有 {b} 瓶，搬來 {a} 箱。<br>一共有幾瓶？` }),
+      () => ({ u: '顆', p: `每袋裝 {b} 顆水果，裝滿 {a} 袋。<br>一共裝了幾顆？` }),
+      () => ({ u: '公分', p: `一步跨 {b} 公分，連走 {a} 步。<br>一共走了幾公分？` }),
+      () => ({ u: '', p: `{a} 的 {b} 倍是多少？` }),
+      () => ({ u: '', p: `{a} × {b} = ?` }),
+    ],
+    div: [
+      () => { const t = pick(物品); return { u: '個', p: `{a} 個${t}平分給 {b} 個人。<br>每人可以分到幾個？` }; },
+      () => ({ u: '元', p: `{a} 元要平分給 {b} 個小朋友。<br>每人可以拿到多少錢？` }),
+      () => ({ u: '袋', p: `有 {a} 顆糖果，每 {b} 顆裝成一袋。<br>可以裝成幾袋？` }),
+      () => ({ u: '人', p: `{a} 位同學平均分成 {b} 組。<br>每一組有幾人？` }),
+      () => ({ u: '公分', p: `一條 {a} 公分的緞帶剪成 {b} 段一樣長。<br>每段是幾公分？` }),
+      () => ({ u: '排', p: `{a} 張椅子排成每排 {b} 張。<br>一共可以排成幾排？` }),
+      () => ({ u: '', p: `{a} 是 {b} 的幾倍？` }),
+      () => ({ u: '', p: `{b} × <u>？</u> = {a}` }),
+      () => ({ u: '', p: `{a} ÷ {b} = ?` }),
+    ],
+    /* 小數／分數可用的連續量情境 */
+    qAdd: [
+      () => ({ u: '公斤', p: `一袋米重 {a} 公斤，另一袋重 {b} 公斤。<br>兩袋合起來重幾公斤？` }),
+      () => ({ u: '公尺', p: `${pick(名字)}第一次跳遠 {a} 公尺，第二次多跳 {b} 公尺。<br>第二次跳了幾公尺？` }),
+      () => ({ u: '公升', p: `水桶裡原有 {a} 公升的水，再倒入 {b} 公升。<br>現在有幾公升？` }),
+      () => ({ u: '元', p: `${pick(名字)}買文具花了 {a} 元，買點心花了 {b} 元。<br>一共花了多少錢？` }),
+      () => ({ u: '公里', p: `上午走了 {a} 公里，下午再走 {b} 公里。<br>這一天共走幾公里？` }),
+      () => ({ u: '小時', p: `${pick(名字)}昨天讀書 {a} 小時，今天讀 {b} 小時。<br>兩天共讀幾小時？` }),
+      () => ({ u: '', p: `比 {a} 多 {b} 的數是多少？` }),
+      () => ({ u: '', p: `{a} + {b} = ?` }),
+    ],
+    qSub: [
+      () => ({ u: '公斤', p: `一箱水果連箱重 {a} 公斤，空箱重 {b} 公斤。<br>水果本身重幾公斤？` }),
+      () => ({ u: '公尺', p: `一條繩子長 {a} 公尺，用掉 {b} 公尺。<br>還剩幾公尺？` }),
+      () => ({ u: '公升', p: `油桶裡有 {a} 公升的油，倒出 {b} 公升。<br>桶裡還剩幾公升？` }),
+      () => ({ u: '元', p: `${pick(名字)}有 {a} 元，付了 {b} 元。<br>還剩多少錢？` }),
+      () => ({ u: '公里', p: `全程 {a} 公里，已經走了 {b} 公里。<br>還有幾公里沒走？` }),
+      () => ({ u: '', p: `{a} 比 {b} 多多少？` }),
+      () => ({ u: '', p: `{a} − {b} = ?` }),
+    ],
+    qMul: [
+      () => ({ u: '公斤', p: `一包糖重 {a} 公斤，買了 {b} 包。<br>一共重幾公斤？` }),
+      () => ({ u: '公尺', p: `一段緞帶長 {a} 公尺，接了 {b} 段一樣長的。<br>全長是幾公尺？` }),
+      () => ({ u: '元', p: `一公斤蘋果 {a} 元，買 {b} 公斤。<br>要付多少錢？` }),
+      () => ({ u: '公升', p: `一瓶果汁 {a} 公升，共有 {b} 瓶。<br>一共是幾公升？` }),
+      () => ({ u: '', p: `{a} 的 {b} 倍是多少？` }),
+      () => ({ u: '', p: `{b} 個 {a} 相加是多少？` }),
+      () => ({ u: '', p: `{a} × {b} = ?` }),
+    ],
+    qDiv: [
+      () => ({ u: '公斤', p: `{a} 公斤的米平分裝成 {b} 袋。<br>每袋是幾公斤？` }),
+      () => ({ u: '公尺', p: `{a} 公尺的繩子剪成 {b} 段一樣長。<br>每段幾公尺？` }),
+      () => ({ u: '元', p: `{a} 元平分給 {b} 個人。<br>每人可以拿到多少錢？` }),
+      () => ({ u: '公升', p: `{a} 公升的水平分倒入 {b} 個瓶子。<br>每瓶是幾公升？` }),
+      () => ({ u: '', p: `{a} 裡面有幾個 {b}？` }),
+      () => ({ u: '', p: `{b} × <u>？</u> = {a}` }),
+      () => ({ u: '', p: `{a} ÷ {b} = ?` }),
+    ],
+    /* 分數乘分數：「a 的 b」句型 */
+    fracOf: [
+      () => ({ u: '公斤', p: `一袋米重 {a} 公斤，用掉其中的 {b}。<br>用掉幾公斤？` }),
+      () => ({ u: '公尺', p: `緞帶長 {a} 公尺，剪下它的 {b}。<br>剪下的部分是幾公尺？` }),
+      () => ({ u: '公升', p: `水壺裡有 {a} 公升的水，倒出其中的 {b}。<br>倒出幾公升？` }),
+      () => ({ u: '', p: `{a} 的 {b} 是多少？` }),
+      () => ({ u: '', p: `求 {a} 與 {b} 的乘積。` }),
+      () => ({ u: '', p: `{a} × {b} = ?` }),
+    ],
+    /* 分數除分數：包含除句型 */
+    fracBy: [
+      () => ({ u: '段', p: `一條 {a} 公尺的繩子，每 {b} 公尺剪成一段。<br>可以剪成幾段？` }),
+      () => ({ u: '瓶', p: `{a} 公升的果汁，每瓶裝 {b} 公升。<br>可以裝滿幾瓶？` }),
+      () => ({ u: '包', p: `{a} 公斤的麵粉，每包裝 {b} 公斤。<br>可以裝成幾包？` }),
+      () => ({ u: '', p: `{a} 裡面有幾個 {b}？` }),
+      () => ({ u: '', p: `{a} 是 {b} 的幾倍？` }),
+      () => ({ u: '', p: `{b} × <u>？</u> = {a}` }),
+      () => ({ u: '', p: `{a} ÷ {b} = ?` }),
+    ],
+  };
+
+  /** 取一個情境並代入數字。bare 為 true 時固定回傳裸算式。 */
+  function story(op, a, b, bare) {
+    const bank = 場景[op];
+    const s = bare ? bank[bank.length - 1]() : pick(bank)();
+    return { p: s.p.replace(/\{a\}/g, a).replace(/\{b\}/g, b), u: s.u };
+  }
+
+  /** 題幹骨架：抽掉標籤與數字，用來判斷兩題是不是同一個模板 */
+  const skeleton = (p) => String(p).replace(/<[^>]*>/g, '').replace(/\d+([.,]\d+)?/g, '#');
+
+  /* =========================================================
+   *  一年級
+   * ========================================================= */
+  const G1 = {
+    'g1-count': (lv) => {
+      const mode = pick(['more', 'order', 'tens']);
+      if (mode === 'more') {
+        const a = R(5, 10 + lv * 5), b = R(5, 10 + lv * 5);
+        if (a === b) return G1['g1-count'](lv);
+        const thing = pick(物品);
+        return mcQ(
+          `${名字[0]}有 <b>${a}</b> 個${thing}，${名字[1]}有 <b>${b}</b> 個${thing}。<br>誰的${thing}比較多？`,
+          [名字[0], 名字[1], '一樣多'],
+          a > b ? 0 : 1,
+          { hint: '把兩個數字排排看，大的那個比較多。', solution: `${a} ${a > b ? '>' : '<'} ${b}` }
+        );
+      }
+      if (mode === 'order') {
+        const start = R(1, 20 - 4);
+        const step = lv >= 2 ? pick([1, 2]) : 1;
+        const seq = [start, start + step, start + step * 2, start + step * 3];
+        const miss = R(1, 3);
+        const shown = seq.map((v, i) => (i === miss ? '<u>？</u>' : v)).join('　,　');
+        return numQ(`按照規律填出空格的數：<br><span class="seq">${shown}</span>`, seq[miss], {
+          hint: `每次都增加 ${step}。`,
+          solution: `${seq.join(' → ')}`,
+        });
+      }
+      const t = R(1, 9), o = R(0, 9);
+      return numQ(`${t} 個十和 ${o} 個一合起來是多少？`, t * 10 + o, {
+        hint: '十位放十的個數，個位放一的個數。',
+        solution: `${t} 個十 = ${t * 10}，再加 ${o} 就是 ${t * 10 + o}`,
+      });
+    },
+
+    'g1-add': (lv) => {
+      const max = lv === 1 ? 10 : lv === 2 ? 18 : 20;
+      const a = R(1, max - 1);
+      const b = R(1, max - a);
+      const story = Math.random() < 0.45;
+      const sum = a + b;
+      if (story) {
+        const [n1] = shuffle(名字);
+        const th = pick(物品);
+        return numQ(`${n1}原本有 ${a} 個${th}，老師又給他 ${b} 個。<br>現在一共有幾個${th}？`, sum, {
+          unit: '個',
+          hint: '原有的加上新得到的。',
+          solution: `${a} + ${b} = ${sum}`,
+        });
+      }
+      return numQ(`${a} + ${b} = ?`, sum, {
+        hint: a + b > 10 ? '先把其中一個數湊成 10，再加剩下的。' : '用數數或手指幫忙。',
+        solution: `${a} + ${b} = ${sum}`,
+      });
+    },
+
+    'g1-sub': (lv) => {
+      const max = lv === 1 ? 10 : 20;
+      const a = R(3, max);
+      const b = R(1, a - 1);
+      const diff = a - b;
+      if (Math.random() < 0.45) {
+        const th = pick(物品);
+        return numQ(`盤子裡有 ${a} 個${th}，被吃掉 ${b} 個。<br>還剩下幾個${th}？`, diff, {
+          unit: '個',
+          hint: '原有的減去被拿走的。',
+          solution: `${a} − ${b} = ${diff}`,
+        });
+      }
+      return numQ(`${a} − ${b} = ?`, diff, {
+        hint: '可以從大的數往下數。',
+        solution: `${a} − ${b} = ${diff}`,
+      });
+    },
+
+    'g1-compare': (lv) => {
+      const big = lv >= 2 ? 20 : 10;
+      let a = R(1, big), b = R(1, big);
+      if (lv === 3 && Math.random() < 0.5) {
+        const x = R(1, 9), y = R(1, 9);
+        a = x + y;
+        const prompt = `比比看，<b>${x} + ${y}</b> 和 <b>${b}</b> 哪個大？`;
+        return mcQ(prompt, ['>', '=', '<'], a > b ? 0 : a === b ? 1 : 2, {
+          hint: `先算出 ${x} + ${y} = ${a}，再和 ${b} 比。`,
+          solution: `${a} ${a > b ? '>' : a === b ? '=' : '<'} ${b}`,
+        });
+      }
+      const mode = R(1, 4);
+      if (mode === 2) {
+        const c = R(1, big);
+        const nums = shuffle([a, b, c]);
+        const mx = Math.max(a, b, c);
+        const opts = nums.map(String);
+        return mcQ(`下面哪一個數<b>最大</b>？<br><span class="big-eq">${nums.join('　')}</span>`,
+          opts, opts.indexOf(String(mx)), {
+            hint: '先比十位，十位一樣再比個位。',
+            solution: `${mx} 是三個數裡最大的。`,
+          });
+      }
+      if (mode === 3) {
+        const n1 = pick(名字), t = pick(物品);
+        let n2 = pick(名字);
+        while (n2 === n1) n2 = pick(名字);
+        if (a === b) b = a + 1 <= big ? a + 1 : a - 1;
+        const more = a > b ? n1 : n2;
+        const opts = shuffle([n1, n2]);
+        return mcQ(`${n1}有 ${a} 個${t}，${n2}有 ${b} 個${t}。<br>誰的${t}比較多？`,
+          opts, opts.indexOf(more), {
+            hint: `比比看 ${a} 和 ${b} 哪個大。`,
+            solution: `${Math.max(a, b)} > ${Math.min(a, b)}，所以是${more}。`,
+          });
+      }
+      if (mode === 4) {
+        const c = R(1, big);
+        const sorted = [...new Set([a, b, c])].sort((x, y) => x - y);
+        if (sorted.length === 3) {
+          const right = sorted.join(' < ');
+          const wrongs = [
+            [...sorted].reverse().join(' < '),
+            [sorted[1], sorted[0], sorted[2]].join(' < '),
+            [sorted[0], sorted[2], sorted[1]].join(' < '),
+          ];
+          return mcText(`${a}、${b}、${c} 由小到大排，哪一個正確？`, right, wrongs, {
+            hint: '先找出最小的數放在最前面。',
+            solution: right,
+          });
+        }
+      }
+      return mcQ(`在中間填入符號：<br><span class="big-eq">${a} ◯ ${b}</span>`, ['>', '=', '<'],
+        a > b ? 0 : a === b ? 1 : 2, {
+          hint: '開口永遠對著大的數。',
+          solution: `${a} ${a > b ? '>' : a === b ? '=' : '<'} ${b}`,
+        });
+    },
+
+    'g1-shape': (lv) => {
+      const shapes = [
+        { n: '三角形', edge: 3, corner: 3 },
+        { n: '正方形', edge: 4, corner: 4 },
+        { n: '長方形', edge: 4, corner: 4 },
+        { n: '五邊形', edge: 5, corner: 5 },
+        { n: '六邊形', edge: 6, corner: 6 },
+      ];
+      const s = pick(shapes);
+      const askEdge = Math.random() < 0.5;
+      if (lv >= 2 && Math.random() < 0.4) {
+        const opts = shuffle(['圓形', '三角形', '正方形', '球']);
+        const ans = '圓形';
+        return mcQ('下面哪一個圖形<b>沒有角</b>？', opts, opts.indexOf(ans), {
+          hint: '想想看哪個圖形摸起來滑滑的、沒有尖尖的地方。',
+          solution: '圓形沒有邊也沒有角。',
+        });
+      }
+      return mcFromNumber(`${s.n}有幾${askEdge ? '個邊' : '個角'}？`, askEdge ? s.edge : s.corner, {
+        span: 3, min: 1,
+        hint: '數數看圖形的邊線（或尖角）。',
+        solution: `${s.n}有 ${s.edge} 個邊、${s.corner} 個角。`,
+      });
+    },
+
+    'g1-time': (lv) => {
+      const h = R(1, 12);
+      const next = (h % 12) + 1;
+      const prev = h === 1 ? 12 : h - 1;
+      const half = lv >= 2 && Math.random() < 0.5;
+      if (Math.random() < 0.5) {
+        const label = half ? `${h} 點半` : `${h} 點整`;
+        return mcText(
+          `時鐘的<b>短針</b>指在 ${half ? `${h} 和 ${next} 的中間` : h}，<b>長針</b>指在 ${half ? 6 : 12}。<br>現在是幾點？`,
+          label,
+          [`${next} 點${half ? '半' : '整'}`, `${h} 點${half ? '整' : '半'}`, `${prev} 點${half ? '半' : '整'}`],
+          { hint: '長針指 12 是整點，指 6 是半點。', solution: `現在是 ${label}。` }
+        );
+      }
+      const add = half ? 30 : 60;
+      const target = half ? `${h} 點半` : `${next} 點整`;
+      return mcText(
+        `現在是 ${h} 點整，再過 ${add} 分鐘是幾點？`,
+        target,
+        [`${h} 點${half ? '整' : '半'}`, `${next} 點半`, `${prev} 點整`],
+        { hint: '30 分鐘是半小時，60 分鐘是 1 小時。', solution: `答案是 ${target}。` }
+      );
+    },
+
+    'g1-bond': (lv) => {
+      const base = lv === 1 ? 10 : pick([10, 20]);
+      const a = R(1, base - 1);
+      const b = base - a;
+      const mode = R(1, 6);
+      if (mode === 1) {
+        return numQ(`${a} 和幾合起來是 ${base}？`, b, {
+          hint: `從 ${a} 開始往上數到 ${base}。`, solution: `${a} + ${b} = ${base}`,
+        });
+      }
+      if (mode === 2) {
+        return numQ(`${a} + <u>？</u> = ${base}`, b, {
+          hint: `${base} 減掉 ${a} 就是答案。`, solution: `${base} − ${a} = ${b}`,
+        });
+      }
+      if (mode === 3) {
+        const t = pick(物品);
+        return numQ(`盒子裡要放 ${base} 個${t}，已經放了 ${a} 個。<br>還要再放幾個才會滿？`, b, {
+          unit: '個', hint: `${base} − ${a}。`, solution: `${base} − ${a} = ${b}`,
+        });
+      }
+      if (mode === 4) {
+        const c = R(1, base - 1);
+        return numQ(`把 ${base} 分成兩堆，一堆有 ${c} 個，<br>另一堆有幾個？`, base - c, {
+          unit: '個', hint: '兩堆合起來要等於全部。', solution: `${base} − ${c} = ${base - c}`,
+        });
+      }
+      if (mode === 5) {
+        const opts = shuffle([`${a} 和 ${b}`, `${a} 和 ${b + 1}`, `${a + 1} 和 ${b + 1}`, `${a} 和 ${Math.max(1, b - 1)}`]);
+        return mcQ(`哪一組合起來剛好是 ${base}？`, opts, opts.indexOf(`${a} 和 ${b}`), {
+          hint: '一組一組加加看。', solution: `${a} + ${b} = ${base}`,
+        });
+      }
+      const x = R(1, base - 1);
+      return numQ(`${base} − <u>？</u> = ${x}`, base - x, {
+        hint: `想想 ${x} 再加上多少會變成 ${base}。`, solution: `${base} − ${base - x} = ${x}`,
+      });
+    },
+
+    'g1-ordinal': (lv) => {
+      const n = lv === 1 ? R(5, 8) : R(8, 12);
+      const k = R(2, n - 1);
+      const mode = R(1, 5);
+      const who = pick(名字);
+      if (mode === 1) {
+        return numQ(`${n} 個人排成一排，${who}從前面數過來是第 ${k} 個。<br>從後面數過來他是第幾個？`, n - k + 1, {
+          unit: '個', hint: `前面 ${k - 1} 個人，他自己 1 個，剩下的在後面。`,
+          solution: `${n} − ${k} + 1 = ${n - k + 1}`,
+        });
+      }
+      if (mode === 2) {
+        return numQ(`排隊時，${who}的前面有 ${k} 個人，後面有 ${n - k - 1} 個人。<br>這一排一共有幾個人？`, n, {
+          unit: '人', hint: '別忘了把他自己也算進去。',
+          solution: `${k} + 1 + ${n - k - 1} = ${n}`,
+        });
+      }
+      if (mode === 3) {
+        const j = R(1, k - 1);
+        let other = pick(名字);
+        while (other === who) other = pick(名字);
+        return numQ(`${who}是第 ${k} 個，${other}是第 ${j} 個。<br>他們中間隔了幾個人？`, k - j - 1, {
+          unit: '人', hint: '把兩個人自己扣掉。', solution: `${k} − ${j} − 1 = ${k - j - 1}`,
+        });
+      }
+      if (mode === 4) {
+        const t = pick(物品);
+        return numQ(`${n} 個${t}排成一列，從左邊數第 ${k} 個做記號。<br>這個記號右邊還有幾個${t}？`, n - k, {
+          unit: '個', hint: `全部扣掉前面 ${k} 個。`, solution: `${n} − ${k} = ${n - k}`,
+        });
+      }
+      const opts = shuffle([`第 ${k} 個`, `${k} 個`, `第 ${k + 1} 個`, `${n} 個`]);
+      return mcQ(`「從前面數過來，他排在 ${k} 號的位置」<br>要怎麼說才正確？`, opts, opts.indexOf(`第 ${k} 個`), {
+        hint: '「幾個」是數量，「第幾個」是順序。',
+        solution: '表示順序要用「第 ⋯ 個」。',
+      });
+    },
+  };
+
+  /* =========================================================
+   *  二年級
+   * ========================================================= */
+  const G2 = {
+    'g2-add2': (lv) => {
+      const a = R(lv === 1 ? 10 : 20, lv === 3 ? 89 : 69);
+      const bMax = Math.max(10, Math.min(lv === 3 ? 99 : 50, 99 - a));
+      const b = R(10, bMax);
+      const sum = a + b;
+      const carry = (a % 10) + (b % 10) >= 10;
+      const s = story('add', a, b, lv === 1 && Math.random() < 0.5);
+      return numQ(s.p, sum, {
+        unit: s.u,
+        hint: carry ? '個位加起來超過 10，要進位到十位。' : '十位加十位、個位加個位。',
+        solution: `${Math.floor(a / 10) * 10} + ${Math.floor(b / 10) * 10} = ${Math.floor(a / 10) * 10 + Math.floor(b / 10) * 10}，${a % 10} + ${b % 10} = ${(a % 10) + (b % 10)}，合計 ${sum}`,
+      });
+    },
+
+    'g2-sub2': (lv) => {
+      const a = R(lv === 1 ? 20 : 40, 99);
+      const b = R(10, a - 1);
+      const borrow = a % 10 < b % 10;
+      const s = story('sub', a, b, lv === 1 && Math.random() < 0.5);
+      return numQ(s.p, a - b, {
+        unit: s.u,
+        hint: borrow ? '個位不夠減，要向十位借 1（也就是借 10）。' : '十位減十位、個位減個位。',
+        solution: `${a} − ${b} = ${a - b}`,
+      });
+    },
+
+    'g2-mul': (lv) => {
+      const a = R(2, lv === 1 ? 5 : 9);
+      const b = R(2, 9);
+      if (Math.random() < 0.35) {
+        const th = pick(物品);
+        return numQ(`一盒有 ${b} 個${th}，${a} 盒一共有幾個${th}？`, a * b, {
+          unit: '個',
+          hint: `${a} 個 ${b} 相加，就是 ${a} × ${b}。`,
+          solution: `${a} × ${b} = ${a * b}`,
+        });
+      }
+      if (lv === 3 && Math.random() < 0.4) {
+        return numQ(`${a} × <u>？</u> = ${a * b}`, b, {
+          hint: `想想九九乘法表裡，${a} 乘上多少會得到 ${a * b}。`,
+          solution: `${a} × ${b} = ${a * b}`,
+        });
+      }
+      return numQ(`${a} × ${b} = ?`, a * b, {
+        hint: '背九九乘法表。',
+        solution: `${a} × ${b} = ${a * b}`,
+      });
+    },
+
+    'g2-money': (lv) => {
+      const mode = R(1, 5);
+      if (mode === 1) {
+        const c1 = R(1, 4), c2 = R(1, 3), c3 = R(0, 2);
+        const total = c1 * 50 + c2 * 10 + c3 * 5;
+        return numQ(`${c1} 個 50 元、${c2} 個 10 元、${c3} 個 5 元，一共是多少錢？`, total, {
+          unit: '元',
+          hint: '先各自算出小計，再全部加起來。',
+          solution: `${c1 * 50} + ${c2 * 10} + ${c3 * 5} = ${total}`,
+        });
+      }
+      if (mode === 2) {
+        const price = R(2, 9) * 10 + pick([0, 5]);
+        const pay = price < 50 ? pick([50, 100]) : 100;
+        return numQ(`買一個 ${price} 元的東西，付 ${pay} 元，應該找回多少錢？`, pay - price, {
+          unit: '元',
+          hint: '找零 = 付的錢 − 商品價錢。',
+          solution: `${pay} − ${price} = ${pay - price}`,
+        });
+      }
+      if (mode === 3) {
+        const p1 = R(2, 9) * 5, p2 = R(2, 9) * 5;
+        const item = pick(['麵包', '鉛筆', '牛奶', '貼紙', '果汁']);
+        const item2 = pick(['橡皮擦', '餅乾', '筆記本', '水壺']);
+        return numQ(`一個${item} ${p1} 元，一個${item2} ${p2} 元。<br>兩樣都買要付多少錢？`, p1 + p2, {
+          unit: '元', hint: '把兩個價錢加起來。', solution: `${p1} + ${p2} = ${p1 + p2}`,
+        });
+      }
+      if (mode === 4) {
+        const unitP = pick([5, 10, 15, 20, 25]);
+        const n = R(2, 6);
+        return numQ(`一包${pick(['餅乾', '糖果', '貼紙'])} ${unitP} 元，${pick(名字)}買了 ${n} 包。<br>一共要付多少錢？`, unitP * n, {
+          unit: '元', hint: `${unitP} 元加 ${n} 次，也就是 ${unitP} × ${n}。`,
+          solution: `${unitP} × ${n} = ${unitP * n}`,
+        });
+      }
+      const have = R(4, 9) * 10;
+      const price2 = R(2, have / 10 - 1) * 10 + pick([0, 5]);
+      return numQ(`${pick(名字)}身上有 ${have} 元，想買 ${price2} 元的玩具。<br>買完以後還剩多少錢？`, have - price2, {
+        unit: '元', hint: '剩下的錢 = 原有的錢 − 花掉的錢。',
+        solution: `${have} − ${price2} = ${have - price2}`,
+      });
+    },
+
+    'g2-length': (lv) => {
+      const mode = pick(['m2cm', 'cm2m', 'add']);
+      if (mode === 'm2cm') {
+        const m = R(1, 9), cm = R(1, 99);
+        return numQ(`${m} 公尺 ${cm} 公分 = <u>？</u> 公分`, m * 100 + cm, {
+          unit: '公分',
+          hint: '1 公尺 = 100 公分。',
+          solution: `${m} × 100 + ${cm} = ${m * 100 + cm}`,
+        });
+      }
+      if (mode === 'cm2m') {
+        const total = R(1, 9) * 100 + R(10, 99);
+        const m = Math.floor(total / 100), c = total % 100;
+        return mcText(`${total} 公分等於多少？`,
+          `${m} 公尺 ${c} 公分`,
+          [`${c} 公尺 ${m} 公分`, `${Math.floor(total / 10)} 公尺 ${total % 10} 公分`, `${m + 1} 公尺 ${c} 公分`],
+          {
+            hint: '每 100 公分換成 1 公尺。',
+            solution: `${total} 公分 = ${m} 公尺 ${c} 公分`,
+          });
+      }
+      const a = R(20, 90), b = R(20, 90);
+      return numQ(`一條緞帶長 ${a} 公分，另一條長 ${b} 公分，接起來一共幾公分？`, a + b, {
+        unit: '公分',
+        hint: '兩段長度相加。',
+        solution: `${a} + ${b} = ${a + b}`,
+      });
+    },
+
+    'g2-time2': (lv) => {
+      const h = R(1, 11), m = pick([5, 10, 15, 20, 30, 40, 45, 50]);
+      const add = pick([20, 30, 40, 45, 50, 60]);
+      const totalM = h * 60 + m + add;
+      const nh = Math.floor(totalM / 60), nm = totalM % 60;
+      const mode = R(1, 6);
+      if (mode === 1) {
+        return mcText(`現在是 ${h} 點 ${m} 分，經過 ${add} 分鐘後是幾點幾分？`,
+          `${nh} 點 ${nm} 分`,
+          [`${h} 點 ${(m + add) % 60} 分`, `${nh} 點 ${(nm + 10) % 60} 分`, `${nh + 1} 點 ${nm} 分`],
+          { hint: '滿 60 分鐘就進位成 1 小時。', solution: `答案是 ${nh} 點 ${nm} 分。` });
+      }
+      if (mode === 2) {
+        const dur = R(1, 3) * 30;
+        const endM = h * 60 + m + dur;
+        return numQ(
+          `一場電影從 ${h} 點 ${m} 分開始，到 ${Math.floor(endM / 60)} 點 ${endM % 60} 分結束。<br>這場電影放映了幾分鐘？`,
+          dur, { unit: '分鐘', hint: '結束時刻減開始時刻。', solution: `共 ${dur} 分鐘` }
+        );
+      }
+      if (mode === 3) {
+        const back = pick([20, 30, 40, 45, 50]);
+        const hb = Math.max(2, h);
+        const sM = hb * 60 + m;
+        const pM = sM - back;
+        return mcText(`現在是 ${hb} 點 ${m} 分，${back} 分鐘<b>前</b>是幾點幾分？`,
+          `${Math.floor(pM / 60)} 點 ${pM % 60} 分`,
+          [`${Math.floor(pM / 60)} 點 ${(pM % 60 + 10) % 60} 分`,
+            `${hb} 點 ${(m + back) % 60} 分`,
+            `${Math.floor(pM / 60) + 1} 點 ${pM % 60} 分`],
+          { hint: '往回推，分不夠減就向小時借 60 分。', solution: `答案是 ${Math.floor(pM / 60)} 點 ${pM % 60} 分。` });
+      }
+      if (mode === 4) {
+        const hh = R(1, 4), mm = pick([10, 20, 30, 40, 50]);
+        return numQ(`${hh} 小時 ${mm} 分鐘一共是幾分鐘？`, hh * 60 + mm, {
+          unit: '分鐘', hint: '1 小時 = 60 分鐘。', solution: `${hh} × 60 + ${mm} = ${hh * 60 + mm}`,
+        });
+      }
+      if (mode === 5) {
+        const total = R(2, 5) * 60 + pick([10, 20, 30, 40, 50]);
+        return mcText(`${total} 分鐘等於幾小時幾分鐘？`,
+          `${Math.floor(total / 60)} 小時 ${total % 60} 分鐘`,
+          [`${Math.floor(total / 60)} 小時 ${(total % 60) + 10} 分鐘`,
+            `${Math.floor(total / 60) + 1} 小時 ${total % 60} 分鐘`,
+            `${total % 60} 小時 ${Math.floor(total / 60)} 分鐘`],
+          { hint: '每 60 分鐘換成 1 小時。', solution: `${total} ÷ 60 = ${Math.floor(total / 60)} ⋯⋯ ${total % 60}` });
+      }
+      const sch = pick([['第一節課', 40], ['午休', 30], ['社團活動', 50], ['打掃時間', 20]]);
+      const st = h * 60 + m;
+      const en = st + sch[1];
+      return numQ(`${sch[0]}從 ${h} 點 ${m} 分開始，上到 ${Math.floor(en / 60)} 點 ${en % 60} 分。<br>${pick(名字)}遲到了 ${Math.min(10, sch[1] - 5)} 分鐘，他實際參加了幾分鐘？`,
+        sch[1] - Math.min(10, sch[1] - 5), {
+          unit: '分鐘', hint: '先算全部時間，再扣掉遲到的時間。',
+          solution: `${sch[1]} − ${Math.min(10, sch[1] - 5)} = ${sch[1] - Math.min(10, sch[1] - 5)}`,
+        });
+    },
+
+    'g2-place': (lv) => {
+      const n = lv === 1 ? R(100, 499) : R(100, 999);
+      const h = Math.floor(n / 100), t = Math.floor(n / 10) % 10, u = n % 10;
+      const mode = R(1, 6);
+      if (mode === 1) {
+        const which = pick([['百', h, 100], ['十', t, 10], ['個', u, 1]]);
+        return numQ(`${n} 的${which[0]}位數字是多少？`, which[1], {
+          hint: '從右邊數過來：個位、十位、百位。',
+          solution: `${n} 的${which[0]}位是 ${which[1]}。`,
+        });
+      }
+      if (mode === 2) {
+        const which = pick([['百', h * 100], ['十', t * 10]]);
+        return numQ(`${n} 的${which[0]}位數字代表多少？`, which[1], {
+          hint: '百位的 1 代表 100，十位的 1 代表 10。',
+          solution: `代表 ${which[1]}。`,
+        });
+      }
+      if (mode === 3) {
+        return numQ(`${h} 個百、${t} 個十和 ${u} 個一合起來是多少？`, n, {
+          hint: `${h}×100 + ${t}×10 + ${u}。`,
+          solution: `${h * 100} + ${t * 10} + ${u} = ${n}`,
+        });
+      }
+      if (mode === 4) {
+        const step = pick([1, 10, 100]);
+        return numQ(`${n} 再多 ${step} 是多少？`, n + step, {
+          hint: step === 100 ? '百位加 1。' : step === 10 ? '十位加 1，滿十要進位。' : '個位加 1。',
+          solution: `${n} + ${step} = ${n + step}`,
+        });
+      }
+      if (mode === 5) {
+        const right = `${h * 100} + ${t * 10} + ${u}`;
+        return mcText(`把 ${n} 拆成百、十、個，哪一個正確？`, right,
+          [`${h * 100} + ${t} + ${u}`, `${h} + ${t * 10} + ${u * 100}`, `${h * 100} + ${u * 10} + ${t}`],
+          { hint: '每一位的位值不一樣。', solution: `${n} = ${right}` });
+      }
+      const m2 = R(100, 999);
+      const big = Math.max(n, m2), sm = Math.min(n, m2);
+      if (big === sm) return G2['g2-place'](lv);
+      const opts = shuffle([String(big), String(sm)]);
+      return mcQ(`${n} 和 ${m2}，哪一個比較大？`, opts, opts.indexOf(String(big)), {
+        hint: '先比百位，百位一樣再比十位。',
+        solution: `${big} > ${sm}`,
+      });
+    },
+
+    'g2-group': (lv) => {
+      const kind = pick([
+        { n: '顏色', items: ['紅色', '藍色', '黃色'] },
+        { n: '水果', items: ['蘋果', '香蕉', '橘子'] },
+        { n: '交通工具', items: ['汽車', '機車', '腳踏車'] },
+        { n: '文具', items: ['鉛筆', '橡皮擦', '尺'] },
+      ]);
+      const c = kind.items.map(() => R(3, 15));
+      const total = c.reduce((x, y) => x + y, 0);
+      const table = kind.items.map((it, i) => `${it} ${c[i]} 個`).join('、');
+      const mode = R(1, 5);
+      if (mode === 1) {
+        return numQ(`統計表記錄了${kind.n}的數量：<br>${table}。<br>一共有幾個？`, total, {
+          unit: '個', hint: '把每一類的數量全部加起來。',
+          solution: `${c.join(' + ')} = ${total}`,
+        });
+      }
+      if (mode === 2) {
+        const mx = Math.max(...c);
+        const name = kind.items[c.indexOf(mx)];
+        const opts = shuffle([...kind.items]);
+        return mcQ(`統計表：${table}。<br>哪一種<b>最多</b>？`, opts, opts.indexOf(name), {
+          hint: '比比看三個數字誰最大。', solution: `${name}有 ${mx} 個，最多。`,
+        });
+      }
+      if (mode === 3) {
+        const i = R(0, 2); let j = R(0, 2);
+        while (j === i) j = R(0, 2);
+        const d = Math.abs(c[i] - c[j]);
+        return numQ(`統計表：${table}。<br>${kind.items[i]}和${kind.items[j]}相差幾個？`, d, {
+          unit: '個', hint: '大的減小的。',
+          solution: `${Math.max(c[i], c[j])} − ${Math.min(c[i], c[j])} = ${d}`,
+        });
+      }
+      if (mode === 4) {
+        const mn = Math.min(...c);
+        const name = kind.items[c.indexOf(mn)];
+        const opts = shuffle([...kind.items]);
+        return mcQ(`統計表：${table}。<br>哪一種<b>最少</b>？`, opts, opts.indexOf(name), {
+          hint: '找最小的數字。', solution: `${name}只有 ${mn} 個。`,
+        });
+      }
+      const i = R(0, 2), more = R(2, 8);
+      return numQ(`統計表：${table}。<br>如果${kind.items[i]}再增加 ${more} 個，${kind.items[i]}會變成幾個？`,
+        c[i] + more, {
+          unit: '個', hint: '原來的數量加上新增的數量。',
+          solution: `${c[i]} + ${more} = ${c[i] + more}`,
+        });
+    },
+  };
+
+  /* =========================================================
+   *  三年級
+   * ========================================================= */
+  const G3 = {
+    'g3-add3': (lv) => {
+      const a = R(100, lv === 1 ? 499 : 899);
+      const b = R(100, lv === 1 ? 400 : 999 - 100);
+      if (Math.random() < 0.5) {
+        const s = story('add', a, b);
+        return numQ(s.p, a + b, {
+          unit: s.u,
+          hint: '直式對齊個位，從個位開始加。',
+          solution: `${a} + ${b} = ${a + b}`,
+        });
+      }
+      const big = Math.max(a, b), small = Math.min(a, b);
+      const s = story('sub', big, small);
+      return numQ(s.p, big - small, {
+        unit: s.u,
+        hint: '直式對齊，不夠減就向左邊借位。',
+        solution: `${big} − ${small} = ${big - small}`,
+      });
+    },
+
+    'g3-mul2': (lv) => {
+      const a = R(lv === 1 ? 11 : 21, lv === 3 ? 99 : 59);
+      const b = R(2, 9);
+      if (Math.random() < 0.55) {
+        const s = story('mul', b, a);
+        return numQ(s.p, a * b, {
+          unit: s.u,
+          hint: `${a} × ${b}，可以拆成 ${Math.floor(a / 10) * 10} × ${b} 加 ${a % 10} × ${b}。`,
+          solution: `${a} × ${b} = ${a * b}`,
+        });
+      }
+      return numQ(`${a} × ${b} = ?`, a * b, {
+        hint: `拆開算：${Math.floor(a / 10) * 10} × ${b} = ${Math.floor(a / 10) * 10 * b}，${a % 10} × ${b} = ${(a % 10) * b}。`,
+        solution: `${a} × ${b} = ${a * b}`,
+      });
+    },
+
+    'g3-div': (lv) => {
+      const d = R(2, 9);
+      const q0 = R(2, lv === 1 ? 9 : 30);
+      const r = lv === 1 ? 0 : R(0, d - 1);
+      const n = d * q0 + r;
+      if (r === 0 && Math.random() < 0.7) {
+        const s = story('div', n, d);
+        return numQ(s.p, q0, {
+          unit: s.u,
+          hint: `想想 ${d} 乘上多少會是 ${n}。`,
+          solution: `${d} × ${q0} = ${n}，所以商是 ${q0}`,
+        });
+      }
+      const askR = Math.random() < 0.5;
+      return numQ(
+        `${n} ÷ ${d} = <u>？</u> ⋯⋯ 餘 ${r}<br><span class="note">（請填${askR ? '商' : '商'}）</span>`,
+        q0, {
+          hint: '先找出不超過被除數的最大倍數。',
+          solution: `${d} × ${q0} = ${d * q0}，${n} − ${d * q0} = ${r}，所以商 ${q0} 餘 ${r}`,
+        }
+      );
+    },
+
+    'g3-frac1': (lv) => {
+      const d = R(3, lv === 1 ? 6 : 12);
+      const mode = pick(['add', 'sub', 'cmp', 'part']);
+      if (mode === 'cmp') {
+        let n1 = R(1, d - 1), n2 = R(1, d - 1);
+        if (n1 === n2) n2 = n2 === 1 ? n2 + 1 : n2 - 1;
+        return mcQ(`比較大小：${F(n1, d)} ◯ ${F(n2, d)}`, ['>', '=', '<'],
+          n1 > n2 ? 0 : n1 === n2 ? 1 : 2, {
+            hint: '分母相同時，分子大的分數就大。',
+            solution: `${n1}/${d} ${n1 > n2 ? '>' : '<'} ${n2}/${d}`,
+          });
+      }
+      if (mode === 'part') {
+        const total = d * R(2, 6);
+        const n = R(1, d - 1);
+        return numQ(`${total} 個蘋果的 ${F(n, d)} 是幾個？`, (total / d) * n, {
+          unit: '個',
+          hint: `先把 ${total} 平分成 ${d} 份，每份 ${total / d} 個。`,
+          solution: `${total} ÷ ${d} × ${n} = ${(total / d) * n}`,
+        });
+      }
+      if (mode === 'add') {
+        const n1 = R(1, d - 2), n2 = R(1, d - n1);
+        const [rn, rd] = reduce(n1 + n2, d);
+        return fracQ(`${F(n1, d)} + ${F(n2, d)} = ?`, rn, rd, {
+          hint: '分母不變，分子相加；最後記得約分。',
+          solution: `(${n1}+${n2})/${d} = ${n1 + n2}/${d} = ${rn}/${rd}`,
+        });
+      }
+      const n1 = R(2, d - 1), n2 = R(1, n1 - 1);
+      const [rn, rd] = reduce(n1 - n2, d);
+      return fracQ(`${F(n1, d)} − ${F(n2, d)} = ?`, rn, rd, {
+        hint: '分母不變，分子相減。',
+        solution: `(${n1}−${n2})/${d} = ${n1 - n2}/${d} = ${rn}/${rd}`,
+      });
+    },
+
+    'g3-perimeter': (lv) => {
+      const shape = pick(['rect', 'square', 'tri']);
+      if (shape === 'square') {
+        const s = R(3, 25);
+        return numQ(`一個正方形的邊長是 ${s} 公分，周長是多少公分？`, s * 4, {
+          unit: '公分', hint: '正方形四個邊一樣長。', solution: `${s} × 4 = ${s * 4}`,
+        });
+      }
+      if (shape === 'tri') {
+        const a = R(3, 20), b = R(3, 20), c = R(Math.abs(a - b) + 1, a + b - 1);
+        return numQ(`三角形三邊長分別是 ${a}、${b}、${c} 公分，周長是多少公分？`, a + b + c, {
+          unit: '公分', hint: '周長就是所有邊長相加。', solution: `${a} + ${b} + ${c} = ${a + b + c}`,
+        });
+      }
+      const w = R(3, 30), h = R(3, 30);
+      if (lv === 3 && Math.random() < 0.4) {
+        const per = (w + h) * 2;
+        return numQ(`長方形的周長是 ${per} 公分，長是 ${w} 公分，寬是多少公分？`, h, {
+          unit: '公分',
+          hint: '周長 ÷ 2 = 長 + 寬。',
+          solution: `${per} ÷ 2 = ${per / 2}，${per / 2} − ${w} = ${h}`,
+        });
+      }
+      return numQ(`長方形的長是 ${w} 公分、寬是 ${h} 公分，周長是多少公分？`, (w + h) * 2, {
+        unit: '公分',
+        hint: '周長 = （長 + 寬）× 2。',
+        solution: `(${w} + ${h}) × 2 = ${(w + h) * 2}`,
+      });
+    },
+
+    'g3-unit': (lv) => {
+      const mode = pick(['kg', 'l', 'cmp']);
+      if (mode === 'kg') {
+        const kg = R(1, 9), g = R(1, 9) * 100;
+        if (Math.random() < 0.5) {
+          return numQ(`${kg} 公斤 ${g} 公克 = <u>？</u> 公克`, kg * 1000 + g, {
+            unit: '公克', hint: '1 公斤 = 1000 公克。', solution: `${kg} × 1000 + ${g} = ${kg * 1000 + g}`,
+          });
+        }
+        return numQ(`${kg * 1000 + g} 公克裡面有幾公斤？（只填整數部分）`, kg, {
+          unit: '公斤', hint: '每 1000 公克是 1 公斤。', solution: `${kg * 1000 + g} 公克 = ${kg} 公斤 ${g} 公克`,
+        });
+      }
+      if (mode === 'l') {
+        const l = R(1, 9), ml = R(1, 9) * 100;
+        return numQ(`${l} 公升 ${ml} 毫升 = <u>？</u> 毫升`, l * 1000 + ml, {
+          unit: '毫升', hint: '1 公升 = 1000 毫升。', solution: `${l} × 1000 + ${ml} = ${l * 1000 + ml}`,
+        });
+      }
+      const items = [
+        { n: '一個西瓜', u: '公斤' }, { n: '一支鉛筆', u: '公克' },
+        { n: '一瓶礦泉水', u: '毫升' }, { n: '一個浴缸的水', u: '公升' },
+      ];
+      const it = pick(items);
+      const opts = shuffle(['公克', '公斤', '毫升', '公升']);
+      return mcQ(`量「${it.n}」最適合用哪個單位？`, opts, opts.indexOf(it.u), {
+        hint: '想想看它大概有多重（或多少水）。',
+        solution: `${it.n}適合用「${it.u}」。`,
+      });
+    },
+
+    'g3-time3': (lv) => {
+      const mode = R(1, 6);
+      if (mode === 1) {
+        const d = R(2, 6), h = R(1, 23);
+        return numQ(`${d} 天 ${h} 小時一共是幾小時？`, d * 24 + h, {
+          unit: '小時', hint: '1 天 = 24 小時。', solution: `${d} × 24 + ${h} = ${d * 24 + h}`,
+        });
+      }
+      if (mode === 2) {
+        const h = R(2, 9), m = R(1, 59);
+        return numQ(`${h} 小時 ${m} 分一共是幾分？`, h * 60 + m, {
+          unit: '分', hint: '1 小時 = 60 分。', solution: `${h} × 60 + ${m} = ${h * 60 + m}`,
+        });
+      }
+      if (mode === 3) {
+        const m = R(2, 9), s = R(1, 59);
+        return numQ(`${m} 分 ${s} 秒一共是幾秒？`, m * 60 + s, {
+          unit: '秒', hint: '1 分 = 60 秒。', solution: `${m} × 60 + ${s} = ${m * 60 + s}`,
+        });
+      }
+      if (mode === 4) {
+        const h1 = R(1, 6), m1 = pick([10, 20, 30, 40, 50]);
+        const dh = R(1, 4), dm = pick([10, 20, 30, 40].filter((x) => (m1 + x) % 60 !== 0));
+        const end = h1 * 60 + m1 + dh * 60 + dm;
+        const eh = Math.floor(end / 60), em = end % 60;
+        return mcText(`${pick(名字)}從 ${h1} 點 ${m1} 分開始寫作業，<br>寫了 ${dh} 小時 ${dm} 分，什麼時候寫完？`,
+          `${eh} 點 ${em} 分`,
+          [`${h1 + dh} 點 ${m1 + dm} 分`,
+            `${eh} 點 ${(em + 10) % 60} 分`,
+            `${eh + 1} 點 ${em} 分`],
+          { hint: '先加小時再加分，分滿 60 要進位。',
+            solution: `答案是 ${eh} 點 ${em} 分。` });
+      }
+      if (mode === 5) {
+        const h1 = R(8, 10), h2 = R(13, 16);
+        const m1 = pick([15, 30, 45]), m2 = pick([15, 30, 45]);
+        const diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+        return numQ(`展覽從上午 ${h1} 點 ${m1} 分開放到下午 ${h2 - 12} 點 ${m2} 分。<br>一共開放幾分鐘？`, diff, {
+          unit: '分鐘', hint: '下午的時刻要先換成 24 小時制。',
+          solution: `${h2 * 60 + m2} − ${h1 * 60 + m1} = ${diff}`,
+        });
+      }
+      const w = R(2, 8);
+      return numQ(`${w} 個星期一共是幾天？`, w * 7, {
+        unit: '天', hint: '1 星期 = 7 天。', solution: `${w} × 7 = ${w * 7}`,
+      });
+    },
+
+    'g3-chart': (lv) => {
+      const subj = pick([
+        { n: '班級喜歡的運動', items: ['籃球', '躲避球', '羽球', '游泳'], u: '人' },
+        { n: '一週借書數量', items: ['星期一', '星期二', '星期三', '星期四'], u: '本' },
+        { n: '四個班的回收量', items: ['一班', '二班', '三班', '四班'], u: '公斤' },
+      ]);
+      const c = subj.items.map(() => R(4, 30));
+      const total = c.reduce((x, y) => x + y, 0);
+      const bars = subj.items.map((it, i) =>
+        `<br>${it}：${'█'.repeat(Math.max(1, Math.round(c[i] / 3)))} ${c[i]}`).join('');
+      const head = `<b>${subj.n}</b>（單位：${subj.u}）${bars}`;
+      const mode = R(1, 5);
+      if (mode === 1) {
+        return numQ(`${head}<br><br>四項合計是多少${subj.u}？`, total, {
+          unit: subj.u, hint: '把長條圖上的數字全部加起來。',
+          solution: `${c.join(' + ')} = ${total}`,
+        });
+      }
+      if (mode === 2) {
+        const mx = Math.max(...c), mn = Math.min(...c);
+        return numQ(`${head}<br><br>最多和最少相差多少${subj.u}？`, mx - mn, {
+          unit: subj.u, hint: '先找出最大和最小的長條。',
+          solution: `${mx} − ${mn} = ${mx - mn}`,
+        });
+      }
+      if (mode === 3) {
+        const mx = Math.max(...c);
+        const name = subj.items[c.indexOf(mx)];
+        const opts = shuffle([...subj.items]);
+        return mcQ(`${head}<br><br>哪一項<b>最多</b>？`, opts, opts.indexOf(name), {
+          hint: '最長的那一條就是最多。', solution: `${name}有 ${mx} ${subj.u}。`,
+        });
+      }
+      if (mode === 4) {
+        const i = R(0, 3); let j = R(0, 3);
+        while (j === i) j = R(0, 3);
+        return numQ(`${head}<br><br>${subj.items[i]}和${subj.items[j]}合起來是多少${subj.u}？`, c[i] + c[j], {
+          unit: subj.u, hint: '讀出兩項的數值再相加。',
+          solution: `${c[i]} + ${c[j]} = ${c[i] + c[j]}`,
+        });
+      }
+      const avg = Math.round(total / 4);
+      return numQ(`${head}<br><br>四項的平均大約是多少${subj.u}？<span class="note">（四捨五入到整數）</span>`, avg, {
+        unit: subj.u, hint: '平均 = 總和 ÷ 項數。',
+        solution: `${total} ÷ 4 ≈ ${avg}`,
+      });
+    },
+  };
+
+  /* =========================================================
+   *  四年級
+   * ========================================================= */
+  const G4 = {
+    'g4-bignum': (lv) => {
+      const mode = pick(['place', 'build', 'cmp']);
+      const digits = lv === 1 ? 5 : lv === 2 ? 7 : 9;
+      let n = R(1, 9);
+      for (let i = 1; i < digits; i++) n = n * 10 + R(0, 9);
+      if (mode === 'place') {
+        const names = ['個', '十', '百', '千', '萬', '十萬', '百萬', '千萬', '億'];
+        const pos = R(2, digits - 1);
+        const digit = Math.floor(n / 10 ** pos) % 10;
+        return numQ(`${n.toLocaleString('en-US')} 這個數中，<b>${names[pos]}位</b>上的數字是多少？`, digit, {
+          hint: '從右邊的個位開始往左數。',
+          solution: `${names[pos]}位是 ${digit}。`,
+        });
+      }
+      if (mode === 'build') {
+        const w = R(1, 99), q = R(1, 9), b = R(0, 9);
+        const val = w * 10000 + q * 1000 + b * 100;
+        return numQ(`${w} 個萬、${q} 個千、${b} 個百合起來是多少？`, val, {
+          hint: '萬 = 10000，千 = 1000，百 = 100。',
+          solution: `${w}×10000 + ${q}×1000 + ${b}×100 = ${val}`,
+        });
+      }
+      let m = n + R(-50000, 50000);
+      if (m === n) m += 1;
+      return mcQ(`比較大小：<br><span class="big-eq">${n.toLocaleString('en-US')} ◯ ${m.toLocaleString('en-US')}</span>`,
+        ['>', '=', '<'], n > m ? 0 : n === m ? 1 : 2, {
+          hint: '位數多的比較大；位數一樣就從最高位比起。',
+          solution: `${n} ${n > m ? '>' : '<'} ${m}`,
+        });
+    },
+
+    'g4-order': (lv) => {
+      const a = R(2, 20), b = R(2, 12), c = R(2, 12), d = R(2, 9);
+      if (lv === 1) {
+        const ans = a + b * c;
+        return numQ(`${a} + ${b} × ${c} = ?`, ans, {
+          hint: '先乘除後加減。',
+          solution: `${b} × ${c} = ${b * c}，再加 ${a} 得 ${ans}`,
+        });
+      }
+      if (lv === 2) {
+        const ans = (a + b) * c;
+        return numQ(`( ${a} + ${b} ) × ${c} = ?`, ans, {
+          hint: '有括號先算括號裡面。',
+          solution: `(${a}+${b}) = ${a + b}，${a + b} × ${c} = ${ans}`,
+        });
+      }
+      const inner = a + b;
+      const ans = inner * c - d * 2;
+      return numQ(`( ${a} + ${b} ) × ${c} − ${d} × 2 = ?`, ans, {
+        hint: '順序：括號 → 乘除 → 加減。',
+        solution: `${inner} × ${c} = ${inner * c}；${d} × 2 = ${d * 2}；${inner * c} − ${d * 2} = ${ans}`,
+      });
+    },
+
+    'g4-factor': (lv) => {
+      const mode = pick(['isFactor', 'listCount', 'multiple']);
+      if (mode === 'isFactor') {
+        const n = pick([12, 14, 15, 16, 18, 20, 21, 24, 25, 27, 28, 30, 32, 35, 36, 40, 42, 45, 48, 50, 54, 56, 60]);
+        const cands = [];
+        for (let i = 2; i < n; i++) if (n % i === 0) cands.push(i);
+        const yes = pick(cands);
+        const nos = [];
+        for (let i = 2; i < n && nos.length < 3; i++) if (n % i !== 0) nos.push(i);
+        const opts = shuffle([yes, ...shuffle(nos).slice(0, 3)]).map(String);
+        return mcQ(`下面哪一個數是 <b>${n}</b> 的因數？`, opts, opts.indexOf(String(yes)), {
+          hint: '能把它整除（沒有餘數）的才是因數。',
+          solution: `${n} ÷ ${yes} = ${n / yes}，整除，所以 ${yes} 是因數。`,
+        });
+      }
+      if (mode === 'listCount') {
+        const n = pick([12, 16, 18, 20, 24, 28, 30, 36, 40, 48]);
+        let cnt = 0;
+        for (let i = 1; i <= n; i++) if (n % i === 0) cnt++;
+        return numQ(`${n} 一共有幾個因數？`, cnt, {
+          unit: '個',
+          hint: '成對找：1 和它本身、2 和 n÷2 ⋯⋯',
+          solution: `${n} 的因數有 ${Array.from({ length: n }, (_, i) => i + 1).filter((i) => n % i === 0).join('、')}，共 ${cnt} 個。`,
+        });
+      }
+      const b = R(3, 12), k = R(3, 9);
+      return numQ(`${b} 的第 ${k} 個倍數是多少？`, b * k, {
+        hint: `倍數就是 ${b} × 1、${b} × 2 ⋯⋯`,
+        solution: `${b} × ${k} = ${b * k}`,
+      });
+    },
+
+    'g4-frac2': (lv) => {
+      const d = R(3, 12);
+      const mode = lv === 1 ? 'add' : pick(['add', 'sub', 'mixed']);
+      if (mode === 'mixed') {
+        const w = R(1, 5), n = R(1, d - 1);
+        const imp = w * d + n;
+        if (Math.random() < 0.5) {
+          return fracQ(`把帶分數 ${F(n, d, w)} 化成假分數。`, imp, d, {
+            hint: `整數部分 × 分母 + 分子 = ${w} × ${d} + ${n}`,
+            solution: `${w} × ${d} + ${n} = ${imp}，所以是 ${imp}/${d}`,
+          });
+        }
+        return numQ(`假分數 ${F(imp, d)} 的整數部分是多少？`, w, {
+          hint: `用 ${imp} ÷ ${d}，商就是整數部分。`,
+          solution: `${imp} ÷ ${d} = ${w} ⋯ ${n}，所以是 ${w} 又 ${n}/${d}`,
+        });
+      }
+      if (mode === 'add') {
+        const n1 = R(1, d - 1), n2 = R(1, d - 1);
+        const [rn, rd] = reduce(n1 + n2, d);
+        return fracQ(`${F(n1, d)} + ${F(n2, d)} = ?<br><span class="note">（結果請約分到最簡，可用假分數）</span>`, rn, rd, {
+          hint: '同分母：分子相加，分母不變。',
+          solution: `${n1 + n2}/${d} = ${rn}/${rd}`,
+        });
+      }
+      const n1 = R(2, d), n2 = R(1, n1 - 1);
+      const [rn, rd] = reduce(n1 - n2, d);
+      return fracQ(`${F(n1, d)} − ${F(n2, d)} = ?`, rn, rd, {
+        hint: '同分母：分子相減。',
+        solution: `${n1 - n2}/${d} = ${rn}/${rd}`,
+      });
+    },
+
+    'g4-decimal': (lv) => {
+      const dp = lv === 3 ? 2 : 1;
+      let a = round(R(10, 999) / 10 ** dp, dp);
+      let b = round(R(10, 999) / 10 ** dp, dp);
+      if (Math.random() < 0.5) {
+        const s = story('qAdd', a, b);
+        return numQ(s.p, round(a + b, dp), {
+          unit: s.u,
+          hint: '直式要把小數點對齊。',
+          solution: `${a} + ${b} = ${round(a + b, dp)}`,
+        });
+      }
+      if (b > a) [a, b] = [b, a];
+      const s = story('qSub', a, b);
+      return numQ(s.p, round(a - b, dp), {
+        unit: s.u,
+        hint: '小數點對齊，位數不夠補 0。',
+        solution: `${a} − ${b} = ${round(a - b, dp)}`,
+      });
+    },
+
+    'g4-area': (lv) => {
+      const mode = pick(['rect', 'square', 'back', 'lshape']);
+      if (mode === 'square') {
+        const s = R(3, 20);
+        return numQ(`邊長 ${s} 公分的正方形，面積是多少平方公分？`, s * s, {
+          unit: '平方公分', hint: '面積 = 邊長 × 邊長。', solution: `${s} × ${s} = ${s * s}`,
+        });
+      }
+      if (mode === 'back' && lv >= 2) {
+        const w = R(3, 20), h = R(3, 20);
+        return numQ(`長方形的面積是 ${w * h} 平方公分，長是 ${w} 公分，寬是多少公分？`, h, {
+          unit: '公分', hint: '寬 = 面積 ÷ 長。', solution: `${w * h} ÷ ${w} = ${h}`,
+        });
+      }
+      if (mode === 'lshape' && lv === 3) {
+        const a = R(5, 15), b = R(5, 15), c = R(2, a - 2), d = R(2, b - 2);
+        const area = a * b - c * d;
+        return numQ(
+          `一個 ${a} × ${b} 公分的長方形紙，從角落剪掉一塊 ${c} × ${d} 公分的小長方形。<br>剩下的面積是多少平方公分？`,
+          area, {
+            unit: '平方公分',
+            hint: '大長方形面積減掉剪掉的部分。',
+            solution: `${a}×${b} = ${a * b}；${c}×${d} = ${c * d}；${a * b} − ${c * d} = ${area}`,
+          }
+        );
+      }
+      const w = R(3, 25), h = R(3, 25);
+      return numQ(`長 ${w} 公分、寬 ${h} 公分的長方形，面積是多少平方公分？`, w * h, {
+        unit: '平方公分', hint: '面積 = 長 × 寬。', solution: `${w} × ${h} = ${w * h}`,
+      });
+    },
+
+    'g4-angle': (lv) => {
+      const mode = pick(['type', 'tri', 'sum']);
+      if (mode === 'type') {
+        const deg = pick([R(1, 89), 90, R(91, 179), 180]);
+        const name = deg < 90 ? '銳角' : deg === 90 ? '直角' : deg < 180 ? '鈍角' : '平角';
+        const opts = ['銳角', '直角', '鈍角', '平角'];
+        return mcQ(`${deg}° 的角是哪一種角？`, opts, opts.indexOf(name), {
+          hint: '小於 90° 是銳角，等於 90° 是直角，介於 90°～180° 是鈍角。',
+          solution: `${deg}° 是${name}。`,
+        });
+      }
+      if (mode === 'tri') {
+        const a = R(20, 100), b = R(20, 170 - a);
+        return numQ(`三角形的兩個角分別是 ${a}° 和 ${b}°，第三個角是幾度？`, 180 - a - b, {
+          unit: '度',
+          hint: '三角形內角和是 180°。',
+          solution: `180 − ${a} − ${b} = ${180 - a - b}`,
+        });
+      }
+      const a = R(20, 160);
+      return numQ(`一個角是 ${a}°，它的補角（兩角合成平角）是幾度？`, 180 - a, {
+        unit: '度', hint: '平角是 180°。', solution: `180 − ${a} = ${180 - a}`,
+      });
+    },
+
+    'g4-round': (lv) => {
+      const place = lv === 1 ? pick([10, 100]) : pick([10, 100, 1000]);
+      const name = { 10: '十', 100: '百', 1000: '千' }[place];
+      const n = R(place * 2, place * 90);
+      const mode = R(1, 5);
+      if (mode === 1) {
+        return numQ(`把 ${n} 四捨五入到${name}位，是多少？`, Math.round(n / place) * place, {
+          hint: `看${name}位的<b>下一位</b>，滿 5 就進位。`,
+          solution: `${n} ≈ ${Math.round(n / place) * place}`,
+        });
+      }
+      if (mode === 2) {
+        return numQ(`把 ${n} <b>無條件捨去</b>到${name}位，是多少？`, Math.floor(n / place) * place, {
+          hint: '後面的位數直接變成 0。',
+          solution: `${n} → ${Math.floor(n / place) * place}`,
+        });
+      }
+      if (mode === 3) {
+        return numQ(`把 ${n} <b>無條件進入</b>到${name}位，是多少？`, Math.ceil(n / place) * place, {
+          hint: '只要後面不是 0，就往上進一位。',
+          solution: `${n} → ${Math.ceil(n / place) * place}`,
+        });
+      }
+      if (mode === 4) {
+        const boxCap = pick([10, 12, 20, 24]);
+        const items = R(boxCap * 3 + 1, boxCap * 9 - 1);
+        return numQ(`有 ${items} 個蛋要裝盒，每盒裝 ${boxCap} 個。<br>要全部裝完，至少需要幾個盒子？`,
+          Math.ceil(items / boxCap), {
+            unit: '盒', hint: '剩下不滿一盒也要多拿一個盒子 → 無條件進入。',
+            solution: `${items} ÷ ${boxCap} = ${Math.floor(items / boxCap)} ⋯⋯ ${items % boxCap}，所以要 ${Math.ceil(items / boxCap)} 盒`,
+          });
+      }
+      const price = R(15, 60);
+      const money = R(price * 3, price * 9);
+      return numQ(`一枝筆 ${price} 元，${pick(名字)}帶了 ${money} 元。<br>最多可以買幾枝？`,
+        Math.floor(money / price), {
+          unit: '枝', hint: '錢不夠買下一枝就買不了 → 無條件捨去。',
+          solution: `${money} ÷ ${price} = ${Math.floor(money / price)} ⋯⋯ ${money % price}，最多 ${Math.floor(money / price)} 枝`,
+        });
+    },
+  };
+
+  /* =========================================================
+   *  五年級
+   * ========================================================= */
+  const G5 = {
+    'g5-gcdlcm': (lv) => {
+      /* 情境題要有意義：刻意讓兩數有共同因數，別出現公因數只有 1 的敘述題 */
+      const g0 = pick([2, 3, 4, 5, 6]);
+      const a = g0 * R(2, lv === 3 ? 12 : 7);
+      let b = g0 * R(2, lv === 3 ? 12 : 7);
+      if (a === b) b += g0;
+      const G = gcd(a, b), L = lcm(a, b);
+      const gcdQ = [
+        { u: '', p: `${a} 和 ${b} 的<b>最大公因數</b>是多少？` },
+        { u: '公分', p: `兩條繩子分別長 ${a} 公分和 ${b} 公分，<br>都要剪成一樣長且不剩餘，每段最長可以是幾公分？` },
+        { u: '人', p: `有 ${a} 顆糖和 ${b} 片餅乾，<br>要平分給小朋友且都不剩，最多可以分給幾個人？` },
+        { u: '公分', p: `一塊 ${a} 公分 × ${b} 公分的長方形紙，<br>要剪成一樣大的正方形且不浪費，正方形邊長最長幾公分？` },
+        { u: '盒', p: `${a} 枝鉛筆和 ${b} 本筆記本要裝成內容相同的禮盒，<br>最多可以裝成幾盒？` },
+        { u: '', p: `(${a}, ${b}) = <u>？</u>` },
+      ];
+      const lcmQ = [
+        { u: '', p: `${a} 和 ${b} 的<b>最小公倍數</b>是多少？` },
+        { u: '分鐘', p: `甲車每 ${a} 分鐘發一班，乙車每 ${b} 分鐘發一班。<br>同時發車後，至少再過幾分鐘會再次同時發車？` },
+        { u: '公分', p: `用 ${a} 公分 × ${b} 公分的磁磚拼成正方形，<br>最小的正方形邊長是幾公分？` },
+        { u: '天', p: `${pick(名字)}每 ${a} 天游泳一次，每 ${b} 天打球一次。<br>今天兩件事剛好同一天，至少再過幾天會再同一天？` },
+        { u: '', p: `${a} 和 ${b} 共同的倍數中，最小的是多少？` },
+        { u: '', p: `[${a}, ${b}] = <u>？</u>` },
+      ];
+      if (Math.random() < 0.5) {
+        const s = pick(gcdQ);
+        return numQ(s.p, G, {
+          unit: s.u, hint: '用短除法，把共同的質因數一直除下去。',
+          solution: `(${a}, ${b}) = ${G}`,
+        });
+      }
+      const s = pick(lcmQ);
+      return numQ(s.p, L, {
+        unit: s.u, hint: '最小公倍數 = 兩數相乘 ÷ 最大公因數。',
+        solution: `${a} × ${b} ÷ ${G} = ${L}`,
+      });
+    },
+
+    'g5-frac-add': (lv) => {
+      const d1 = R(2, 9); let d2 = R(2, 12);
+      if (d1 === d2) d2 += 1;
+      const n1 = R(1, d1 - 1), n2 = R(1, d2 - 1);
+      const L = lcm(d1, d2);
+      if (Math.random() < 0.5) {
+        const [rn, rd] = reduce(n1 * (L / d1) + n2 * (L / d2), L);
+        const s = story('qAdd', F(n1, d1), F(n2, d2));
+        return fracQ(s.p, rn, rd, {
+          unit: s.u,
+          hint: `先通分成分母 ${L}。`,
+          solution: `${n1 * (L / d1)}/${L} + ${n2 * (L / d2)}/${L} = ${n1 * (L / d1) + n2 * (L / d2)}/${L} = ${rn}/${rd}`,
+        });
+      }
+      let A = n1 * (L / d1), B = n2 * (L / d2);
+      if (B > A) { [A, B] = [B, A]; }
+      if (A === B) return G5['g5-frac-add'](lv);
+      const [rn, rd] = reduce(A - B, L);
+      const s = story('qSub', F(A, L), F(B, L));
+      return fracQ(`${s.p}<br><span class="note">（請化到最簡分數）</span>`, rn, rd, {
+        unit: s.u,
+        hint: '分母相同，直接相減後約分。',
+        solution: `${A - B}/${L} = ${rn}/${rd}`,
+      });
+    },
+
+    'g5-frac-mul': (lv) => {
+      const n1 = R(1, 9), d1 = R(2, 10), n2 = R(1, 9), d2 = R(2, 10);
+      if (Math.random() < 0.4) {
+        const whole = R(2, 20);
+        const [rn, rd] = reduce(n1 * whole, d1);
+        const s = story('qMul', F(n1, d1), whole);
+        return fracQ(s.p, rn, rd, {
+          unit: s.u,
+          hint: '整數乘分子，分母不變。',
+          solution: `${whole} × ${n1} = ${whole * n1}，${whole * n1}/${d1} = ${rn}/${rd}`,
+        });
+      }
+      const [rn, rd] = reduce(n1 * n2, d1 * d2);
+      const s = story('fracOf', F(n1, d1), F(n2, d2));
+      return fracQ(s.p, rn, rd, {
+        unit: s.u,
+        hint: '分子乘分子、分母乘分母，能約分就先約分。',
+        solution: `(${n1}×${n2}) / (${d1}×${d2}) = ${n1 * n2}/${d1 * d2} = ${rn}/${rd}`,
+      });
+    },
+
+    'g5-dec-mul': (lv) => {
+      if (Math.random() < 0.5) {
+        const a = round(R(11, 99) / 10, 1);
+        const b = lv === 1 ? R(2, 9) : round(R(11, 99) / 10, 1);
+        const s = story('qMul', a, b);
+        return numQ(s.p, round(a * b, 3), {
+          unit: s.u,
+          hint: '先當整數乘，再數小數點後共有幾位。',
+          solution: `${a} × ${b} = ${round(a * b, 3)}`,
+        });
+      }
+      const d = R(2, 9);
+      const q0 = round(R(11, 99) / 10, 1);
+      const n = round(q0 * d, 2);
+      const s = story('qDiv', n, d);
+      return numQ(s.p, q0, {
+        unit: s.u,
+        hint: '直式除法，商的小數點對齊被除數。',
+        solution: `${n} ÷ ${d} = ${q0}`,
+      });
+    },
+
+    'g5-percent': (lv) => {
+      const mode = pick(['of', 'rate', 'discount']);
+      if (mode === 'of') {
+        const p = pick([5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 80]);
+        const base = R(2, 40) * 10;
+        return numQ(`${base} 的 ${p}% 是多少？`, round(base * p / 100, 2), {
+          hint: `${p}% = ${p}/100，用乘的。`,
+          solution: `${base} × ${p} ÷ 100 = ${round(base * p / 100, 2)}`,
+        });
+      }
+      if (mode === 'rate') {
+        const total = pick([20, 25, 40, 50, 80, 100, 200]);
+        const part = R(1, total - 1);
+        return numQ(`全班 ${total} 人，其中 ${part} 人戴眼鏡，戴眼鏡的人佔全班的百分之幾？<br><span class="note">（只填數字）</span>`,
+          round(part / total * 100, 2), {
+            unit: '%',
+            hint: '部分 ÷ 全部 × 100%。',
+            solution: `${part} ÷ ${total} × 100 = ${round(part / total * 100, 2)}%`,
+          });
+      }
+      const price = R(2, 50) * 100;
+      const off = pick([7, 75, 8, 85, 9]);
+      const rate = off > 10 ? off / 100 : off / 10;
+      return numQ(`原價 ${price} 元的商品打 ${off} 折，售價是多少元？`, round(price * rate, 2), {
+        unit: '元',
+        hint: `打 ${off} 折就是付原價的 ${rate * 100}%。`,
+        solution: `${price} × ${rate} = ${round(price * rate, 2)}`,
+      });
+    },
+
+    'g5-volume': (lv) => {
+      const mode = pick(['box', 'cube', 'back']);
+      if (mode === 'cube') {
+        const s = R(2, 12);
+        return numQ(`邊長 ${s} 公分的正方體，體積是多少立方公分？`, s ** 3, {
+          unit: '立方公分', hint: '體積 = 邊長³。', solution: `${s} × ${s} × ${s} = ${s ** 3}`,
+        });
+      }
+      if (mode === 'back' && lv >= 2) {
+        const a = R(2, 12), b = R(2, 12), c = R(2, 12);
+        return numQ(`長方體的體積是 ${a * b * c} 立方公分，底面積是 ${a * b} 平方公分，高是多少公分？`, c, {
+          unit: '公分', hint: '高 = 體積 ÷ 底面積。', solution: `${a * b * c} ÷ ${a * b} = ${c}`,
+        });
+      }
+      const a = R(2, 15), b = R(2, 15), c = R(2, 15);
+      return numQ(`長 ${a}、寬 ${b}、高 ${c} 公分的長方體，體積是多少立方公分？`, a * b * c, {
+        unit: '立方公分', hint: '體積 = 長 × 寬 × 高。', solution: `${a} × ${b} × ${c} = ${a * b * c}`,
+      });
+    },
+
+    'g5-average': (lv) => {
+      const n = R(3, lv === 1 ? 4 : 6);
+      const base = R(40, 95);
+      const data = Array.from({ length: n }, () => R(Math.max(0, base - 20), Math.min(100, base + 20)));
+      const sum = data.reduce((x, y) => x + y, 0);
+      if (lv >= 3 && Math.random() < 0.4) {
+        const avg = Math.round(sum / n);
+        const target = avg + R(1, 5);
+        return numQ(
+          `${n} 次小考成績是 ${data.join('、')} 分。<br>如果想讓 ${n + 1} 次的平均變成 ${target} 分，下一次要考幾分？`,
+          target * (n + 1) - sum, {
+            unit: '分',
+            hint: '總分 = 平均 × 次數。',
+            solution: `${target} × ${n + 1} = ${target * (n + 1)}；${target * (n + 1)} − ${sum} = ${target * (n + 1) - sum}`,
+          }
+        );
+      }
+      return numQ(`有 ${n} 個數：${data.join('、')}，它們的平均是多少？`, round(sum / n, 2), {
+        hint: '平均 = 總和 ÷ 個數。',
+        solution: `(${data.join('+')}) ÷ ${n} = ${sum} ÷ ${n} = ${round(sum / n, 2)}`,
+      });
+    },
+
+    'g5-area5': (lv) => {
+      const mode = R(1, 6);
+      if (mode === 1) {
+        const bb = R(2, 15) * 2, h = R(4, 24);
+        return numQ(`一個三角形的底是 ${bb} 公分，高是 ${h} 公分。<br>面積是多少平方公分？`, (bb * h) / 2, {
+          unit: '平方公分', hint: '三角形面積 = 底 × 高 ÷ 2。',
+          solution: `${bb} × ${h} ÷ 2 = ${(bb * h) / 2}`,
+        });
+      }
+      if (mode === 2) {
+        const b = R(4, 30), h = R(4, 24);
+        return numQ(`一個平行四邊形的底是 ${b} 公分，高是 ${h} 公分。<br>面積是多少平方公分？`, b * h, {
+          unit: '平方公分', hint: '平行四邊形面積 = 底 × 高。',
+          solution: `${b} × ${h} = ${b * h}`,
+        });
+      }
+      if (mode === 3) {
+        const u = R(3, 18), d = R(u + 1, 30), h = R(2, 12) * 2;
+        return numQ(`一個梯形的上底 ${u} 公分、下底 ${d} 公分、高 ${h} 公分。<br>面積是多少平方公分？`,
+          ((u + d) * h) / 2, {
+            unit: '平方公分', hint: '梯形面積 = (上底 + 下底) × 高 ÷ 2。',
+            solution: `(${u} + ${d}) × ${h} ÷ 2 = ${((u + d) * h) / 2}`,
+          });
+      }
+      if (mode === 4) {
+        const b = R(2, 10) * 2, h = R(4, 20);
+        const area = (b * h) / 2;
+        return numQ(`三角形的面積是 ${area} 平方公分，底是 ${b} 公分。<br>高是幾公分？`, h, {
+          unit: '公分', hint: '高 = 面積 × 2 ÷ 底。',
+          solution: `${area} × 2 ÷ ${b} = ${h}`,
+        });
+      }
+      if (mode === 5) {
+        const d1 = R(4, 20) * 2, d2 = R(4, 20);
+        return numQ(`一個菱形的兩條對角線分別長 ${d1} 公分和 ${d2} 公分。<br>面積是多少平方公分？`,
+          (d1 * d2) / 2, {
+            unit: '平方公分', hint: '菱形面積 = 兩對角線相乘 ÷ 2。',
+            solution: `${d1} × ${d2} ÷ 2 = ${(d1 * d2) / 2}`,
+          });
+      }
+      const w = R(8, 24), hh = R(8, 24);
+      const b2 = R(2, w - 1);
+      const h2 = R(1, Math.floor((hh - 1) / 2)) * 2;
+      return numQ(
+        `一塊 ${w} × ${hh} 公分的長方形紙板，<br>剪掉一個底 ${b2} 公分、高 ${h2} 公分的三角形。<br>剩下的面積是多少平方公分？`,
+        w * hh - (b2 * h2) / 2, {
+          unit: '平方公分', hint: '先算長方形，再扣掉三角形。',
+          solution: `${w * hh} − ${(b2 * h2) / 2} = ${w * hh - (b2 * h2) / 2}`,
+        });
+    },
+  };
+
+  /* =========================================================
+   *  六年級
+   * ========================================================= */
+  const G6 = {
+    'g6-frac-div': (lv) => {
+      const n1 = R(1, 11), d1 = R(2, 12), n2 = R(1, 9), d2 = R(2, 12);
+      if (Math.random() < 0.35) {
+        const whole = R(2, 12);
+        const [rn, rd] = reduce(n1 * 1, d1 * whole);
+        const s = story('qDiv', F(n1, d1), whole);
+        return fracQ(s.p, rn, rd, {
+          unit: s.u,
+          hint: '除以整數，等於乘上它的倒數。',
+          solution: `${n1}/${d1} × 1/${whole} = ${n1}/${d1 * whole} = ${rn}/${rd}`,
+        });
+      }
+      const [rn, rd] = reduce(n1 * d2, d1 * n2);
+      const s = story('fracBy', F(n1, d1), F(n2, d2));
+      return fracQ(s.p, rn, rd, {
+        unit: s.u,
+        hint: '除以一個分數，就是乘上它的倒數。',
+        solution: `${n1}/${d1} × ${d2}/${n2} = ${n1 * d2}/${d1 * n2} = ${rn}/${rd}`,
+      });
+    },
+
+    'g6-ratio': (lv) => {
+      const mode = pick(['simplify', 'value', 'share']);
+      if (mode === 'simplify') {
+        const g = R(2, 12), a = R(2, 9), b = R(2, 9);
+        if (a === b) return G6['g6-ratio'](lv);
+        return mcText(`把 ${a * g} : ${b * g} 化成最簡單整數比。`,
+          `${a} : ${b}`,
+          [`${b} : ${a}`, `${a * 2} : ${b * 2}`, `${a + 1} : ${b}`],
+          { hint: '兩邊同除以最大公因數。', solution: `同除以 ${g}，得 ${a} : ${b}` });
+      }
+      if (mode === 'value') {
+        const a = R(2, 20), b = R(2, 20);
+        const [rn, rd] = reduce(a, b);
+        return fracQ(`${a} : ${b} 的比值是多少？<span class="note">（用最簡分數）</span>`, rn, rd, {
+          hint: '比值 = 前項 ÷ 後項。',
+          solution: `${a} ÷ ${b} = ${rn}/${rd}`,
+        });
+      }
+      const a = R(1, 7), b = R(1, 7);
+      const unit = R(3, 20);
+      const total = (a + b) * unit;
+      return numQ(`把 ${total} 元按照 ${a} : ${b} 分給兩個人，拿比較多的那個人得到多少元？`,
+        Math.max(a, b) * unit, {
+          unit: '元',
+          hint: `總共分成 ${a + b} 份，先求 1 份是多少。`,
+          solution: `${total} ÷ ${a + b} = ${unit}，${unit} × ${Math.max(a, b)} = ${Math.max(a, b) * unit}`,
+        });
+    },
+
+    'g6-propor': (lv) => {
+      const mode = R(1, 5);
+      if (mode === 1) {
+        const k = R(2, 15), x1 = R(2, 9), x2 = R(10, 40);
+        return numQ(
+          `${x1} 支原子筆要 ${k * x1} 元。照同樣的價錢，買 ${x2} 支要多少元？`,
+          k * x2, {
+            unit: '元',
+            hint: '先求 1 支多少錢（單價）。',
+            solution: `${k * x1} ÷ ${x1} = ${k} 元/支，${k} × ${x2} = ${k * x2}`,
+          }
+        );
+      }
+      if (mode === 2) {
+        const k = R(2, 9), t1 = R(2, 8), t2 = R(10, 30);
+        return numQ(
+          `一台機器 ${t1} 分鐘可以印 ${k * t1} 張海報。<br>照同樣的速度，${t2} 分鐘可以印幾張？`,
+          k * t2, {
+            unit: '張', hint: '先求每分鐘印幾張。',
+            solution: `${k * t1} ÷ ${t1} = ${k} 張/分，${k} × ${t2} = ${k * t2}`,
+          }
+        );
+      }
+      if (mode === 3) {
+        const k = R(2, 12), a1 = R(2, 9), total = R(20, 60) * k;
+        return numQ(
+          `${a1} 公斤的麵粉可以做 ${k * a1} 個麵包。<br>要做 ${total} 個麵包，需要幾公斤的麵粉？`,
+          round(total / k, 2), {
+            unit: '公斤', hint: '1 公斤可做幾個？再用總數去除。',
+            solution: `${k * a1} ÷ ${a1} = ${k} 個/公斤；${total} ÷ ${k} = ${round(total / k, 2)}`,
+          }
+        );
+      }
+      if (mode === 4) {
+        const y = pick([2, 3, 4, 5, 6]);
+        const x = pick([12, 18, 24, 36]);
+        return mcText(`下列哪一組是<b>反比</b>關係？`,
+          `每人分到的糖果數與分的人數（糖果總數 ${x * y} 顆固定）`,
+          ['買的鉛筆枝數與總價', '正方形的邊長與周長', '走路的時間與走的距離（速度固定）'],
+          { hint: '兩量相乘是定值 → 反比；兩量相除是定值 → 正比。',
+            solution: '人數 × 每人分到的數 = 糖果總數（定值），所以成反比。' });
+      }
+      const work = pick([24, 36, 48, 60, 72, 120]);
+      const p1 = pick([2, 3, 4, 6]);
+      const p2 = pick([2, 3, 4, 6, 8, 12].filter((x) => x !== p1));
+      return numQ(
+        `${p1} 個工人 ${work / p1} 天可以完成一件工程。<br>如果改成 ${p2} 個工人，需要幾天？（工作效率相同）`,
+        round(work / p2, 2), {
+          unit: '天',
+          hint: '人數和天數成反比，人數 × 天數是定值。',
+          solution: `${p1} × ${work / p1} = ${work}（總工作量）；${work} ÷ ${p2} = ${round(work / p2, 2)}`,
+        }
+      );
+    },
+
+    'g6-circle': (lv) => {
+      const r = R(2, 20);
+      const mode = pick(['circ', 'area', 'back']);
+      if (mode === 'circ') {
+        return numQ(`半徑 ${r} 公分的圓，周長是多少公分？<span class="note">（圓周率用 3.14）</span>`,
+          round(2 * 3.14 * r, 2), {
+            unit: '公分',
+            hint: '圓周長 = 2 × π × 半徑。',
+            solution: `2 × 3.14 × ${r} = ${round(2 * 3.14 * r, 2)}`,
+          });
+      }
+      if (mode === 'back' && lv >= 2) {
+        const d = r * 2;
+        return numQ(`一個圓的直徑是 ${d} 公分，面積是多少平方公分？<span class="note">（π = 3.14）</span>`,
+          round(3.14 * r * r, 2), {
+            unit: '平方公分',
+            hint: `半徑是直徑的一半，先求出半徑 ${r}。`,
+            solution: `半徑 = ${d} ÷ 2 = ${r}；3.14 × ${r} × ${r} = ${round(3.14 * r * r, 2)}`,
+          });
+      }
+      return numQ(`半徑 ${r} 公分的圓，面積是多少平方公分？<span class="note">（π = 3.14）</span>`,
+        round(3.14 * r * r, 2), {
+          unit: '平方公分',
+          hint: '圓面積 = π × 半徑 × 半徑。',
+          solution: `3.14 × ${r} × ${r} = ${round(3.14 * r * r, 2)}`,
+        });
+    },
+
+    'g6-prism': (lv) => {
+      const mode = pick(['tri', 'cyl', 'rect']);
+      if (mode === 'cyl') {
+        const r = R(2, 10), h = R(3, 20);
+        return numQ(`底面半徑 ${r} 公分、高 ${h} 公分的圓柱，體積是多少立方公分？<span class="note">（π = 3.14）</span>`,
+          round(3.14 * r * r * h, 2), {
+            unit: '立方公分',
+            hint: '柱體體積 = 底面積 × 高。',
+            solution: `底面積 = 3.14 × ${r}² = ${round(3.14 * r * r, 2)}；× ${h} = ${round(3.14 * r * r * h, 2)}`,
+          });
+      }
+      if (mode === 'tri') {
+        const b = R(2, 20), ht = R(2, 20), h = R(3, 20);
+        return numQ(`三角柱的底面是底 ${b} 公分、高 ${ht} 公分的三角形，柱高 ${h} 公分。<br>體積是多少立方公分？`,
+          round(b * ht / 2 * h, 2), {
+            unit: '立方公分',
+            hint: '先算三角形底面積 = 底 × 高 ÷ 2。',
+            solution: `${b} × ${ht} ÷ 2 = ${b * ht / 2}；× ${h} = ${round(b * ht / 2 * h, 2)}`,
+          });
+      }
+      const a = R(2, 15), b = R(2, 15), h = R(2, 15);
+      return numQ(`底面是 ${a} × ${b} 公分的長方形、高 ${h} 公分的柱體，體積是多少立方公分？`, a * b * h, {
+        unit: '立方公分', hint: '底面積 × 高。', solution: `${a} × ${b} × ${h} = ${a * b * h}`,
+      });
+    },
+
+    'g6-speed': (lv) => {
+      const v = pick([40, 50, 60, 72, 80, 90, 100]);
+      const t = pick([1.5, 2, 2.5, 3, 4]);
+      const mode = pick(['d', 'v', 't']);
+      if (mode === 'd') {
+        return numQ(`車子以時速 ${v} 公里行駛 ${t} 小時，走了多少公里？`, round(v * t, 2), {
+          unit: '公里', hint: '距離 = 速率 × 時間。', solution: `${v} × ${t} = ${round(v * t, 2)}`,
+        });
+      }
+      if (mode === 'v') {
+        return numQ(`走 ${round(v * t, 2)} 公里花了 ${t} 小時，平均時速是多少公里？`, v, {
+          unit: '公里/小時', hint: '速率 = 距離 ÷ 時間。', solution: `${round(v * t, 2)} ÷ ${t} = ${v}`,
+        });
+      }
+      return numQ(`以時速 ${v} 公里前進 ${round(v * t, 2)} 公里，需要幾小時？`, t, {
+        unit: '小時', hint: '時間 = 距離 ÷ 速率。', solution: `${round(v * t, 2)} ÷ ${v} = ${t}`,
+      });
+    },
+
+    'g6-algebra': (lv) => {
+      const x = R(2, 20);
+      const a = R(2, 9), b = R(1, 30);
+      if (lv === 1) {
+        return numQ(`${a} × <i>x</i> = ${a * x}，<i>x</i> 是多少？`, x, {
+          hint: '兩邊同除以係數。',
+          solution: `x = ${a * x} ÷ ${a} = ${x}`,
+        });
+      }
+      if (lv === 2) {
+        return numQ(`${a}<i>x</i> + ${b} = ${a * x + b}，求 <i>x</i>。`, x, {
+          hint: `先兩邊同減 ${b}，再同除以 ${a}。`,
+          solution: `${a}x = ${a * x}，x = ${x}`,
+        });
+      }
+      const c = R(2, 6);
+      const right = a * x + b;
+      return numQ(`${a}<i>x</i> + ${b} = ${a + c}<i>x</i> + ${right - (a + c) * x}，求 <i>x</i>。`, x, {
+        hint: '把含 x 的項移到同一邊、常數移到另一邊。',
+        solution: `x = ${x}`,
+      });
+    },
+
+    'g6-stats': (lv) => {
+      const n = R(5, 8);
+      const data = Array.from({ length: n }, () => R(1, 30));
+      const sum = data.reduce((a, b) => a + b, 0);
+      const mode = pick(['sum', 'max', 'diff', 'avg']);
+      const labels = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月'].slice(0, n);
+      const table = `<table class="qtable"><tr>${labels.map((l) => `<th>${l}</th>`).join('')}</tr><tr>${data.map((d) => `<td>${d}</td>`).join('')}</tr></table>`;
+      if (mode === 'sum') {
+        return numQ(`下表是每月的借書數量（本）：${table}總共借了幾本？`, sum, {
+          unit: '本', hint: '把每個月的數量相加。', solution: `${data.join(' + ')} = ${sum}`,
+        });
+      }
+      if (mode === 'max') {
+        const mx = Math.max(...data);
+        return mcQ(`下表是每月的借書數量（本）：${table}哪一個月借得最多？`,
+          labels, data.indexOf(mx), {
+            hint: '找出數字最大的那一欄。', solution: `${labels[data.indexOf(mx)]}最多，有 ${mx} 本。`,
+          });
+      }
+      if (mode === 'diff') {
+        return numQ(`下表是每月的借書數量（本）：${table}最多的月份比最少的月份多幾本？`,
+          Math.max(...data) - Math.min(...data), {
+            unit: '本', hint: '最大值減最小值。',
+            solution: `${Math.max(...data)} − ${Math.min(...data)} = ${Math.max(...data) - Math.min(...data)}`,
+          });
+      }
+      return numQ(`下表是每月的借書數量（本）：${table}平均每月借幾本？`, round(sum / n, 2), {
+        unit: '本', hint: '總和 ÷ 月數。', solution: `${sum} ÷ ${n} = ${round(sum / n, 2)}`,
+      });
+    },
+  };
+  /* =========================================================
+   *  資優挑戰：不分年級，考思考不考進度
+   *  每題只需要四則運算就能解，難的是「怎麼想」
+   * ========================================================= */
+  const XG = [
+    /* 雞兔同籠 */
+    (lv) => {
+      const 雞 = R(3, 6 + lv * 4), 兔 = R(3, 6 + lv * 4);
+      const 頭 = 雞 + 兔, 腳 = 雞 * 2 + 兔 * 4;
+      return numQ(`籠子裡有雞和兔子，從上面數有 <b>${頭}</b> 個頭，從下面數有 <b>${腳}</b> 隻腳。請問兔子有幾隻？`, 兔, {
+        unit: '隻', hint: '假設全部都是雞，腳會少算多少？每把一隻雞換成兔子，腳就多 2 隻。',
+        solution: `全是雞 → ${頭}×2 = ${頭 * 2} 隻腳，少了 ${腳 - 頭 * 2} 隻；${腳 - 頭 * 2} ÷ 2 = ${兔} 隻兔子。`,
+      });
+    },
+    /* 和差問題 */
+    (lv) => {
+      const 差 = R(2, 6) * (lv + 1), 小 = R(5, 20 * lv);
+      const 大 = 小 + 差, 和 = 大 + 小;
+      return numQ(`哥哥和弟弟的積木合起來有 <b>${和}</b> 塊，哥哥比弟弟多 <b>${差}</b> 塊。哥哥有幾塊？`, 大, {
+        unit: '塊', hint: '先把多出來的那一段拿掉，剩下的就能平分。',
+        solution: `(${和} + ${差}) ÷ 2 = ${大} 塊。`,
+      });
+    },
+    /* 年齡問題 */
+    (lv) => {
+      const 倍 = R(2, 2 + lv), 子 = R(4, 6 + lv * 3);
+      const 父 = 子 * 倍, 差 = 父 - 子;
+      return numQ(`今年爸爸的年齡是兒子的 <b>${倍}</b> 倍，兩人相差 <b>${差}</b> 歲。兒子今年幾歲？`, 子, {
+        unit: '歲', hint: '年齡差永遠不變。兒子是 1 份，爸爸是 ' + 倍 + ' 份，差是幾份？',
+        solution: `差佔 ${倍 - 1} 份，${差} ÷ ${倍 - 1} = ${子} 歲。`,
+      });
+    },
+    /* 植樹問題 */
+    (lv) => {
+      const 間隔 = pick([2, 4, 5, 8, 10]), 段 = R(4, 6 + lv * 4);
+      const 長 = 間隔 * 段;
+      const 兩端 = Math.random() < 0.5;
+      return numQ(`一條 <b>${長}</b> 公尺長的直線步道，每隔 <b>${間隔}</b> 公尺種一棵樹${兩端 ? '，<b>兩端都要種</b>' : '，<b>兩端都不種</b>'}。一共要種幾棵？`,
+        兩端 ? 段 + 1 : 段 - 1, {
+          unit: '棵', hint: `${長} ÷ ${間隔} = ${段}，這是「間隔數」不是樹的棵數。`,
+          solution: 兩端 ? `兩端都種：間隔數 + 1 = ${段} + 1 = ${段 + 1} 棵。` : `兩端都不種：間隔數 − 1 = ${段} − 1 = ${段 - 1} 棵。`,
+        });
+    },
+    /* 數列規律 */
+    (lv) => {
+      const mode = lv === 1 ? pick(['ad', 'ad']) : pick(['ad', 'geo', 'fib', 'sq']);
+      let seq = [], ans = 0, why = '';
+      if (mode === 'ad') {
+        const a = R(2, 9), d = R(2, 7);
+        seq = [0, 1, 2, 3, 4].map((i) => a + d * i); ans = a + d * 5;
+        why = `每次加 ${d}。`;
+      } else if (mode === 'geo') {
+        const a = R(1, 4), r = pick([2, 3]);
+        seq = [0, 1, 2, 3, 4].map((i) => a * r ** i); ans = a * r ** 5;
+        why = `每次乘 ${r}。`;
+      } else if (mode === 'fib') {
+        seq = [R(1, 4), R(2, 6)];
+        for (let i = 2; i < 6; i++) seq.push(seq[i - 1] + seq[i - 2]);
+        ans = seq.pop(); why = '每一項是前兩項相加。';
+      } else {
+        const s = R(1, 4);
+        seq = [0, 1, 2, 3, 4].map((i) => (s + i) ** 2); ans = (s + 5) ** 2;
+        why = `這些是 ${s}、${s + 1}、${s + 2}… 的平方。`;
+      }
+      return numQ(`找出規律，填出第 6 個數：<br><b>${seq.join('，')}，？</b>`, ans, {
+        hint: '先算出相鄰兩項的差，看看差有沒有規律。', solution: `${why}答案是 ${ans}。`,
+      });
+    },
+    /* 時鐘夾角 */
+    () => {
+      const h = R(1, 12), m = pick([0, 10, 20, 30, 40]);
+      let a = Math.abs(30 * h + 0.5 * m - 6 * m);
+      if (a > 180) a = 360 - a;
+      return numQ(`時鐘指到 <b>${h}:${String(m).padStart(2, '0')}</b> 的時候，時針和分針的夾角是幾度？（取較小的那個角）`, round(a, 1), {
+        unit: '度', hint: '分針每分鐘走 6°，時針每分鐘只走 0.5°，別忘了時針也會移動。',
+        solution: `時針 ${round(30 * h + 0.5 * m, 1)}°、分針 ${6 * m}°，相差 ${round(a, 1)}°。`,
+      });
+    },
+    /* 握手 / 連線問題 */
+    (lv) => {
+      const n = R(5, 6 + lv * 3);
+      const 握 = (n * (n - 1)) / 2;
+      return numQ(`會議室裡有 <b>${n}</b> 個人，每兩個人都要握一次手。一共握了幾次手？`, 握, {
+        unit: '次', hint: `每個人要和另外 ${n - 1} 個人握手，但每次握手被算了兩次。`,
+        solution: `${n} × ${n - 1} ÷ 2 = ${握} 次。`,
+      });
+    },
+    /* 工程問題 */
+    (lv) => {
+      const a = pick([2, 3, 4, 5, 6]), b = pick([3, 4, 6, 8, 12].filter((x) => x !== a));
+      const t = (a * b) / (a + b);
+      return numQ(`同一件工作，小安自己做要 <b>${a}</b> 天完成，阿哲自己做要 <b>${b}</b> 天完成。兩人一起做，幾天可以完成？`, round(t, 3), {
+        unit: '天', hint: '把整件工作看成 1。小安一天做 1/' + a + '，阿哲一天做 1/' + b + '。',
+        solution: `一天合做 1/${a} + 1/${b} = ${a + b}/${a * b}，所以需要 ${a * b}/${a + b} = ${round(t, 3)} 天。`,
+      });
+    },
+    /* 數字謎：倒推（保證每一步都整除） */
+    (lv) => {
+      const x = R(3, 9 + lv * 6), m = R(2, 5), d = pick([2, 3, 4, 5]);
+      const p = (d - ((x * m) % d)) % d + d * R(1, 5);   // 讓 (x·m + p) 可被 d 整除
+      const 結果 = (x * m + p) / d;
+      return numQ(`我想了一個數：把它乘以 <b>${m}</b>，再加上 <b>${p}</b>，然後除以 <b>${d}</b>，得到 <b>${結果}</b>。我原本想的數是多少？`, x, {
+        hint: '把每一步反過來做：先乘回去、再減、再除。',
+        solution: `${結果} × ${d} = ${結果 * d}；${結果 * d} − ${p} = ${x * m}；${x * m} ÷ ${m} = ${x}。`,
+      });
+    },
+    /* 盈虧問題 */
+    (lv) => {
+      const 人 = R(5, 6 + lv * 3), 每人 = R(3, 6);
+      const 多 = R(1, 人 - 1), 少 = 人 - 多;
+      const 糖 = 人 * 每人 + 多;
+      return numQ(`把一袋糖分給小朋友：每人分 <b>${每人}</b> 顆會剩下 <b>${多}</b> 顆，每人分 <b>${每人 + 1}</b> 顆就少 <b>${少}</b> 顆。糖果一共幾顆？`,
+        糖, {
+          unit: '顆', hint: '兩種分法每人差 1 顆，所以「剩下的 + 不夠的」就是人數。',
+          solution: `人數 = ${多} + ${少} = ${人} 人；總數 = ${人} × ${每人} + ${多} = ${糖} 顆。`,
+        });
+    },
+    /* 等差數列求和 */
+    (lv) => {
+      const n = R(8, 10 + lv * 10), d = pick([1, 2, 3]), a = R(1, 5);
+      const last = a + d * (n - 1), sum = ((a + last) * n) / 2;
+      return numQ(`把 <b>${a}</b> 開始、每次加 <b>${d}</b> 的數一直寫到第 <b>${n}</b> 個（也就是 ${a}，${a + d}，${a + 2 * d}，⋯，${last}），全部加起來是多少？`, sum, {
+        hint: '把頭和尾配成一對：第一個 + 最後一個 = 第二個 + 倒數第二個 = ⋯',
+        solution: `(${a} + ${last}) × ${n} ÷ 2 = ${sum}。`,
+      });
+    },
+    /* 邏輯推理：天平換算 */
+    () => {
+      const a = R(2, 5), b = R(2, 5), c = R(2, 4);
+      const x = b * c;                       // x 顆草莓 = b 顆橘子 = a 顆蘋果
+      return mcText(`天平上：<b>${a}</b> 顆蘋果和 <b>${b}</b> 顆橘子一樣重，<b>1</b> 顆橘子和 <b>${c}</b> 顆草莓一樣重。<br>那麼 <b>${x}</b> 顆草莓和幾顆蘋果一樣重？`,
+        `${a} 顆蘋果`, shuffle([`${b} 顆蘋果`, `${c} 顆蘋果`, `${x} 顆蘋果`, `${a + 1} 顆蘋果`, '1 顆蘋果']), {
+          hint: '先把草莓換成橘子，再把橘子換成蘋果。',
+          solution: `${x} 顆草莓 ÷ ${c} = ${b} 顆橘子；${b} 顆橘子 = ${a} 顆蘋果。`,
+        });
+    },
+    /* 日期星期 */
+    () => {
+      const w = ['日', '一', '二', '三', '四', '五', '六'];
+      const start = R(0, 6), days = R(15, 120);
+      const end = (start + days) % 7;
+      return mcText(`今天是星期<b>${w[start]}</b>，再過 <b>${days}</b> 天是星期幾？`,
+        `星期${w[end]}`, shuffle(w.filter((x) => x !== w[end]).map((x) => `星期${x}`)), {
+          hint: '每 7 天星期就重複一次，所以只要看餘數。',
+          solution: `${days} ÷ 7 餘 ${days % 7}，從星期${w[start]} 往後數 ${days % 7} 天 → 星期${w[end]}。`,
+        });
+    },
+  ];
+
+  const XGENIUS = (lv) => XG[R(0, XG.length - 1)](lv);
+
+  /* =========================================================
+   *  課程結構
+   * ========================================================= */
+  const GENERATORS = Object.assign({}, G1, G2, G3, G4, G5, G6, { 'x-genius': XGENIUS });
+
+  /** 資優挑戰：獨立於年級之外 */
+  const CHALLENGE = {
+    id: 'x-genius', code: 'XC', name: '資優挑戰', en: 'GENIUS TRIAL',
+    tag: '思考', grade: 0, gradeName: '挑戰艙',
+    desc: '進階思考題：雞兔同籠、數列規律、邏輯推理、工程與盈虧問題',
+  };
+
+  const CURRICULUM = [
+    {
+      grade: 1, code: 'L1', name: '啟航艙', en: 'BOOTSTRAP',
+      desc: '數感的第一行程式碼：數數、加減、形狀與時間',
+      topics: [
+        { id: 'g1-count', name: '數與數列', tag: '數感', desc: '20 以內的數、位值與規律' },
+        { id: 'g1-add', name: '加法模組', tag: '運算', desc: '20 以內的加法與湊十' },
+        { id: 'g1-sub', name: '減法模組', tag: '運算', desc: '20 以內的減法與借位前置' },
+        { id: 'g1-compare', name: '大小比較器', tag: '數感', desc: '> = < 符號判讀' },
+        { id: 'g1-shape', name: '形狀辨識', tag: '幾何', desc: '平面圖形的邊與角' },
+        { id: 'g1-time', name: '時間感測', tag: '生活', desc: '鐘面整點、半點與經過時間' },
+        { id: 'g1-bond', name: '湊十合成器', tag: '數感', desc: '10 與 20 的合成分解' },
+        { id: 'g1-ordinal', name: '序數定位', tag: '數感', desc: '第幾個、前後排序與間隔' },
+      ],
+    },
+    {
+      grade: 2, code: 'L2', name: '運算艙', en: 'ARITHMETIC',
+      desc: '把運算自動化：二位數加減、九九乘法與生活度量',
+      topics: [
+        { id: 'g2-add2', name: '進位加法', tag: '運算', desc: '二位數加法（含進位）' },
+        { id: 'g2-sub2', name: '借位減法', tag: '運算', desc: '二位數減法（含借位）' },
+        { id: 'g2-mul', name: '乘法表核心', tag: '運算', desc: '九九乘法與反推因數' },
+        { id: 'g2-money', name: '金錢計算', tag: '生活', desc: '錢幣加總與找零' },
+        { id: 'g2-length', name: '長度單位', tag: '度量', desc: '公尺與公分換算' },
+        { id: 'g2-time2', name: '時刻與時距', tag: '生活', desc: '時分計算與經過時間' },
+        { id: 'g2-place', name: '三位數位值', tag: '數感', desc: '百十個位的合成與比較' },
+        { id: 'g2-group', name: '分類統計表', tag: '統計', desc: '統計表的整理與讀取' },
+      ],
+    },
+    {
+      grade: 3, code: 'L3', name: '分解艙', en: 'DECOMPOSE',
+      desc: '學會把問題拆開：除法、分數與圖形周長',
+      topics: [
+        { id: 'g3-add3', name: '三位數加減', tag: '運算', desc: '直式加減與連續借位' },
+        { id: 'g3-mul2', name: '多位數乘法', tag: '運算', desc: '二位數 × 一位數' },
+        { id: 'g3-div', name: '除法與餘數', tag: '運算', desc: '商與餘數的意義' },
+        { id: 'g3-frac1', name: '分數初探', tag: '分數', desc: '同分母比較與加減' },
+        { id: 'g3-perimeter', name: '周長計算', tag: '幾何', desc: '正方形、長方形、三角形周長' },
+        { id: 'g3-unit', name: '重量與容量', tag: '度量', desc: '公斤公克、公升毫升' },
+        { id: 'g3-time3', name: '時間單位換算', tag: '度量', desc: '日時分秒與時距計算' },
+        { id: 'g3-chart', name: '長條圖判讀', tag: '統計', desc: '長條圖的讀取與比較' },
+      ],
+    },
+    {
+      grade: 4, code: 'L4', name: '結構艙', en: 'STRUCTURE',
+      desc: '建立數的結構：大數、因數倍數、小數與面積',
+      topics: [
+        { id: 'g4-bignum', name: '大數與位值', tag: '數感', desc: '萬、十萬到億的位值' },
+        { id: 'g4-order', name: '四則運算律', tag: '運算', desc: '括號與先乘除後加減' },
+        { id: 'g4-factor', name: '因數與倍數', tag: '數論', desc: '整除、因數個數、倍數' },
+        { id: 'g4-frac2', name: '分數進階', tag: '分數', desc: '假分數、帶分數與同分母加減' },
+        { id: 'g4-decimal', name: '小數加減', tag: '小數', desc: '小數點對齊的直式計算' },
+        { id: 'g4-area', name: '面積計算', tag: '幾何', desc: '長方形、正方形與複合圖形' },
+        { id: 'g4-angle', name: '角度量測', tag: '幾何', desc: '角的種類與三角形內角和' },
+        { id: 'g4-round', name: '概數估算', tag: '數感', desc: '四捨五入、無條件進入與捨去' },
+      ],
+    },
+    {
+      grade: 5, code: 'L5', name: '比例艙', en: 'PROPORTION',
+      desc: '處理連續量：異分母分數、小數乘除、百分率與體積',
+      topics: [
+        { id: 'g5-gcdlcm', name: '公因數公倍數', tag: '數論', desc: '最大公因數與最小公倍數' },
+        { id: 'g5-frac-add', name: '異分母加減', tag: '分數', desc: '通分、約分與加減' },
+        { id: 'g5-frac-mul', name: '分數乘法', tag: '分數', desc: '分數 × 分數、整數 × 分數' },
+        { id: 'g5-dec-mul', name: '小數乘除', tag: '小數', desc: '小數點位移規則' },
+        { id: 'g5-percent', name: '百分率應用', tag: '比例', desc: '百分比、折扣與比率' },
+        { id: 'g5-volume', name: '體積計算', tag: '幾何', desc: '長方體與正方體體積' },
+        { id: 'g5-average', name: '平均數', tag: '統計', desc: '平均的計算與反推' },
+        { id: 'g5-area5', name: '多邊形面積', tag: '幾何', desc: '三角形、平行四邊形、梯形與菱形' },
+      ],
+    },
+    {
+      grade: 6, code: 'L6', name: '模型艙', en: 'MODELING',
+      desc: '用數學建模：比與比例、圓、柱體、速率與代數',
+      topics: [
+        { id: 'g6-frac-div', name: '分數除法', tag: '分數', desc: '倒數與除法的關係' },
+        { id: 'g6-ratio', name: '比與比值', tag: '比例', desc: '最簡整數比與按比例分配' },
+        { id: 'g6-propor', name: '正比與反比', tag: '比例', desc: '單價問題與工作效率問題' },
+        { id: 'g6-circle', name: '圓的周長面積', tag: '幾何', desc: 'π 的應用' },
+        { id: 'g6-prism', name: '柱體體積', tag: '幾何', desc: '三角柱、圓柱與長方柱' },
+        { id: 'g6-speed', name: '速率問題', tag: '應用', desc: '距離、速率、時間三角關係' },
+        { id: 'g6-algebra', name: '代數初階', tag: '代數', desc: '以符號表示並解一元一次式' },
+        { id: 'g6-stats', name: '資料判讀', tag: '統計', desc: '表格與統計量的解讀' },
+      ],
+    },
+  ];
+
+  const TOPIC_INDEX = {};
+  CURRICULUM.forEach((g) => g.topics.forEach((t) => {
+    TOPIC_INDEX[t.id] = Object.assign({}, t, { grade: g.grade, gradeName: g.name, code: g.code });
+  }));
+  TOPIC_INDEX[CHALLENGE.id] = CHALLENGE;
+
+  /** 產生一組任務題目（預設 10 題，難度逐步上升） */
+  function buildMission(topicId, count = 10) {
+    const gen = GENERATORS[topicId];
+    if (!gen) throw new Error('未知的主題：' + topicId);
+    const out = [];
+    const seen = new Set();
+    const skelCount = new Map();
+    const LIMIT = count * 90;
+    let guard = 0;
+    while (out.length < count && guard++ < LIMIT) {
+      const lv = out.length < count * 0.4 ? 1 : out.length < count * 0.8 ? 2 : 3;
+      let q;
+      try { q = gen(lv); } catch (e) { continue; }
+      if (!q || q.answer === undefined || q.answer === null) continue;
+      if (q.type === 'mc' && (q.answer < 0 || !q.choices || q.choices.length < 2)) continue;
+      if (seen.has(q.prompt)) continue;
+
+      /* 題幹骨架：抽掉標籤與數字後比對，避免十題只是換數字 */
+      const sk = skeleton(q.prompt);
+      const used = skelCount.get(sk) || 0;
+      /* 先嚴格要求骨架不重複，試不出來才逐步放寬 */
+      const cap = guard < LIMIT * 0.45 ? 1 : guard < LIMIT * 0.75 ? 2 : Infinity;
+      if (used >= cap) continue;
+
+      seen.add(q.prompt);
+      skelCount.set(sk, used + 1);
+      q.level = lv;
+      q.topicId = topicId;
+      out.push(q);
+    }
+    return out;
+  }
+
+  global.MathLab = Object.assign(global.MathLab || {}, {
+    CURRICULUM, CHALLENGE, TOPIC_INDEX, GENERATORS, buildMission,
+    util: { R, pick, shuffle, gcd, lcm, round, F, reduce },
+  });
+})(window);

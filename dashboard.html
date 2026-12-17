@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>能力分析 — 逗點 AI 數學實驗室</title>
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<header class="console" id="console"></header>
+
+<main>
+  <div class="shell">
+    <section style="padding-top:38px">
+      <p class="eyebrow">CAPABILITY DASHBOARD</p>
+      <h1 class="page-title" id="dashTitle">能力分析</h1>
+      <p class="lede" id="dashLede">依照你每一題的作答結果計算精熟度。紅色區塊越滿，代表那個主題越穩定。</p>
+      <div class="grade-switch" id="dashSwitch" style="margin-top:16px"></div>
+      <div class="stat-row" id="topStats" style="grid-template-columns:repeat(5,1fr);margin-top:26px"></div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <div><p class="eyebrow" id="radarEyebrow">RADAR / 各艙能力圖</p><h2 class="sec-title" id="radarTitle">六艙精熟度雷達</h2></div>
+      </div>
+      <div class="radar-grid" id="radarGrid"></div>
+    </section>
+
+    <section>
+      <div class="split">
+        <div class="panel">
+          <div class="panel-head"><h3>最需要加強的模組</h3><span class="tag red">PRIORITY</span></div>
+          <div class="panel-body" id="weakList"></div>
+        </div>
+        <div>
+          <div class="panel" style="margin-bottom:16px">
+            <div class="panel-head"><h3>最近任務紀錄</h3></div>
+            <div class="panel-body flush" id="logList"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3>資料</h3></div>
+            <div class="panel-body">
+              <p style="font-size:13px;margin:0 0 12px">進度儲存在這台裝置的瀏覽器裡，換裝置或清除瀏覽資料會消失。</p>
+              <button class="btn btn-ghost btn-sm" id="resetBtn">清除全部進度</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <div><p class="eyebrow">ERROR LOG / 錯題本</p><h2 class="sec-title">錯題本</h2>
+        <p class="lede">最近答錯的題目會自動收進這裡，練熟後可以逐題清掉。</p></div>
+      </div>
+      <div id="wrongList"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot" id="foot"></footer>
+
+<script src="assets/js/engine.js"></script>
+<script src="assets/js/progress.js"></script>
+<script src="assets/js/earth.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/page-dashboard.js"></script>
+</body>
+</html>

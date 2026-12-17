@@ -1,0 +1,252 @@
+/* 答題頁 — 任務執行 */
+(function () {
+  'use strict';
+  const { TOPIC_INDEX, buildMission } = MathLab;
+  const P = MathLab.progress;
+  const U = MathLab.ui;
+  const root = U.qs('#playRoot');
+
+  U.renderConsole('grade');
+  U.renderFoot();
+
+  const topicId = U.param('t');
+  const topic = TOPIC_INDEX[topicId];
+  if (!topic) {
+    root.innerHTML = `<div class="card bracket" style="padding:40px;text-align:center">
+      <p class="eyebrow" style="justify-content:center">ERROR 404</p>
+      <h1 class="page-title">找不到這個任務模組</h1>
+      <a class="btn btn-primary" href="index.html">回到實驗室大廳</a></div>`;
+    return;
+  }
+  document.title = `${topic.name} — 逗點 AI 數學實驗室`;
+
+  const TOTAL = 10;
+  let questions = buildMission(topicId, TOTAL);
+  let idx = 0;
+  let correctCount = 0;
+  let answered = false;
+  let selected = null;
+  const wrongLog = [];
+
+  /* ---------- 答案比對 ---------- */
+  function readAnswer(q) {
+    if (q.type === 'mc') return selected;
+    if (q.type === 'frac' && q.answer.d !== 1) {
+      const n = U.qs('#ansN').value.trim();
+      const d = U.qs('#ansD').value.trim();
+      if (n === '' || d === '') return null;
+      return { n: Number(n), d: Number(d) };
+    }
+    const v = U.qs('#ansNum').value.trim().replace(/，/g, '').replace(/,/g, '');
+    if (v === '') return null;
+    const num = Number(v);
+    return Number.isFinite(num) ? num : NaN;
+  }
+
+  function isCorrect(q, got) {
+    if (got === null || got === undefined) return false;
+    if (q.type === 'mc') return got === q.answer;
+    if (q.type === 'frac' && q.answer.d !== 1) {
+      if (!got || !Number.isFinite(got.n) || !Number.isFinite(got.d) || got.d === 0) return false;
+      return got.n * q.answer.d === q.answer.n * got.d;
+    }
+    const target = q.type === 'frac' ? q.answer.n : q.answer;
+    return Number.isFinite(got) && Math.abs(got - target) < 0.011;
+  }
+
+  function answerText(q) {
+    if (q.type === 'mc') return q.choices[q.answer];
+    if (q.type === 'frac') return q.answer.d === 1 ? String(q.answer.n) : `${q.answer.n}/${q.answer.d}`;
+    return String(q.answer) + (q.unit ? ` ${q.unit}` : '');
+  }
+
+  /* ---------- 繪製 ---------- */
+  function renderQuestion() {
+    const q = questions[idx];
+    answered = false;
+    selected = null;
+
+    const lvTag = ['', '基礎', '進階', '挑戰'][q.level] || '';
+    let ansZone = '';
+    if (q.type === 'mc') {
+      ansZone = `<div class="choices">${q.choices.map((c, i) =>
+        `<button class="choice" data-i="${i}"><span class="ck">${i + 1}</span><span>${c}</span></button>`).join('')}</div>`;
+    } else if (q.type === 'frac' && q.answer.d !== 1) {
+      ansZone = `<div class="ans-zone frac-input">
+          <div class="stack">
+            <input class="ans-input" id="ansN" inputmode="numeric" autocomplete="off" aria-label="分子" placeholder="分子">
+            <div class="bar"></div>
+            <input class="ans-input" id="ansD" inputmode="numeric" autocomplete="off" aria-label="分母" placeholder="分母">
+          </div>
+        </div><div class="ans-unit">上方填分子，下方填分母</div>`;
+    } else {
+      ansZone = `<div class="ans-zone">
+          <input class="ans-input" id="ansNum" inputmode="decimal" autocomplete="off" aria-label="答案" placeholder="輸入答案">
+        </div>${q.unit ? `<div class="ans-unit">單位：${q.unit}</div>` : ''}`;
+    }
+
+    root.innerHTML = `
+      <div class="play-bar">
+        <a class="btn btn-sm btn-ghost" href="${topic.grade ? `grade.html?g=${topic.grade}` : 'index.html'}">← 離開</a>
+        ${U.segBar(idx, TOTAL)}
+        <span class="mono num" style="font-size:13px;color:var(--txt-hi);font-weight:700">${idx + 1}/${TOTAL}</span>
+      </div>
+      <div class="play-meta">
+        <span>${topic.code} · ${topic.grade ? topic.grade + '年級' : '資優挑戰'} · ${U.esc(topic.name)}</span>
+        <span>答對 ${correctCount} 題</span>
+      </div>
+
+      <div class="q-card">
+        <div class="q-head">
+          <span class="tag red">${lvTag} LV.${q.level}</span>
+          <span class="mono" style="font-size:11px;color:var(--txt-dim);letter-spacing:.14em">
+            GENERATED #${String(idx + 1).padStart(2, '0')}
+          </span>
+        </div>
+        <div class="q-body">
+          <p class="q-prompt">${q.prompt}</p>
+          ${ansZone}
+          <div id="hintSlot"></div>
+          <div id="verdictSlot"></div>
+        </div>
+        <div class="q-foot" id="qFoot">
+          <button class="btn btn-ghost btn-sm" id="hintBtn">提示</button>
+          <button class="btn btn-primary" id="submitBtn">送出答案</button>
+        </div>
+      </div>`;
+
+    const first = U.qs('#ansNum') || U.qs('#ansN');
+    if (first) first.focus();
+
+    U.qsa('.choice').forEach((b) => b.addEventListener('click', () => {
+      if (answered) return;
+      U.qsa('.choice').forEach((x) => x.classList.remove('sel'));
+      b.classList.add('sel');
+      selected = Number(b.dataset.i);
+    }));
+
+    U.qs('#submitBtn').addEventListener('click', submit);
+    U.qs('#hintBtn').addEventListener('click', () => {
+      U.qs('#hintSlot').innerHTML = `<div class="hint-box"><b>HINT / 提示</b>${U.esc(q.hint || '仔細讀題目，先找出已知條件。')}</div>`;
+      U.qs('#hintBtn').disabled = true;
+    });
+  }
+
+  function submit() {
+    if (answered) return;
+    const q = questions[idx];
+    const got = readAnswer(q);
+    if (got === null) { U.toast('請先填入答案'); return; }
+
+    answered = true;
+    const ok = isCorrect(q, got);
+    if (ok) correctCount++;
+    else wrongLog.push({ prompt: q.prompt, your: q.type === 'mc' ? q.choices[got] : fmtGot(q, got), right: answerText(q), solution: q.solution });
+
+    P.recordAnswer(topicId, ok, ok ? null : q);
+
+    if (q.type === 'mc') {
+      U.qsa('.choice').forEach((b, i) => {
+        b.classList.remove('sel');
+        b.classList.add(i === q.answer ? 'right' : 'wrong');
+        b.disabled = true;
+      });
+    } else {
+      U.qsa('.ans-input').forEach((i) => { i.disabled = true; i.style.borderColor = ok ? 'var(--red)' : 'var(--line)'; });
+    }
+
+    const notReduced = ok && q.type === 'frac' && q.answer.d !== 1 && got && got.d !== q.answer.d;
+    U.qs('#verdictSlot').innerHTML = `
+      <div class="verdict ${ok ? 'ok' : 'ng'}">
+        <div class="vhead"><span class="badge">${ok ? 'PASS' : 'RETRY'}</span>${ok ? '答對了' : '再想一次'}</div>
+        ${ok
+          ? `<p>${notReduced ? `答案正確，不過最簡分數是 <b>${answerText(q)}</b>。` : '運算正確，繼續保持。'}</p>`
+          : `<p>正確答案是 <b style="color:var(--red)">${answerText(q)}</b>。</p>`}
+        ${q.solution ? `<div class="sol">${q.solution}</div>` : ''}
+      </div>`;
+
+    U.qs('#qFoot').innerHTML = `<button class="btn btn-primary btn-lg" id="nextBtn">${idx + 1 >= TOTAL ? '查看任務報告 →' : '下一題 →'}</button>`;
+    U.qs('#nextBtn').focus();
+    U.qs('#nextBtn').addEventListener('click', next);
+  }
+
+  function fmtGot(q, got) {
+    if (q.type === 'frac' && q.answer.d !== 1) return `${got.n}/${got.d}`;
+    return String(got);
+  }
+
+  function next() {
+    idx++;
+    if (idx >= TOTAL) renderReport();
+    else renderQuestion();
+  }
+
+  /* ---------- 任務報告 ---------- */
+  function renderReport() {
+    const res = P.finishMission(topicId, correctCount, TOTAL);
+    const ov = P.overall();
+    const pct = Math.round((correctCount / TOTAL) * 100);
+    const verdict = res.stars === 3 ? '完美通過，模組已精熟。'
+      : res.stars === 2 ? '表現穩定，再一次就能全對。'
+      : res.stars === 1 ? '基本通過，建議看過錯題後再練一次。'
+      : '這個模組還需要再練習，先看懂錯題的算式。';
+
+    root.innerHTML = `
+      <div class="report">
+        <p class="eyebrow" style="justify-content:center">MISSION REPORT / ${topic.code}</p>
+        <h1 class="page-title" style="margin-bottom:4px">${U.esc(topic.name)}</h1>
+        <div class="report-score num">${correctCount}<small> / ${TOTAL}</small></div>
+        <div class="report-stars">${'<b>★</b>'.repeat(res.stars)}${'★'.repeat(3 - res.stars)}</div>
+        <p class="lede" style="margin:0 auto">${verdict}</p>
+
+        <div class="report-grid">
+          ${[['正確率', pct + '%'], ['本次獲得 XP', String(correctCount * 10 + res.bonus)], ['目前精熟度', P.topicStat(topicId).mastery + '%']]
+            .map(([k, v]) => `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div></div>`).join('')}
+        </div>
+
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <button class="btn btn-primary btn-lg" id="againBtn">再來一組新題目</button>
+          <a class="btn btn-ghost btn-lg" href="${topic.grade ? `grade.html?g=${topic.grade}` : 'index.html'}">${topic.grade ? `回到 ${topic.grade}年級學習艙` : '回星港大廳'}</a>
+          <a class="btn btn-ghost btn-lg" href="dashboard.html">能力分析</a>
+        </div>
+
+        ${wrongLog.length ? `<div class="review-list">
+          <p class="eyebrow">ERROR REVIEW / 錯題回顧（${wrongLog.length}）</p>
+          ${wrongLog.map((w) => `<div class="review-item">
+            <div class="rq">${w.prompt}</div>
+            <div class="ra">你的答案：${U.esc(w.your)}　→　正確：<b style="color:var(--red)">${U.esc(w.right)}</b></div>
+            ${w.solution ? `<div class="ra">${w.solution}</div>` : ''}
+          </div>`).join('')}
+        </div>` : `<div class="review-list"><div class="card" style="padding:20px;text-align:center">
+            <span class="mono" style="font-size:11px;letter-spacing:.2em;color:var(--red)">NO ERRORS</span>
+            <p style="margin:6px 0 0">全部答對，沒有錯題需要回顧。</p></div></div>`}
+
+        <p class="mono muted" style="font-size:11px;letter-spacing:.14em;margin-top:28px">
+          累積 XP ${ov.xp} · ${ov.rank.name} · 連續練習 ${ov.streak} 天
+        </p>
+      </div>`;
+
+    U.qs('#againBtn').addEventListener('click', () => {
+      questions = buildMission(topicId, TOTAL);
+      idx = 0; correctCount = 0; wrongLog.length = 0;
+      renderQuestion();
+      window.scrollTo(0, 0);
+    });
+  }
+
+  /* ---------- 鍵盤操作 ---------- */
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const nextBtn = U.qs('#nextBtn');
+      if (nextBtn) { e.preventDefault(); nextBtn.click(); }
+      else if (U.qs('#submitBtn')) { e.preventDefault(); submit(); }
+      return;
+    }
+    if (!answered && /^[1-4]$/.test(e.key)) {
+      const b = U.qs(`.choice[data-i="${Number(e.key) - 1}"]`);
+      if (b) b.click();
+    }
+  });
+
+  renderQuestion();
+})();

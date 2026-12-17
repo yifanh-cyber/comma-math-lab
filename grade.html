@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>學習艙 — 逗點 AI 數學實驗室</title>
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<header class="console" id="console"></header>
+
+<main>
+  <div class="shell">
+    <div class="hull">
+      <i class="rib l"></i><i class="rib r"></i>
+      <div class="hull-rail">
+        <span class="lights"><i></i><i></i><i></i></span>
+        <span id="dockMsg">HATCH OPEN · 艙門已開啟</span>
+        <span class="rail-r" id="railR"></span>
+      </div>
+    <section class="grade-head">
+      <div class="grade-head-grid">
+        <div>
+          <p class="eyebrow" id="gradeEyebrow">POD</p>
+          <h1 class="page-title" id="gradeTitle"></h1>
+          <p class="lede" id="gradeDesc"></p>
+          <div class="grade-switch" id="gradeSwitch"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>本艙狀態</h3><span class="tag red" id="podCode"></span></div>
+          <div class="panel-body" id="podStat"></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <div>
+          <p class="eyebrow">MODULES</p>
+          <h2 class="sec-title">任務模組</h2>
+          <p class="lede">每個模組 10 題，難度由淺入深。答對 6 題得 1★、8 題得 2★、全對得 3★。</p>
+        </div>
+        <button class="btn btn-primary" id="autoPick">AI 推薦下一個模組 →</button>
+      </div>
+      <div class="topic-list" id="topicList"></div>
+    </section>
+
+    <section>
+      <div class="split">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>今日任務</h3>
+            <span class="tag red" id="dailyTag">DAILY</span>
+          </div>
+          <div class="panel-body flush" id="dailyList"></div>
+        </div>
+        <div>
+          <div class="panel" style="margin-bottom:16px">
+            <div class="panel-head"><h3>研究員狀態</h3><span class="tag" id="rankTag">RANK</span></div>
+            <div class="panel-body" id="pilotBox"></div>
+          </div>
+          <div class="stat-row" id="statRow"></div>
+        </div>
+      </div>
+    </section>
+    </div>
+  </div>
+</main>
+
+<footer class="foot" id="foot"></footer>
+
+<script src="assets/js/engine.js"></script>
+<script src="assets/js/progress.js"></script>
+<script src="assets/js/earth.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/page-grade.js"></script>
+</body>
+</html>

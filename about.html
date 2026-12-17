@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>關於課程 — 逗點 AI 數學實驗室</title>
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<header class="console" id="console"></header>
+
+<main>
+  <div class="shell">
+    <section style="padding-top:38px">
+      <p class="eyebrow">ABOUT / 課程架構</p>
+      <h1 class="page-title">這座實驗室怎麼運作</h1>
+      <p class="lede">
+        逗點 AI 數學實驗室把國小一到六年級的數學課綱，拆成 6 個學習艙、40 個任務模組。
+        所有題目在你按下開始的那一刻才由演算法生成，所以每一次練習的數字都不一樣。
+      </p>
+    </section>
+
+    <section>
+      <div class="feature-grid">
+        <div class="feature">
+          <div class="fi">01</div>
+          <h4>即時生成</h4>
+          <p>每個模組都有專屬的出題規則，依難度 LV.1–3 遞增取數，無限題量、無法背答案。</p>
+        </div>
+        <div class="feature">
+          <div class="fi">02</div>
+          <h4>即時批改</h4>
+          <p>送出後立刻判斷對錯，並附上完整算式。分數題接受等值分數，會額外提醒最簡形式。</p>
+        </div>
+        <div class="feature">
+          <div class="fi">03</div>
+          <h4>精熟度追蹤</h4>
+          <p>用近期加權（EWMA）計算每個模組的精熟度，最近的表現影響最大，不會被舊成績蓋過。</p>
+        </div>
+        <div class="feature">
+          <div class="fi">04</div>
+          <h4>弱項指派</h4>
+          <p>每日任務與「AI 推薦」會依精熟度、是否練過、多久沒碰，自動挑出該補的模組。</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <div><p class="eyebrow">CURRICULUM MAP</p><h2 class="sec-title">40 個任務模組一覽</h2></div>
+      </div>
+      <div id="mapList"></div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <div><p class="eyebrow">RANKS</p><h2 class="sec-title">研究員階級</h2>
+        <p class="lede">答對一題 +10 XP，全對 +60 XP，升星 +40 XP，完成每日任務 +30 XP。</p></div>
+      </div>
+      <div class="panel"><div class="panel-body flush" id="rankList"></div></div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <div><p class="eyebrow">NOTES</p><h2 class="sec-title">使用說明</h2></div>
+      </div>
+      <div class="card bracket" style="padding:24px">
+        <ul style="margin:0;padding-left:20px;font-size:14.5px;line-height:2">
+          <li>答題時可用鍵盤：<b class="mono">Enter</b> 送出／下一題，選擇題可按 <b class="mono">1–4</b> 選項。</li>
+          <li>答案是小數時，系統允許 0.01 以內的誤差；圓周率一律使用 3.14。</li>
+          <li>學習進度存在這台裝置的瀏覽器（localStorage），換裝置不會同步，清除瀏覽資料會一併消失。</li>
+          <li>無痕視窗仍可練習，但關閉後進度不會保留。</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot" id="foot"></footer>
+
+<script src="assets/js/engine.js"></script>
+<script src="assets/js/progress.js"></script>
+<script src="assets/js/earth.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  const { CURRICULUM } = MathLab;
+  const P = MathLab.progress;
+  const U = MathLab.ui;
+  U.renderConsole('about');
+  U.renderFoot();
+
+  U.qs('#mapList').innerHTML = CURRICULUM.map((g) => `
+    <div class="panel" style="margin-bottom:14px">
+      <div class="panel-head">
+        <h3>${g.code} ${U.esc(g.name)}　<span class="muted" style="font-weight:500">${g.grade}年級</span></h3>
+        <span class="tag red">${g.topics.length} MODULES</span>
+      </div>
+      <div class="panel-body flush">
+        ${g.topics.map((t, i) => `<div class="task-item">
+          <span class="task-no">${String(i + 1).padStart(2, '0')}</span>
+          <span class="task-main"><b>${U.esc(t.name)}</b><span>${U.esc(t.tag)} · ${U.esc(t.desc)}</span></span>
+          <a class="btn btn-sm btn-ghost" href="play.html?t=${t.id}">試做</a>
+        </div>`).join('')}
+      </div>
+    </div>`).join('');
+
+  const xp = P.overall().xp;
+  U.qs('#rankList').innerHTML = P.RANKS.map((r, i) => `
+    <div class="task-item ${xp >= r.min ? 'done' : ''}">
+      <span class="task-no">${i + 1}</span>
+      <span class="task-main"><b>${r.name}</b><span>${r.en} · ${r.min} XP 起</span></span>
+      ${xp >= r.min ? '<span class="tag red">已達成</span>' : '<span class="tag">未達成</span>'}
+    </div>`).join('');
+})();
+</script>
+</body>
+</html>
