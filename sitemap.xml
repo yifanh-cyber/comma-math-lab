@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- 首頁用根目錄網址，跟 index.html 裡的 canonical 與 og:url 對齊。
+     寫成 /index.html 會讓搜尋引擎同時看到兩個等價網址。 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://yifanh-cyber.github.io/comma-math-lab/index.html</loc>
+    <loc>https://yifanh-cyber.github.io/comma-math-lab/</loc>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>
@@ -10,10 +12,27 @@
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
+  <!-- play.html 一定要帶 ?t=，不帶參數進去是空的答題頁。
+       收錄一年級第一個模組當代表，其餘靠站內連結爬。 -->
+  <url>
+    <loc>https://yifanh-cyber.github.io/comma-math-lab/play.html?t=g1-count</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
   <url>
     <loc>https://yifanh-cyber.github.io/comma-math-lab/dashboard.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://yifanh-cyber.github.io/comma-math-lab/collect.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://yifanh-cyber.github.io/comma-math-lab/teacher.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
   </url>
   <url>
     <loc>https://yifanh-cyber.github.io/comma-math-lab/about.html</loc>
