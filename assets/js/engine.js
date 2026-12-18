@@ -1331,13 +1331,13 @@
       if (mode === 2) {
         return numQ(`把 ${n} <b>無條件捨去</b>到${name}位，是多少？`, Math.floor(n / place) * place, {
           hint: '後面的位數直接變成 0。',
-          solution: `${n} → ${Math.floor(n / place) * place}`,
+          solution: `${n} ≈ ${Math.floor(n / place) * place}`,
         });
       }
       if (mode === 3) {
         return numQ(`把 ${n} <b>無條件進入</b>到${name}位，是多少？`, Math.ceil(n / place) * place, {
           hint: '只要後面不是 0，就往上進一位。',
-          solution: `${n} → ${Math.ceil(n / place) * place}`,
+          solution: `${n} ≈ ${Math.ceil(n / place) * place}`,
         });
       }
       if (mode === 4) {
@@ -2126,7 +2126,7 @@
       grade: 1, code: 'L1', name: '啟航艙', en: 'BOOTSTRAP',
       desc: '數感的第一行程式碼：數數、加減、形狀與時間',
       topics: [
-        { id: 'g1-count', name: '數與數列', tag: '數感', desc: '20 以內的數、位值與規律' },
+        { id: 'g1-count', name: '數與數列', tag: '數感', desc: '100 以內的數、位值與規律' },
         { id: 'g1-add', name: '加法模組', tag: '運算', desc: '20 以內的加法與湊十' },
         { id: 'g1-sub', name: '減法模組', tag: '運算', desc: '20 以內的減法與借位前置' },
         { id: 'g1-compare', name: '大小比較器', tag: '數感', desc: '> = < 符號判讀' },
