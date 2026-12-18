@@ -403,13 +403,22 @@
     /* 用時要在 finishMission 之前先結算：時間到時這一題還沒送出，
      * 但碼表已經歸零，再往下算會變成負數。 */
     const 用時 = startedAt ? Math.min(LIMIT, Date.now() - startedAt) : 0;
+    /* 階級要在結算前先記一份。finishMission 會加 XP，加完才讀就永遠比不出升級。 */
+    const 升級前 = P.overall().rank.name;
     const res = P.finishMission(topicId, correctCount, TOTAL);
     const rec = timed ? P.recordTimed(topicId, correctCount, 用時) : null;
+    const ov = P.overall();
+    const 升級了 = ov.rank.name !== 升級前;
     MathLab.sfx.play('done');
     /* 星數有進步才加那顆亮晶晶的音，不然每次結算都一樣就不特別了 */
     if (res.stars > res.prevStars) setTimeout(() => MathLab.sfx.play('star'), 620);
     else if (rec && rec.破紀錄) setTimeout(() => MathLab.sfx.play('star'), 620);
-    const ov = P.overall();
+    /* 晶片音：等上面兩顆響完再進來，疊在一起會糊掉。
+     * 一次結算只響一聲，不是一片晶片一聲 —— 全對會有十片，十聲連響就只是噪音了。 */
+    if (correctCount > 0) setTimeout(() => MathLab.sfx.play('chip'), 1250);
+    /* 升階是全站最罕見的里程碑，給那段 5 秒的躍遷音。
+     * 等前面全部收乾淨（1.25 + 0.5）再進，而且它自己會把配樂壓下去。 */
+    if (升級了) setTimeout(() => MathLab.sfx.play('planet'), 1900);
     const pct = Math.round((correctCount / TOTAL) * 100);
     const verdict = 時間到 ? `時間到，已作答 ${idx} 題。下次先挑有把握的題型練熟再來。`
       : res.stars === 3 ? '完美通過，模組已精熟。'
@@ -430,11 +439,14 @@
         <div class="report-stars">${'<b>★</b>'.repeat(res.stars)}${'★'.repeat(3 - res.stars)}</div>
         ${rec && rec.破紀錄 ? `<p class="pb-flag">★ 破個人紀錄！上次是 ${rec.prev.hit} 題 · ${分秒(rec.prev.ms)}</p>`
           : rec && rec.首次 ? '<p class="pb-flag">★ 這是這個模組的第一筆限時紀錄</p>' : ''}
+        ${升級了 ? `<p class="pb-flag">▲ 晉階 ${U.esc(ov.rank.name)}　${U.esc(ov.rank.en)}</p>` : ''}
         <p class="lede" style="margin:0 auto">${verdict}</p>
 
         <div class="report-grid">
           ${/* res.bonus 已經含了「答對題數×10」，再加一次會變成畫面顯示兩倍 */ ''}
-          ${[['正確率', pct + '%'], ['本次獲得 XP', String(res.bonus)], ['目前精熟度', P.topicStat(topicId).mastery + '%']]
+          ${/* 晶片這一格是配合結算音加的：聽到晶片聲卻找不到數字會讓人以為自己聽錯 */ ''}
+          ${[['正確率', pct + '%'], ['本次獲得 XP', String(res.bonus)],
+            ['獲得晶片', String(correctCount)], ['目前精熟度', P.topicStat(topicId).mastery + '%']]
             .concat(計時格)
             .map(([k, v]) => `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div></div>`).join('')}
         </div>

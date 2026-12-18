@@ -130,6 +130,114 @@
     },
     /* 艙門／提示訊息 */
     toast: (t) => { blip(t, 'triangle', 880, null, 0.16, 0.05, 0.5); blip(t + 0.07, 'triangle', 1174.66, null, 0.2, 0.04, 0.6); },
+
+    /* ---------- 收藏系統：七段獎勵音 ----------
+     * 長度刻意拉開（0.5 / 0.8 / 1.5 / 3 / 5 / 5 / 10 秒），因為「這件值不值得」
+     * 小孩是用耳朵判斷的 —— 常見標本跟傳說標本如果都響一聲就沒了，
+     * 收集的動機就只剩下進度條。越難的東西要讓他聽得出來比較久、比較大。 */
+
+    /* 獲得晶片 · 0.5 秒。全站出現最頻繁的獎勵聲，所以要短、要亮、
+     * 尾巴不能黏在一起 —— 一次結算可能連續得到十片。 */
+    chip: (t) => {
+      crystal(t, 2093, 0.46, 0.12);
+      blip(t + 0.06, 'sine', 3136, null, 0.3, 0.03, 0.8);
+    },
+
+    /* 點擊標本 · 0.8 秒。全息掃描，讀取中的聲音。 */
+    scan: (t) => {
+      blip(t, 'sine', 880, 1320, 0.14, 0.035, 0.3);
+      scanTone(t + 0.02, 0.76, 0.045);
+    },
+
+    /* 解鎖普通標本 · 1.5 秒。科技提示音：嗶—嗶—登，第三聲才是水晶。 */
+    unlock: (t) => {
+      blip(t, 'square', 784, null, 0.09, 0.038, 0.3);
+      blip(t + 0.13, 'square', 1046.5, null, 0.09, 0.038, 0.3);
+      sweep(t + 0.26, 1200, 5000, 0.5, 0.03, 2.2);
+      crystal(t + 0.28, 1567.98, 1.18, 0.1);
+    },
+
+    /* 解鎖稀有標本 · 3 秒。水晶共鳴＋能量聲：
+     * 水晶音沿著 C-G-C-E 往上爬，底下墊 Cmaj 的能量嗡鳴，最後留一顆長尾的鐘。 */
+    unlockRare: (t) => {
+      sweep(t, 200, 3000, 0.7, 0.042, 1.2);
+      [1046.5, 1567.98, 2093, 2637.02].forEach((f, i) =>
+        crystal(t + 0.1 + i * 0.13, f, 2.2 - i * 0.2, 0.1));
+      padVoice(t + 0.1, hz(-9), 2.6, 0.08, master);
+      padVoice(t + 0.14, hz(3), 2.6, 0.05, master);
+      padVoice(t + 0.18, hz(10), 2.6, 0.035, master);
+      bellVoice(t + 1.1, 3135.96, 0.05, master);
+    },
+
+    /* 解鎖傳說標本 · 5 秒。電影式漸強＋管弦樂：
+     * 前 2.1 秒只有上升音和低頻在堆（什麼都不解決，就是吊著），
+     * 2.1 秒太鼓落下、銅管進來，C → F 往上走，剩下交給殘響收尾。 */
+    unlockLegend: (t) => {
+      riser(t, 2.1, 0.09, master);
+      rumble(t + 0.3, 2.2, 0.05, master);
+      taiko(t + 2.1, 1, master);
+      [-9, -2, 3, 7, 12].forEach((st) => brass(t + 2.1, hz(st), 1.5, 0.05, master));
+      [-4, 0, 3, 8, 12].forEach((st) => brass(t + 3.5, hz(st), 1.5, 0.038, master));
+      [2093, 2637.02, 3135.96].forEach((f, i) => crystal(t + 2.2 + i * 0.16, f, 2.6, 0.085));
+      bellVoice(t + 2.1, 1046.5, 0.07, master);
+      bellVoice(t + 3.6, 1567.98, 0.055, master);
+    },
+
+    /* 解鎖新星球 · 5 秒。低頻震動＋太空躍遷：
+     * 先抖 4.6 秒，第 1.6 秒那道掃頻就是躍遷本身，
+     * 第 3 秒落回低音再往上開成 G 大三和弦（＝到站了）。 */
+    planet: (t) => {
+      rumble(t, 4.6, 0.09, master);
+      sweep(t + 0.2, 60, 180, 1.6, 0.05, 0.8);
+      sweep(t + 1.6, 140, 5200, 1.5, 0.075, 0.9);
+      blip(t + 3, 'sine', 220, 55, 1.6, 0.1, 0.6);
+      [196, 293.66, 392].forEach((f, i) => blip(t + 3.1 + i * 0.14, 'triangle', f, null, 1.9, 0.055, 0.9));
+      bellVoice(t + 3.2, 783.99, 0.06, master);
+    },
+
+    /* 完成全部收藏 · 約 10 秒。史詩交響樂：
+     * 四個 2.2 秒的小節（≈109 BPM）走 Am → F → C → G，每小節都比前一小節多一層，
+     * 第 8.8 秒落在 Am 的主和弦上收掉。全站只會響這一次，不必客氣，
+     * 但也正因為長，DUCK 要把配樂壓到最低，不然兩首歌會打架。 */
+    epic: (t) => {
+      const B = 0.55;
+      const M = B * 4;
+      const prog = [
+        [0, 3, 7, 12, 19],      // Am
+        [-4, 0, 3, 8, 12],      // Fmaj7
+        [-9, -2, 3, 7, 10],     // C
+        [-2, 2, 5, 10, 14],     // G
+      ];
+      riser(t, M * 0.9, 0.075, master);
+      prog.forEach((ch, bar) => {
+        const t0 = t + bar * M;
+        taiko(t0, bar === 0 ? 0.7 : 1, master);
+        if (bar > 0) { kick(t0 + 2 * B, 0.7, master); kick(t0 + 3.5 * B, 0.5, master); }
+        bassVoice(t0, hz(ch[0] - 24), B * 3.4, 0.3, master);
+        ch.forEach((st, i) => padVoice(t0 + i * 0.06, hz(st), M * 1.05, 0.04, master));
+        /* 第一小節只有墊子和鼓，銅管從第二小節才疊上來，層次才堆得起來 */
+        if (bar > 0) ch.slice(0, 4).forEach((st) => {
+          brass(t0, hz(st), B * 2.2, 0.048, master);
+          brass(t0 + 2 * B, hz(st + 12), B * 1.8, 0.028, master);
+        });
+        for (let i = 0; i < 8; i++) tick(t0 + (i + 0.5) * B / 2, i % 2 ? 0.02 : 0.032, master);
+        crystal(t0 + B * 0.5, hz(ch[ch.length - 1] + 24), 1.8, 0.07);
+      });
+      /* 收尾的主和弦。這一拍之後只剩 1.3 秒的衰減，全長約 10.1 秒。 */
+      const 收 = t + 4 * M;
+      taiko(收, 1, master);
+      [0, 7, 12, 19].forEach((st, i) => brass(收, hz(st), 1.3, 0.055 - i * 0.004, master));
+      crystal(收 + 0.1, hz(36), 1.3, 0.085);
+    },
+  };
+
+  /* 長音效播放期間配樂要讓開多少：[秒數, 剩餘音量倍率]。
+   * 1.5 秒以下的不列進來 —— 壓下去再回來本身就要 0.8 秒，短音會聽成音樂在抽動。 */
+  const DUCK = {
+    unlockRare: [3, 0.45],
+    unlockLegend: [5, 0.25],
+    planet: [5, 0.3],
+    epic: [10.5, 0.12],
   };
 
   function play(name) {
@@ -141,6 +249,7 @@
      * 時鐘確實在跑（瀏覽器允許自動播放）就照常發聲，不要連能響的也一起砍掉。 */
     if (!booted && ctx.state !== 'running') return;
     if (ctx.state === 'suspended') ctx.resume();
+    if (DUCK[name]) duck(DUCK[name][0], DUCK[name][1]);
     VOICE[name](ctx.currentTime + 0.01);
   }
 
@@ -152,6 +261,9 @@
   const BPM = 84;
   const BEAT = 60 / BPM;
   const BAR = BEAT * 4;
+  /* 配樂這一層的標準音量。duck() 壓完要回到這個值，所以抽成常數，
+   * 不然兩邊各寫一次 0.62，改了一邊就會讓音樂再也回不到原來的大小。 */
+  const AMB_VOL = 0.62;
   /* 八小節：Am - Am - F - F - C - C - Em - E（最後一格用大三和弦，回到 Am 更有推力） */
   const PROG = [
     { bass: -24, pad: [0, 7, 12, 15, 19], arp: [0, 7, 12, 15] },        // Am add9
@@ -358,6 +470,107 @@
     收尾(n, bp, g, s);
   }
 
+  /* ---------- 收藏系統專用的三顆音色 ----------
+   * 這三顆跟上面那批不一樣的地方：上面是「配樂的零件」，這三顆是「事件的聲音」，
+   * 所以預設直接接 master，不走配樂那一層的音量。 */
+
+  /** 水晶：鐘類的非整數泛音（1 / 2.76 / 5.4 / 8.93），起音 4ms、尾巴乾淨。
+   *  用整數倍泛音會變成風琴，用這組非整數比例才聽得出是敲在玻璃或結晶上。
+   *  高次泛音衰減得比基音快，不然會留下刺耳的金屬嗡鳴。 */
+  function crystal(t, f, dur, gain, out) {
+    [[1, 1], [2.76, 0.42], [5.4, 0.2], [8.93, 0.1]].forEach(([r, lv], i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = f * r;
+      const d = dur * (i === 0 ? 1 : 0.55 / i);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(gain * lv, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(out || master);
+      const s = ctx.createGain(); s.gain.value = 0.7; g.connect(s); s.connect(verb);
+      o.start(t); o.stop(t + d + 0.05);
+      收尾(o, g, s);
+    });
+  }
+
+  /** 低頻震動：38Hz 的正弦加一層過低通的雜訊，像艙體被推了一把。
+   *  另外疊一顆 79Hz —— 手機喇叭根本放不出 38Hz，但有了第二泛音，
+   *  耳朵會自己把缺掉的基音補回來（missing fundamental），小喇叭上才聽得到。 */
+  function rumble(t, dur, gain, out) {
+    const dst = out || master;
+    [[38, 1], [79, 0.55]].forEach(([fr, lv]) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(fr * 1.25, t);
+      o.frequency.exponentialRampToValueAtTime(fr, t + dur * 0.5);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(gain * lv, t + dur * 0.25);
+      g.gain.setValueAtTime(gain * lv, t + dur * 0.6);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(dst);
+      o.start(t); o.stop(t + dur + 0.05);
+      收尾(o, g);
+    });
+    const n = ctx.createBufferSource();
+    const lp = ctx.createBiquadFilter();
+    const ng = ctx.createGain();
+    n.buffer = noise; n.loop = true;
+    lp.type = 'lowpass'; lp.frequency.value = 160; lp.Q.value = 3;
+    ng.gain.setValueAtTime(0, t);
+    ng.gain.linearRampToValueAtTime(gain * 0.8, t + dur * 0.3);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.connect(lp); lp.connect(ng); ng.connect(dst);
+    n.start(t, Math.random()); n.stop(t + dur + 0.05);
+    收尾(n, lp, ng);
+  }
+
+  /** 全息掃描：一道往上爬的窄帶音，外加 24Hz 方波 LFO 乘在音量上，
+   *  切出掃描頭來回掠過的顆粒感。這是「讀取中」的聲音，
+   *  所以結尾不給解決音，就這樣淡掉 —— 點一下標本又沒換到東西，
+   *  給了解決音反而會讓人以為已經解鎖了。 */
+  function scanTone(t, dur, gain, out) {
+    const o = ctx.createOscillator();
+    const trem = ctx.createGain();
+    const g = ctx.createGain();
+    const lfo = ctx.createOscillator();
+    const lg = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1400, t);
+    o.frequency.exponentialRampToValueAtTime(2600, t + dur);
+    lfo.type = 'square'; lfo.frequency.value = 24;
+    lg.gain.value = 0.45;
+    trem.gain.value = 0.55;
+    lfo.connect(lg); lg.connect(trem.gain);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.03);
+    g.gain.setValueAtTime(gain, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(trem); trem.connect(g); g.connect(out || master);
+    const s = ctx.createGain(); s.gain.value = 0.5; g.connect(s); s.connect(verb);
+    o.start(t); o.stop(t + dur + 0.05);
+    lfo.start(t); lfo.stop(t + dur + 0.05);
+    收尾(o, trem, g, s);
+    收尾(lfo, lg);
+  }
+
+  /** 長音效播放期間把背景音樂讓開（混音台上的 sidechain，只是手動排程）。
+   *  解鎖傳說標本那 5 秒如果跟配樂的銅管正面對撞，兩邊都聽不清楚。
+   *  回程刻意拉長到 0.6 秒，音樂慢慢浮回來比較像電影，切回去會很突兀。 */
+  function duck(dur, depth) {
+    if (!amb) return;
+    const g = amb.g.gain;
+    const t = ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(AMB_VOL * depth, t + 0.18);
+    g.setValueAtTime(AMB_VOL * depth, t + dur * 0.75);
+    /* 一律回到 AMB_VOL，不要回到「按下去當時的值」：
+     * 剛進站的兩秒半音樂還在淡入，那時候的值很小，回到那裡就等於音樂從此靜音。 */
+    g.linearRampToValueAtTime(AMB_VOL, t + dur + 0.6);
+  }
+
   /** 背景音樂：和弦墊 + 低頻 + 隨機鐘聲，另加一層緩慢掃過的星塵雜訊 */
   function ambient(start) {
     if (!boot()) return;
@@ -380,7 +593,7 @@
     const g = ctx.createGain();
     g.gain.value = 0;
     g.connect(master);
-    g.gain.linearRampToValueAtTime(0.62, ctx.currentTime + 2.5);
+    g.gain.linearRampToValueAtTime(AMB_VOL, ctx.currentTime + 2.5);
     const nodes = [];
 
     /* 星塵：窄帶雜訊慢慢在高頻來回掃，像艙外的太陽風 */

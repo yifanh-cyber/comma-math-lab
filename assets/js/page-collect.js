@@ -67,11 +67,15 @@
   /* 分界點跟著 2026-12-18 的門檻調降一起重算。沿用舊的 120/340/520
    * 會讓 16 件裡 7 件常見、9 件稀有，史詩和傳說一件都不會出現。
    * 現在對齊 20～300 這個區間，四級各 4 件。 */
+  /* sfx 是解鎖時要播哪一段。音效只有三階（1.5／3／5 秒），稀有度有四階，
+   * 所以史詩和傳說共用那段 5 秒的電影式漸強。
+   * 併在這兩階而不是併在稀有／史詩，是因為最常被換到的是便宜的那幾件 ——
+   * 要讓差別出現在孩子真的會比較的地方（常見 vs 稀有），不是在最後兩件。 */
   const RARITY = [
-    { max: 45, key: 'common', zh: '常見', star: 2 },
-    { max: 120, key: 'rare', zh: '稀有', star: 3 },
-    { max: 220, key: 'epic', zh: '史詩', star: 4 },
-    { max: Infinity, key: 'legend', zh: '傳說', star: 5 },
+    { max: 45, key: 'common', zh: '常見', star: 2, sfx: 'unlock' },
+    { max: 120, key: 'rare', zh: '稀有', star: 3, sfx: 'unlockRare' },
+    { max: 220, key: 'epic', zh: '史詩', star: 4, sfx: 'unlockLegend' },
+    { max: Infinity, key: 'legend', zh: '傳說', star: 5, sfx: 'unlockLegend' },
   ];
   const rarityOf = (cost) => RARITY.find((r) => cost <= r.max);
 
@@ -181,12 +185,32 @@
       const id = b.dataset.buy;
       const r = P.buy(id);
       if (!r.ok) { U.toast(r.why); return; }
-      MathLab.sfx.play('star');
-      U.toast(`${r.item.name} 已放進標本艙`);
+      /* 全收齊的那一刻只播那段 10 秒的交響樂，不要跟解鎖音疊在一起 ——
+       * 最後一件剛好是傳說，兩段 5 秒和 10 秒的管弦同時響會糊成一團。 */
+      const 收齊 = P.overall().owned.length === 全部.length;
+      MathLab.sfx.play(收齊 ? 'epic' : rarityOf(r.item.cost).sfx);
+      U.toast(收齊 ? `${r.item.name} 入艙 —— 十六件標本全部收齊了！` : `${r.item.name} 已放進標本艙`);
       render();
       /* 解鎖動畫只在剛換到的那一張上跑一次。重畫之後 DOM 全換了，
        * 所以要重新抓一次節點，不能沿用上面那個 b。 */
       剛解鎖(id);
+    }));
+
+    /* 點卡片本身＝掃描一次，把那句科學知識唸出來。
+     * 只給聲音不給畫面是壞的回饋：使用者會不知道剛才那一下有沒有生效，
+     * 所以同時跑一道掃描線（.scanning，動畫在 app.css）。
+     * 按鈕區域要排除掉，不然兌換會同時觸發掃描音和解鎖音。 */
+    U.qsa('.col-card').forEach((card) => card.addEventListener('click', (e) => {
+      if (e.target.closest('[data-buy]') || card.classList.contains('scanning')) return;
+      MathLab.sfx.play('scan');
+      card.classList.add('scanning');
+      /* 用計時器收尾，不用 animationend。
+       * 分頁切到背景時 CSS 動畫會整個凍住（實測 currentTime 一直是 0），
+       * animationend 永遠不會送出來 —— 點完就切走的人回來會看到這張卡
+       * 卡在掃描狀態，而且被上面那道 contains('scanning') 擋住，從此點不動。
+       * 時間長度跟著 CSS 讀，才不會兩邊各寫一個數字然後改了一邊。 */
+      const ms = parseFloat(getComputedStyle(card, '::after').animationDuration) * 1000;
+      setTimeout(() => card.classList.remove('scanning'), ms || 800);
     }));
   }
 
