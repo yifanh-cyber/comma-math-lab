@@ -317,46 +317,104 @@ hr.rule {
 
 /* 星系軌道圖 —— 底圖是主視覺，星數是蓋在上面的 HTML */
 #facility { animation: systemIn 1.3s cubic-bezier(.2,.85,.25,1) both; }
-/* container-type 讓底下可以用 cqw ——「圖目前寬度的百分之一」。
- * 徽章必須跟著圖一起縮放，不然圖變小時固定 px 的徽章會蓋不住
- * 底圖那顆畫死的膠囊，露出寫死的 10/24。 */
-.orbit-map { position: relative; line-height: 0; container-type: inline-size; }
-.orbit-map > img { width: 100%; height: auto; display: block; }
-/* 六顆徽章：位置用百分比下在 .orbit-pin 的 style 上，
- * translate(-50%,-50%) 讓那組百分比指的是徽章中心而不是左上角，
- * 圖等比縮放時就會自己跟著走。
- * 尺寸全部寫成 max(Ncqw, N px)：跟著圖縮，但縮到一個程度就不再縮，
- * 手機上才不會變成 5px 高的字；那個尺寸下徽章反而比底圖膠囊大，
- * 一樣蓋得住。六顆彼此最近的間距是 32%，放到最小尺寸也不會疊到。 */
-.orbit-pin {
+/* 原本整張停泊圖是一張 webp，星數畫死在圖裡、只能拿徽章蓋掉。
+ * 現在六艙跟 AI 核心都去背切成獨立 sprite，軌道環改用 SVG 幾何畫 ——
+ * 環可以轉、光點可以沿著環跑、艙體可以浮，而且背景整個透掉，
+ * 直接融進頁面的星空底，不再是一塊貼上去的方形圖。
+ *
+ * 版面對齊原圖：viewBox 1000×880，中心 (500,440)，軌道半徑 340。
+ * container-type 讓底下所有尺寸都能用 cqw（容器寬度的 1%）跟著縮，
+ * 再用 max(Ncqw, Npx) 壓一個下限，手機上字才不會縮成看不見。 */
+.orbit-map {
+  position: relative; container-type: inline-size;
+  aspect-ratio: 1000 / 880; margin: 0 auto; max-width: 1000px;
+}
+/* 核心背後的一團光暈：讓去背後的 sprite 有東西坐著，不會浮在空中 */
+.orbit-map::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(70, 140, 230, 0.18) 0%, rgba(70, 140, 230, 0.06) 34%, transparent 62%);
+}
+.orbit-rings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.orbit-rings circle { fill: none; transform-box: fill-box; transform-origin: 50% 50%; }
+.ring-faint { stroke: rgba(96, 172, 240, 0.14); stroke-width: 1.5; }
+.ring-main { stroke: rgba(96, 172, 240, 0.34); stroke-width: 1.5; }
+/* 兩圈虛線反向慢轉，就有「在運轉」的感覺，又不會晃到看不清楚 */
+.ring-dash {
+  stroke: rgba(255, 164, 74, 0.5); stroke-width: 2; stroke-dasharray: 10 26;
+  animation: spin 54s linear infinite;
+}
+.ring-out {
+  stroke: rgba(96, 172, 240, 0.18); stroke-width: 1; stroke-dasharray: 3 22;
+  animation: spin-rev 86s linear infinite;
+}
+.orbit-core {
+  position: absolute; left: 50%; top: 50%; width: 35cqw;
+  transform: translate(-50%, -50%); pointer-events: none;
+  animation: corePulse 5.4s ease-in-out infinite;
+}
+.orbit-core img { width: 100%; height: auto; display: block; }
+/* 沿軌道跑的光點。外層是個 0×0 的點、就釘在中心，
+ * 轉它等於轉一根看不見的指針；光點掛在指針 34cqw 的地方，
+ * 所以不管容器多寬都剛好壓在半徑 340 的環上。 */
+.orbit-spark { position: absolute; left: 50%; top: 50%; width: 0; height: 0; animation: spin 17s linear infinite; }
+.orbit-spark i {
+  position: absolute; left: 34cqw; top: 0; transform: translate(-50%, -50%);
+  width: max(0.85cqw, 4px); height: max(0.85cqw, 4px); border-radius: 50%;
+  background: #ffe2bb; box-shadow: 0 0 12px 3px rgba(255, 170, 80, 0.85);
+}
+.orbit-spark.s2 { animation-delay: -5.6s; }
+.orbit-spark.s3 { animation-delay: -11.3s; }
+.orbit-spark.s3 i { background: #d8ecff; box-shadow: 0 0 12px 3px rgba(110, 180, 255, 0.85); }
+/* 艙體：百分比座標指的是 sprite 的中心，所以 translate(-50%,-50%)。
+ * 名牌用絕對定位掛在 sprite 外面，這樣按鈕本身的盒子就等於 sprite，
+ * 中心永遠準準地落在軌道上，不會被名牌的高度推開。 */
+.pod {
   position: absolute; transform: translate(-50%, -50%);
-  display: flex; align-items: center; justify-content: center;
-  gap: max(0.7cqw, 5px);
-  width: max(19.2cqw, 80px); height: max(3.8cqw, 24px);
-  border-radius: 999px;
-  /* 底圖那顆膠囊要被完全蓋掉，所以這裡不能用半透明 */
-  background: #091428;
-  border: max(0.14cqw, 1px) solid rgba(96, 172, 240, 0.9);
-  box-shadow: 0 0 14px -2px rgba(96, 172, 240, 0.55);
+  width: max(21cqw, 86px); background: none; border: 0; padding: 0; cursor: pointer;
+  transition: transform 0.2s, filter 0.2s;
+}
+.pod img {
+  width: 100%; height: auto; display: block;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.6));
+  animation: podBob 6.2s ease-in-out infinite;
+}
+.pod:nth-of-type(2) img { animation-delay: -1s; }
+.pod:nth-of-type(3) img { animation-delay: -2s; }
+.pod:nth-of-type(4) img { animation-delay: -3.1s; }
+.pod:nth-of-type(5) img { animation-delay: -4.2s; }
+.pod:nth-of-type(6) img { animation-delay: -5.2s; }
+.pod:hover, .pod:focus-visible { transform: translate(-50%, -50%) scale(1.07); outline: none; }
+.pod:hover img, .pod:focus-visible img { filter: drop-shadow(0 0 18px var(--red-glow)); }
+.pod-lab {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: max(0.45cqw, 3px);
   font-family: var(--mono); line-height: 1; white-space: nowrap;
-  cursor: pointer; color: #cfe6ff; padding: 0;
-  transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
 }
-.orbit-pin:hover, .orbit-pin:focus-visible {
-  border-color: var(--red-hi); color: #fff;
-  box-shadow: 0 0 20px -2px var(--red-glow);
-  transform: translate(-50%, -50%) scale(1.06);
+/* 名牌一律放在艙體跟核心之間，跟原圖一樣，也不會頂出容器外 */
+.pod.up .pod-lab { top: calc(100% + max(0.7cqw, 5px)); }
+.pod.dn .pod-lab { bottom: calc(100% + max(0.7cqw, 5px)); }
+.pl-name { font-size: max(1.25cqw, 10px); letter-spacing: 0.1em; color: #bcd8f5; }
+.pl-star {
+  display: inline-flex; align-items: center; gap: max(0.5cqw, 4px);
+  padding: max(0.35cqw, 3px) max(0.9cqw, 7px); border-radius: 999px;
+  background: rgba(9, 20, 40, 0.85);
+  border: max(0.14cqw, 1px) solid rgba(96, 172, 240, 0.55);
+  font-size: max(1.3cqw, 11px); font-weight: 700; color: #cfe6ff;
+  font-variant-numeric: tabular-nums;
 }
-.op-code {
-  font-size: max(1.15cqw, 9px); font-weight: 700; letter-spacing: 0.04em;
-  padding: max(0.3cqw, 2px) max(0.75cqw, 5px); border-radius: 999px;
-  background: rgba(40, 110, 190, 0.3); color: #9ad0ff;
-}
-.op-star { font-size: max(1.33cqw, 11px); font-weight: 700; font-variant-numeric: tabular-nums; }
 /* 練過的艙星數轉白、全滿的轉成品牌紅，一眼看得出哪幾艙已經收完 */
-.orbit-pin.lit .op-star { color: #fff; }
-.orbit-pin.maxed { border-color: var(--red); }
-.orbit-pin.maxed .op-star { color: var(--red-hi); }
+.pod.lit .pl-star { color: #fff; border-color: rgba(140, 200, 255, 0.9); }
+.pod.maxed .pl-star { color: var(--red-hi); border-color: var(--red); box-shadow: 0 0 16px -3px var(--red-glow); }
+/* 手機上艙體與字都卡在 px 下限、不再跟著縮，但軌道半徑還是跟著寬度縮，
+ * 上下相鄰兩艙（如 L3 / L2）的名牌就會疊在一起。
+ * 名牌改成一行、艙體再小一點，高度省下一半就夠讓開了。 */
+@container (max-width: 430px) {
+  .pod { width: 76px; }
+  .pod-lab { flex-direction: row; align-items: center; gap: 5px; }
+  .pl-name { font-size: 9.5px; }
+}
+@keyframes podBob { 50% { transform: translateY(-2.2%); } }
+@keyframes corePulse { 50% { filter: brightness(1.22) saturate(1.1); transform: translate(-50%, -50%) scale(1.035); } }
 @keyframes systemIn { from { opacity: 0; transform: scale(.78) rotate(-8deg); } to { opacity: 1; transform: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes spin-rev { to { transform: rotate(-360deg); } }
@@ -434,10 +492,20 @@ hr.rule {
 }
 /* 學習艙頁首的太空人 */
 .grade-crew { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-.grade-crew .mascot { filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55)); }
+/* 跟首頁選角卡同一組實體圖。六張原圖寬度不一樣，所以只鎖高度 */
+.gc-art {
+  display: block; height: 88px; width: auto; flex-shrink: 0;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+  animation: crewFloat 4.6s ease-in-out infinite;
+}
 .gc-rank { font-size: 15px; font-weight: 700; color: var(--red); margin-bottom: 4px; }
 .gc-sub { font-size: 10px; letter-spacing: 0.1em; color: var(--txt-dim); }
-.crew-sub { font-size: 9.5px; letter-spacing: 0.08em; color: var(--txt-dim); }
+/* 兩行：英文階級一行、艙別一行。
+ * 原本是「SPECIALIST · L3 分解艙」擠一行，窄卡片上會從艙名中間斷成
+ * 「分 / 解艙」，六張卡還會因為只有其中兩張折行而高度不齊。
+ * 自己先斷好，每張卡就都是穩定的兩行。 */
+.crew-sub { font-size: 9.5px; letter-spacing: 0.08em; color: var(--txt-dim); line-height: 1.6; }
+.crew-sub b { display: block; font-weight: inherit; }
 .crew-go {
   font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em;
   color: var(--red); margin-top: 2px;

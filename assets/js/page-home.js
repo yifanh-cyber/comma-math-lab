@@ -18,32 +18,55 @@
   ].map(([k, v, en]) => `<div><div class="k">${en}</div><div class="v">${v}</div><div class="k" style="letter-spacing:0;text-transform:none">${k}</div></div>`).join('');
 
   /* ---- 學習星系圖 ----
-   * 底圖是主視覺（AI 核心＋六座環艙），星數不是畫在圖裡的 ——
-   * 圖上那六顆膠囊徽章被同樣大小的 HTML 徽章整個蓋掉，
-   * 蓋上去的這一層才是真的進度。不這樣做的話，圖裡寫死的 10/24
-   * 會永遠停在那個數字，練習再多都不會動。
-   * 座標用百分比，所以圖等比縮放時徽章跟著走，不必為每個斷點重排。 */
+   * 以前整張是一張 webp，星數畫死在圖裡，只能拿徽章去蓋。
+   * 現在六艙跟 AI 核心都去背成獨立 sprite，軌道環改用 SVG 幾何畫出來，
+   * 所以環會轉、光點會沿著環跑、艙體會浮，背景也整個透掉融進星空。
+   *
+   * 座標系跟原圖一致：1000×880，中心 (500,440)，軌道半徑 340。
+   * 六艙平均分在 60° 上：上、右上、右下、下、左下、左上。
+   * 百分比是 500±340·cos / 440±340·sin 換算來的，圖縮放時自己跟著走。
+   * up / dn 決定名牌掛在艙體下面還上面 —— 一律朝核心那側，
+   * 跟原圖一樣，也保證名牌不會頂出容器。 */
   const MAP = {
-    1: [51.3, 76.6], 2: [19.1, 62.1], 3: [19.0, 43.9],
-    4: [49.9, 22.4], 5: [82.3, 39.6], 6: [82.9, 59.9],
+    4: [50, 11.36, 'up'],
+    5: [79.44, 30.68, 'up'],
+    6: [79.44, 69.32, 'dn'],
+    1: [50, 88.64, 'dn'],
+    2: [20.56, 69.32, 'dn'],
+    3: [20.56, 30.68, 'up'],
   };
+  /* 艙體依順時鐘排，DOM 順序跟視覺順序一致，Tab 鍵才會照著環走 */
+  const ORDER = [4, 5, 6, 1, 2, 3];
 
   function starSystem() {
-    const pins = CURRICULUM.map((g) => {
-      const st = P.gradeStat(g.grade);
-      const [x, y] = MAP[g.grade];
+    const pods = ORDER.map((n) => {
+      const g = CURRICULUM.find((c) => c.grade === n);
+      const st = P.gradeStat(n);
+      const [x, y, side] = MAP[n];
       const maxed = st.stars === st.maxStars && st.maxStars > 0;
-      return `<button class="orbit-pin ${st.attempted ? 'lit' : ''} ${maxed ? 'maxed' : ''}" type="button"
-        data-grade="${g.grade}" style="left:${x}%;top:${y}%"
+      return `<button class="pod ${side} ${st.attempted ? 'lit' : ''} ${maxed ? 'maxed' : ''}" type="button"
+        data-grade="${n}" style="left:${x}%;top:${y}%"
         aria-label="${g.code} ${g.name}，${st.stars} 顆星，共 ${st.maxStars} 顆">
-        <span class="op-code">${g.code}</span>
-        <span class="op-star">${st.stars}/${st.maxStars}★</span>
+        <img src="assets/img/pod-${n}.webp" alt="" width="278" height="161" decoding="async">
+        <span class="pod-lab">
+          <span class="pl-name">${g.code} ${g.name}</span>
+          <span class="pl-star">${st.stars}/${st.maxStars}★</span>
+        </span>
       </button>`;
     }).join('');
 
     return `<div class="orbit-map">
-      <img src="assets/img/orbit-map.webp" alt="六座學習艙環繞 AI 核心的停泊圖" width="1000" height="877">
-      ${pins}
+      <svg class="orbit-rings" viewBox="0 0 1000 880" aria-hidden="true" focusable="false">
+        <circle class="ring-faint" cx="500" cy="440" r="250"></circle>
+        <circle class="ring-main" cx="500" cy="440" r="340"></circle>
+        <circle class="ring-dash" cx="500" cy="440" r="340"></circle>
+        <circle class="ring-out" cx="500" cy="440" r="412"></circle>
+      </svg>
+      <div class="orbit-core" aria-hidden="true"><img src="assets/img/ai-core.webp" alt="" width="472" height="472" decoding="async"></div>
+      <div class="orbit-spark s1" aria-hidden="true"><i></i></div>
+      <div class="orbit-spark s2" aria-hidden="true"><i></i></div>
+      <div class="orbit-spark s3" aria-hidden="true"><i></i></div>
+      ${pods}
     </div>
     <div class="orbit-cap"><span>Docking Map / 學習艙停泊圖</span><span>點擊艙體進入</span></div>`;
   }
@@ -73,7 +96,7 @@
         <img class="crew-art" src="assets/img/crew-${g.grade}.webp" alt="" loading="lazy" height="104">
         <span class="crew-name">${g.grade} 年級太空人</span>
         <span class="crew-rank">${'●'.repeat(g.grade)}　${rk.name}</span>
-        <span class="crew-sub mono">${rk.en} · ${g.code} ${g.name}</span>
+        <span class="crew-sub mono"><b>${rk.en}</b>${g.code} ${g.name}</span>
         ${U.segBar(st.stars, st.maxStars)}
         <span class="crew-go">${myGrade === g.grade ? '✓ 這是我　進入 →' : '就是我 →'}</span>
       </button>`;

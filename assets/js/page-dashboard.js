@@ -20,7 +20,9 @@
     U.qs('#dashLede').textContent = `這是 ${pod.grade} 年級太空人的能力報告 —— 只統計 ${pod.code} ${pod.name}的模組。紅色區塊越滿，代表那個主題越穩定。`;
     U.qs('#dashTitle').insertAdjacentHTML('beforebegin', `
       <div class="grade-crew">
-        ${U.mascot({ size: 76, badge: pod.grade, rank: pod.grade, suit: U.crewSuit(pod.grade), title: `${pod.grade} 年級太空人` })}
+        <img class="gc-art" src="assets/img/crew-${pod.grade}.webp" height="88"
+          alt="${pod.grade} 年級太空人" decoding="async">
+
         <div>
           <div class="gc-rank">${'●'.repeat(pod.grade)}　${rk.name}</div>
           <div class="gc-sub mono">${pod.grade} 年級太空人 · ${pod.code} ${pod.name}</div>

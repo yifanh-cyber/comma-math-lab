@@ -23,7 +23,9 @@
   U.qs('#gradeTitle').innerHTML = `${pod.grade}年級　${U.esc(pod.name)}`;
   U.qs('#gradeEyebrow').insertAdjacentHTML('beforebegin', `
     <div class="grade-crew">
-      ${U.mascot({ size: 84, badge: pod.grade, rank: pod.grade, suit: U.crewSuit(pod.grade), title: `${pod.grade} 年級太空人` })}
+      <img class="gc-art" src="assets/img/crew-${pod.grade}.webp" height="88"
+        alt="${pod.grade} 年級太空人" decoding="async">
+
       <div>
         <div class="gc-rank">${'●'.repeat(pod.grade)}　${rk.name}</div>
         <div class="gc-sub mono">${pod.grade} 年級太空人 · 階級 ${pod.grade} / 6</div>
