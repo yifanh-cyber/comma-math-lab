@@ -608,6 +608,31 @@ hr.rule {
 .topic-idx { font-family: var(--mono); font-size: 13px; color: var(--txt-dim); font-variant-numeric: tabular-nums; }
 .topic-name { font-size: 16px; font-weight: 700; color: var(--txt-hi); margin: 0 0 2px; }
 .topic-desc { font-size: 13px; color: var(--txt); margin: 0; }
+
+/* ---- 課本版本對照：選了版本才顯示，查不到就明講查不到，不要猜 ---- */
+.topic-book {
+  margin: 4px 0 0; font-size: 12px; color: var(--red);
+  font-weight: 600; letter-spacing: 0.02em;
+}
+.topic-book.none { color: var(--txt-dim); font-weight: 400; }
+.book-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin: 0 0 12px;
+}
+.book-lab {
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.16em;
+  color: var(--txt-dim);
+}
+.book-chip {
+  border: 1px solid var(--line); background: transparent; color: var(--txt);
+  border-radius: 999px; padding: 4px 13px; font-size: 12.5px; font-weight: 600;
+  cursor: pointer; font-family: inherit;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.book-chip:hover { border-color: var(--txt-dim); color: var(--txt-hi); }
+.book-chip.on { border-color: var(--red); color: #fff; background: var(--red); }
+.book-note { flex: 1 1 100%; font-size: 11.5px; color: var(--txt-dim); line-height: 1.55; }
+
 .topic-metrics { display: flex; flex-direction: column; gap: 5px; }
 .topic-metrics .line { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--txt-dim); letter-spacing: 0.08em; }
 .topic-act { display: flex; gap: 8px; justify-content: flex-end; }

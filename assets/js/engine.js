@@ -2229,9 +2229,65 @@
     },
   ];
 
+  /* =========================================================
+   *  課本單元對照
+   *  資料來源：林晟數學〈各版本國小數學課程對照表〉PDF，
+   *  https://cdn.store-assets.com/s/1339278/f/12495277.pdf
+   *  範圍只有「三上、四上、五上、六上」，而且 PDF 上沒有標學年度。
+   *  一、二年級與所有下學期都還沒有可核對的來源，一律留空不要猜。
+   *  值的格式：'單元編號 單元名稱'，同一個主題橫跨兩個單元用「｜」隔開。
+   *  翰林四上的單元編號在原始 PDF 上有誤（05 出現兩次、缺 03），
+   *  所以翰林四上只寫單元名稱，不寫編號。
+   * ========================================================= */
+  const BOOKS = [
+    { key: 'k', name: '康軒' },
+    { key: 'h', name: '翰林' },
+    { key: 'n', name: '南一' },
+  ];
+  const BOOK_MAP = {
+    /* ---- 三上 ---- */
+    'g3-add3': { k: '2 四位數的加減計算｜6 加減法的應用', h: '3 10000 以內的加減', n: '2 加、減法(一)｜7 加、減法(二)' },
+    'g3-mul2': { k: '4 乘法', h: '5 認識乘法算式', n: '3 乘法' },
+    'g3-div': { k: '7 除法(一)｜9 除法(二)', h: '7 認識除法算式', n: '6 除法' },
+    'g3-frac1': { k: '10 分數', h: '8 分數的比較', n: '8 分數' },
+    'g3-perimeter': { k: '3 周長與面積', h: '', n: '9 周界和周長' },
+    'g3-unit': { k: '5 重量', h: '4 公升與毫升｜6 公斤與公克', n: '' },
+    'g3-time3': { k: '', h: '', n: '' },
+    'g3-chart': { k: '', h: '', n: '' },
+    /* ---- 四上 ---- */
+    'g4-bignum': { k: '1 一億以內的數', h: '一億以內的數', n: '1 一億以內的數' },
+    'g4-order': { k: '7 整數四則計算', h: '先乘除後加減', n: '7 整數四則' },
+    'g4-factor': { k: '', h: '', n: '' },
+    'g4-frac2': { k: '9 分數', h: '假分數與帶分數｜分數的運算', n: '6 分數｜9 分數的加、減和整數倍' },
+    'g4-decimal': { k: '10 小數', h: '', n: '10 小數' },
+    'g4-area': { k: '', h: '周長與面積', n: '' },
+    'g4-angle': { k: '2 角度｜6 三角形', h: '角與量角器', n: '3 角度｜8 三角形' },
+    'g4-round': { k: '', h: '', n: '' },
+    /* ---- 五上 ---- */
+    'g5-gcdlcm': { k: '2 因數與倍數', h: '3 公倍數與公因數', n: '2 因數與倍數' },
+    'g5-frac-add': { k: '5 異分母分數的加減', h: '4 擴分與約分', n: '4 擴分、約分和通分｜6 異分母分數的加減' },
+    'g5-frac-mul': { k: '', h: '', n: '' },
+    'g5-dec-mul': { k: '', h: '', n: '' },
+    'g5-percent': { k: '', h: '', n: '' },
+    'g5-volume': { k: '8 正方體、長方體和球', h: '5 長方體和正多面體', n: '5 長方體和正方體' },
+    'g5-average': { k: '', h: '', n: '' },
+    'g5-area5': { k: '7 面積', h: '2 面積', n: '7 平行四邊形和三角形的面積｜9 梯形的面積和應用' },
+    /* ---- 六上 ---- */
+    'g6-frac-div': { k: '2 分數除法', h: '5 分數的除法', n: '2 分數除法' },
+    'g6-ratio': { k: '6 比與比值', h: '', n: '4 比與比值' },
+    'g6-propor': { k: '5 數量關係', h: '', n: '7 正比' },
+    'g6-circle': { k: '7 圓周長｜8 圓面積', h: '6 圓｜7 圓的複合圖形', n: '5 圓周率和圓面積｜6 扇形面積' },
+    'g6-prism': { k: '3 柱體與錐體', h: '4 柱與錐｜9 體積與表面積', n: '9 柱體與錐體' },
+    'g6-speed': { k: '', h: '', n: '8 速度' },
+    'g6-algebra': { k: '', h: '', n: '10 等量公理' },
+    'g6-stats': { k: '10 圓形圖', h: '10 圓形圖', n: '' },
+  };
+
   const TOPIC_INDEX = {};
   CURRICULUM.forEach((g) => g.topics.forEach((t) => {
-    TOPIC_INDEX[t.id] = Object.assign({}, t, { grade: g.grade, gradeName: g.name, code: g.code });
+    TOPIC_INDEX[t.id] = Object.assign({}, t, {
+      grade: g.grade, gradeName: g.name, code: g.code, book: BOOK_MAP[t.id] || null,
+    });
   }));
   CHALLENGES.forEach((c) => { TOPIC_INDEX[c.id] = c; });
 
@@ -2270,6 +2326,7 @@
 
   global.MathLab = Object.assign(global.MathLab || {}, {
     CURRICULUM, CHALLENGE, CHALLENGES, challengeFor, TOPIC_INDEX, GENERATORS, buildMission,
+    BOOKS, BOOK_MAP,
     util: { R, pick, shuffle, gcd, lcm, round, F, reduce },
   });
 })(window);

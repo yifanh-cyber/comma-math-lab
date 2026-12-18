@@ -95,25 +95,75 @@
     return { t: '待加強', c: 'var(--txt-hi)' };
   }
 
-  U.qs('#topicList').innerHTML = pod.topics.map((t, i) => {
-    const s = P.topicStat(t.id);
-    const ml = masteryLabel(s);
-    return `<div class="topic-row">
-      <span class="topic-idx">${String(i + 1).padStart(2, '0')}</span>
-      <div>
-        <h3 class="topic-name">${U.esc(t.name)}　<span class="tag">${U.esc(t.tag)}</span></h3>
-        <p class="topic-desc">${U.esc(t.desc)}</p>
-      </div>
-      <div class="topic-metrics">
-        <div class="line"><span>MASTERY</span><span style="color:${ml.c}">${s.attempts ? s.mastery + '% · ' + ml.t : ml.t}</span></div>
-        <div class="meter"><span style="width:${s.attempts ? s.mastery : 0}%"></span></div>
-        <div class="line"><span>作答 ${s.attempts} 題</span><span>${U.starStr(s.stars || 0)}</span></div>
-      </div>
-      <div class="topic-act">
-        <a class="btn btn-sm ${s.attempts ? 'btn-ghost' : 'btn-primary'}" href="play.html?t=${t.id}">${s.attempts ? '再挑戰' : '開始任務'}</a>
-      </div>
-    </div>`;
-  }).join('');
+  /* ---- 課本版本對照 ----
+   * 學校不見得整科都用同一家，所以讓使用者自己選，不要三家並列硬塞。
+   * 目前只有三～六年級「上學期」有可核對的來源，其餘一律顯示查不到。 */
+  const BOOK_KEY = 'commaMathLab.book';
+  const BOOKS = MathLab.BOOKS;
+  let book = '';
+  try { book = localStorage.getItem(BOOK_KEY) || ''; } catch (e) { book = ''; }
+  if (!BOOKS.some((b) => b.key === book)) book = '';
+  const hasBook = pod.grade >= 3;
+
+  function bookLine(t) {
+    if (!book || !hasBook) return '';
+    const v = t && t.book && t.book[book];
+    const bn = (BOOKS.find((b) => b.key === book) || {}).name;
+    if (!v) return `<p class="topic-book none">${bn}${pod.grade}上　查不到對應單元</p>`;
+    /* 值的格式是「編號 名稱」，但翰林四上原始資料編號有誤所以只存名稱，
+     * 沒有編號時就不要硬寫「第 ? 單元」 */
+    const units = v.split('｜').map((x) => {
+      const m = x.match(/^(\d+)\s+(.+)$/);
+      return m ? `第 ${m[1]} 單元 ${U.esc(m[2])}` : U.esc(x);
+    }).join('、');
+    return `<p class="topic-book">${bn}${pod.grade}上　${units}</p>`;
+  }
+
+  function renderBookBar() {
+    const bar = U.qs('#bookBar');
+    if (!bar) return;
+    if (!hasBook) {
+      bar.innerHTML = '<span class="book-note">課本單元對照目前只有三～六年級上學期。</span>';
+      return;
+    }
+    bar.innerHTML = `<span class="book-lab">課本版本</span>`
+      + [{ key: '', name: '不顯示' }].concat(BOOKS).map((b) =>
+        `<button type="button" class="book-chip${b.key === book ? ' on' : ''}" data-b="${b.key}"
+          aria-pressed="${b.key === book}">${b.name}</button>`).join('')
+      + `<span class="book-note">僅含上學期；資料來源為林晟數學各版本對照表，未標學年度，請以學校課本為準。</span>`;
+    bar.querySelectorAll('.book-chip').forEach((el) => el.addEventListener('click', () => {
+      book = el.dataset.b;
+      try { localStorage.setItem(BOOK_KEY, book); } catch (e) { /* 無痕模式寫不進去就算了 */ }
+      renderBookBar();
+      renderTopics();
+    }));
+  }
+
+  function renderTopics() {
+    U.qs('#topicList').innerHTML = pod.topics.map((t, i) => {
+      const s = P.topicStat(t.id);
+      const ml = masteryLabel(s);
+      return `<div class="topic-row">
+        <span class="topic-idx">${String(i + 1).padStart(2, '0')}</span>
+        <div>
+          <h3 class="topic-name">${U.esc(t.name)}　<span class="tag">${U.esc(t.tag)}</span></h3>
+          <p class="topic-desc">${U.esc(t.desc)}</p>
+          ${bookLine(MathLab.TOPIC_INDEX[t.id])}
+        </div>
+        <div class="topic-metrics">
+          <div class="line"><span>MASTERY</span><span style="color:${ml.c}">${s.attempts ? s.mastery + '% · ' + ml.t : ml.t}</span></div>
+          <div class="meter"><span style="width:${s.attempts ? s.mastery : 0}%"></span></div>
+          <div class="line"><span>作答 ${s.attempts} 題</span><span>${U.starStr(s.stars || 0)}</span></div>
+        </div>
+        <div class="topic-act">
+          <a class="btn btn-sm ${s.attempts ? 'btn-ghost' : 'btn-primary'}" href="play.html?t=${t.id}">${s.attempts ? '再挑戰' : '開始任務'}</a>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  renderBookBar();
+  renderTopics();
 
   /* ---- 今日任務 ---- */
   const TOPIC_INDEX = MathLab.TOPIC_INDEX;
