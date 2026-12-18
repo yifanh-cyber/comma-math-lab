@@ -36,8 +36,12 @@
     Object.assign({ type: 'num', prompt, answer: round(answer, 4) }, o);
   const fracQ = (prompt, n, d, o = {}) =>
     Object.assign({ type: 'frac', prompt, answer: { n, d } }, o);
-  const mcQ = (prompt, choices, answerIndex, o = {}) =>
-    Object.assign({ type: 'mc', prompt, choices, answer: answerIndex }, o);
+  /** 選擇題：一律去重，否則學生點到「另一個一模一樣的選項」會被誤判為錯 */
+  const mcQ = (prompt, choices, answerIndex, o = {}) => {
+    const right = choices[answerIndex];
+    const uniq = choices.filter((c, i) => choices.indexOf(c) === i);
+    return Object.assign({ type: 'mc', prompt, choices: uniq, answer: uniq.indexOf(right) }, o);
+  };
 
   /** 由正解衍生四個選項（數字型） */
   function mcFromNumber(prompt, answer, o = {}) {
@@ -278,9 +282,13 @@
       }
       const mode = R(1, 4);
       if (mode === 2) {
-        const c = R(1, big);
-        const nums = shuffle([a, b, c]);
-        const mx = Math.max(a, b, c);
+        // 三個數必須互不相同，否則「哪個最大」會有兩個正解
+        const set = new Set([a]);
+        let guard = 0;
+        while (set.size < 3 && guard++ < 60) set.add(R(1, big));
+        if (set.size < 3) return null;
+        const nums = shuffle([...set]);
+        const mx = Math.max(...nums);
         const opts = nums.map(String);
         return mcQ(`下面哪一個數<b>最大</b>？<br><span class="big-eq">${nums.join('　')}</span>`,
           opts, opts.indexOf(String(mx)), {
@@ -401,8 +409,11 @@
         });
       }
       if (mode === 5) {
-        const opts = shuffle([`${a} 和 ${b}`, `${a} 和 ${b + 1}`, `${a + 1} 和 ${b + 1}`, `${a} 和 ${Math.max(1, b - 1)}`]);
-        return mcQ(`哪一組合起來剛好是 ${base}？`, opts, opts.indexOf(`${a} 和 ${b}`), {
+        // 誘答必須「和 ≠ base」且彼此不同，b 很小時 b−1 會撞到正解
+        const wrongs = [[a, b + 1], [a + 1, b + 1], [a, b - 1], [a + 2, b], [a - 1, b - 1]]
+          .filter(([x, y]) => x >= 1 && y >= 1 && x + y !== base)
+          .map(([x, y]) => `${x} 和 ${y}`);
+        return mcText(`哪一組合起來剛好是 ${base}？`, `${a} 和 ${b}`, wrongs, {
           hint: '一組一組加加看。', solution: `${a} + ${b} = ${base}`,
         });
       }

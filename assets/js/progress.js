@@ -16,7 +16,7 @@
   const blank = () => ({
     name: '研究員',
     grade: null,
-    createdAt: new Date().toISOString().slice(0, 10),
+    createdAt: today(),
     xp: 0,
     chips: 0,
     topics: {},
@@ -43,7 +43,11 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 無痕模式略過 */ }
   }
 
-  function today() { return new Date().toISOString().slice(0, 10); }
+  /** 本地日期（不可用 toISOString，那是 UTC：台灣要到早上 8 點才換日） */
+  function ymd(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function today() { return ymd(new Date()); }
 
   function topicStat(id) {
     const s = load();
@@ -102,7 +106,7 @@
     // 連續天數
     const d = today();
     if (s.streak.last !== d) {
-      const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+      const y = ymd(new Date(Date.now() - 864e5));
       s.streak.days = s.streak.last === y ? s.streak.days + 1 : 1;
       s.streak.last = d;
     }

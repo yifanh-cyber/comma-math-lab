@@ -700,6 +700,25 @@ hr.rule {
 .review-item .rq { font-size: 14.5px; color: var(--txt-hi); }
 .review-item .ra { font-family: var(--mono); font-size: 13px; color: var(--txt-dim); margin-top: 6px; }
 
+/* 提醒框：家長容易漏看的事情（例如進度只存在本機） */
+.notice {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px 14px; margin: 0 0 14px;
+  border: 1px solid rgba(230, 57, 70, 0.4);
+  border-left: 3px solid var(--red);
+  border-radius: 8px;
+  background: rgba(230, 57, 70, 0.08);
+  font-size: 13px; line-height: 1.6; color: var(--txt-hi);
+}
+.notice::before {
+  content: '!'; flex: none;
+  width: 18px; height: 18px; margin-top: 1px;
+  display: grid; place-items: center;
+  border-radius: 50%; background: var(--red); color: #fff;
+  font-family: var(--mono); font-size: 12px; font-weight: 700;
+}
+.notice b { color: var(--red-hi); }
+
 /* =========================================================
    分析頁
    ========================================================= */
