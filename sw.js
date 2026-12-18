@@ -2,7 +2,7 @@
  * 策略一律是「先連網、連不到才用快取」。
  * 反過來做（cache-first）在 GitHub Pages 上會讓學生卡在舊版本，
  * 而這個站沒有後端，更新全靠重新抓檔。 */
-const CACHE = 'comma-math-lab-v1';
+const CACHE = 'comma-math-lab-v2';
 const SHELL = [
   './',
   './index.html',
@@ -50,6 +50,22 @@ self.addEventListener('fetch', (e) => {
         caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => { /* 容量滿了就算了 */ });
         return res;
       })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html'))),
+      .catch(async () => {
+        const c = await caches.open(CACHE);
+        /* 先比完整網址，比不到就忽略查詢字串再比一次。
+         * 快取裡存的是 ./play.html，學生點開的卻是 ./play.html?t=g3-div，
+         * 預設的 match 會連 ?t=... 一起比對，離線時一律 miss，
+         * 於是所有帶參數的深連結都掉到最後那行的 index.html，變成「離線就回首頁」。 */
+        const hit = (await c.match(req)) || (await c.match(req, { ignoreSearch: true }));
+        if (hit) return hit;
+        /* 真的連這頁都沒快取過才退回首頁，而且只有「開啟頁面」時才退。
+         * 缺的是圖片或 JS 卻硬塞一份 HTML 回去的話，錯誤會變得完全看不懂。 */
+        if (req.mode === 'navigate') {
+          return (await c.match('./index.html')) || new Response('離線中，而且這一頁還沒有快取過。', {
+            status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          });
+        }
+        return new Response('', { status: 504 });
+      }),
   );
 });

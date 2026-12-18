@@ -175,25 +175,36 @@
 
   /** 進站動畫：一顆逼近的大星球，播完縮入星系。每個分頁只播一次。 */
   function intro(force) {
-    if (!force && sessionStorage.getItem('commaMathLab.intro')) return;
+    /* Safari 無痕模式、以及把第三方 cookie 全擋掉的設定下，
+     * 光是讀 sessionStorage 就會丟 SecurityError，整個 intro() 連同後面的
+     * 頁面初始化會一起停掉（首頁就白一片）。這裡失敗就當作「沒播過」照常播。 */
+    const 記過 = (k, v) => {
+      try { return v === undefined ? sessionStorage.getItem(k) : sessionStorage.setItem(k, v); } catch (e) { return null; }
+    };
+    if (!force && 記過('commaMathLab.intro')) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (qs('.warp')) return;
-    sessionStorage.setItem('commaMathLab.intro', '1');
+    記過('commaMathLab.intro', '1');
     const el = document.createElement('div');
     el.className = 'warp';
-    el.setAttribute('aria-hidden', 'true');
+    /* 整塊不能掛 aria-hidden：裡面的 SKIP 是可聚焦的按鈕，
+     * 放在 aria-hidden 裡等於讓鍵盤使用者 Tab 得到、但螢幕報讀器唸不出來，
+     * 只聽得到「按鈕」兩個字卻不知道按下去會怎樣。
+     * 改成只把純裝飾的部分藏起來，動畫本身用 status 告知、SKIP 保持可用。 */
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-label', '正在接入地球軌道學習站');
     el.innerHTML = `
-      <div class="warp-burst"></div>
-      <div class="warp-stage">
+      <div class="warp-burst" aria-hidden="true"></div>
+      <div class="warp-stage" aria-hidden="true">
         <div class="warp-planet"></div>
         <canvas class="warp-earth"></canvas>
       </div>
-      <div class="warp-txt">
+      <div class="warp-txt" aria-hidden="true">
         <span class="wt1">COMMA MATH LAB</span>
         <span class="wt2">正在接入地球軌道學習站⋯</span>
         <div class="warp-bar"><i></i></div>
       </div>
-      <button class="warp-skip" type="button">SKIP ▸</button>`;
+      <button class="warp-skip" type="button" aria-label="跳過進站動畫">SKIP ▸</button>`;
     document.body.appendChild(el);
     if (global.MathLab.sfx) global.MathLab.sfx.play('warp');
     const stopGlobe = global.MathLab.globe(el.querySelector('.warp-earth'), {

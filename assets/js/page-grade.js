@@ -169,7 +169,9 @@
   const TOPIC_INDEX = MathLab.TOPIC_INDEX;
   const daily = P.dailyMission();
   U.qs('#dailyTag').textContent = `DAILY · ${daily.done.length}/${daily.topics.length} 完成`;
-  U.qs('#dailyList').innerHTML = daily.topics.map((id, i) => {
+  U.qs('#dailyList').innerHTML = daily.topics.filter((id) => TOPIC_INDEX[id]).map((id, i) => {
+    /* progress.js 已經會濾掉不存在的 id，這裡再擋一次：
+     * 任務區塊炸掉會連帶讓底下的研究員狀態、統計都停在空白。 */
     const t = TOPIC_INDEX[id];
     const done = daily.done.includes(id);
     const s = P.topicStat(id);

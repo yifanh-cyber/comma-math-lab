@@ -45,11 +45,15 @@
       scope = `${pod.code} ${pod.name}`;
     }
     const acc = at ? Math.round((co / at) * 100) : 0;
+    /* 這一頁預設只看一個學習艙。艙內還沒作答時整排會是 0，
+     * 但學生可能在別的年級練了一堆題，看到「正確率 0%」會以為紀錄不見了。
+     * 把別艙的題數一起寫在副標，數字才對得起來。 */
+    const 別艙題數 = ov.attempts - at;
 
     U.qs('#topStats').innerHTML = [
       ['RANK', ov.rank.name, `XP ${ov.xp}`],
       ['STARS', gst ? `${gst.stars}<small> / ${gst.maxStars}</small>` : `${ov.stars}<small> / ${ov.maxStars}</small>`, `${scope}星數`],
-      ['ACCURACY', `${acc}<small>%</small>`, `作答 ${at} 題`],
+      ['ACCURACY', `${acc}<small>%</small>`, `作答 ${at} 題${pod && 別艙題數 > 0 ? `（其他艙另有 ${別艙題數} 題）` : ''}`],
       ['MASTERY', `${gst ? gst.mastery : Math.round(CURRICULUM.reduce((a, g) => a + P.gradeStat(g.grade).mastery, 0) / CURRICULUM.length)}<small>%</small>`, '平均精熟'],
       ['STREAK', `${ov.streak}<small> 天</small>`, '連續練習'],
     ].map(([k, v, zh]) =>
@@ -87,6 +91,13 @@
       return { id, t, s, score: s.attempts === 0 ? -1 : s.mastery };
     });
     const played = ranked.filter((x) => x.s.attempts > 0).sort((a, b) => a.s.mastery - b.s.mastery).slice(0, 10);
+    const inScope = (id) => !pod || ids.includes(id);
+    /* 空狀態只說「還沒有作答紀錄」會誤導：資料可能只是在別的艙。
+     * 有別艙紀錄就要講出來，並給一個切到全部六艙的入口，
+     * 不然學生只會覺得自己練的東西不見了。 */
+    const 別艙有紀錄 = !!pod && Object.keys(TOPIC_INDEX)
+      .some((id) => !inScope(id) && P.topicStat(id).attempts > 0);
+    const 看全部 = '<div style="margin-top:10px"><a class="mono" style="font-size:11px;color:var(--red)" href="dashboard.html?g=all">看全部六艙 →</a></div>';
     U.qs('#weakList').innerHTML = played.length
       ? `<div class="bars">${played.map((x) => `
           <div class="bar-row">
@@ -96,11 +107,12 @@
           </div>`).join('')}</div>
         <p class="mono muted" style="font-size:11px;letter-spacing:.1em;margin:16px 0 0">點模組名稱可直接開始練習</p>`
       : `<div class="empty"><span class="mono">NO DATA</span>${pod ? `${pod.code} ${pod.name}還沒有作答紀錄，先完成一組任務。` : '還沒有作答紀錄，先去任一個學習艙完成一組任務。'}
-         <div style="margin-top:14px"><a class="btn btn-primary btn-sm" href="grade.html?g=${pod ? pod.grade : 1}">前往 ${pod ? pod.code + ' ' + pod.name : 'L1 啟航艙'}</a></div></div>`;
+         <div style="margin-top:14px"><a class="btn btn-primary btn-sm" href="grade.html?g=${pod ? pod.grade : 1}">前往 ${pod ? pod.code + ' ' + pod.name : 'L1 啟航艙'}</a></div>
+         ${別艙有紀錄 ? `<p class="mono" style="font-size:11px;margin:14px 0 0">其他學習艙有紀錄。</p>${看全部}` : ''}</div>`;
 
     /* 最近紀錄 */
-    const inScope = (id) => !pod || ids.includes(id);
     const log = P.log.filter((l) => inScope(l.topicId));
+    const 別艙紀錄數 = P.log.length - log.length;
     U.qs('#logList').innerHTML = log.length
       ? log.slice(0, 8).map((l) => {
         const t = TOPIC_INDEX[l.topicId];
@@ -110,12 +122,19 @@
             <span>${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · ${l.correct}/${l.total}</span>
           </span>${U.starStr(l.stars)}</div>`;
       }).join('')
-      : '<div class="empty"><span class="mono">EMPTY</span>尚無任務紀錄</div>';
+      : `<div class="empty"><span class="mono">EMPTY</span>${pod ? `${pod.code} ${pod.name}尚無任務紀錄` : '尚無任務紀錄'}${別艙紀錄數 > 0 ? `，其他學習艙還有 ${別艙紀錄數} 筆。${看全部}` : ''}</div>`;
 
     /* 錯題本 */
     const wrong = P.wrong.filter((w) => inScope(w.topicId));
+    const 別艙錯題 = P.wrong.length - wrong.length;
+    const 顯示上限 = 30;
+    /* 錯題本只畫前 30 題。不寫總數的話，第 31 題之後等於人間蒸發，
+     * 學生以為清完了，實際上還掛著一堆。 */
+    U.qs('#wrongCount').innerHTML = wrong.length
+      ? `共 ${wrong.length} 題${wrong.length > 顯示上限 ? `，以下顯示最近 ${顯示上限} 題` : ''}${別艙錯題 > 0 ? `；其他學習艙另有 ${別艙錯題} 題` : ''}`
+      : (別艙錯題 > 0 ? `${pod ? pod.code + ' ' + pod.name : ''}沒有錯題；其他學習艙另有 ${別艙錯題} 題` : '目前沒有錯題');
     U.qs('#wrongList').innerHTML = wrong.length
-      ? `<div class="review-list" style="margin-top:0">${wrong.slice(0, 30).map((w) => {
+      ? `<div class="review-list" style="margin-top:0">${wrong.slice(0, 顯示上限).map((w) => {
         const t = TOPIC_INDEX[w.topicId];
         return `<div class="review-item">
           <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
@@ -133,7 +152,9 @@
           </div>
         </div>`;
       }).join('')}</div>`
-      : `<div class="card bracket empty"><span class="mono">CLEAN</span>錯題本是空的 —— 保持下去。</div>`;
+      : `<div class="card bracket empty"><span class="mono">CLEAN</span>${別艙錯題 > 0
+        ? `${pod ? pod.code + ' ' + pod.name : '這裡'}沒有錯題，但其他學習艙還有 ${別艙錯題} 題沒清。${看全部}`
+        : '錯題本是空的 —— 保持下去。'}</div>`;
 
     U.qsa('[data-del]').forEach((b) => b.addEventListener('click', () => {
       P.removeWrong(Number(b.dataset.del));

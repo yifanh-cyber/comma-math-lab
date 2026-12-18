@@ -60,11 +60,16 @@
     const st = obj(o.streak);
     s.streak = { last: typeof st.last === 'string' ? st.last : null, days: num(st.days, 0) };
     const dl = obj(o.daily);
+    /* 形狀對不代表內容對：主題 id 必須真的存在於 TOPIC_INDEX。
+     * 只檢查「是字串、長度 3」的話，舊版改名或被塞進假 id 的任務會原封不動回傳，
+     * 畫面端 TOPIC_INDEX[id].name 就直接炸掉整頁。
+     * 認不得的 id 一律丟掉，湊不滿 3 題 dailyMission() 會自己重抽。 */
+    const 已知 = (x) => typeof x === 'string' && !!ML.TOPIC_INDEX[x];
     s.daily = {
       date: typeof dl.date === 'string' ? dl.date : null,
       grade: Number(dl.grade) >= 1 && Number(dl.grade) <= 6 ? Number(dl.grade) : null,
-      topics: arr(dl.topics).filter((x) => typeof x === 'string'),
-      done: arr(dl.done).filter((x) => typeof x === 'string'),
+      topics: arr(dl.topics).filter(已知),
+      done: arr(dl.done).filter(已知),
       paid: Math.min(3, num(dl.paid, 0)),
     };
     return s;

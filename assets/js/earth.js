@@ -132,22 +132,29 @@
        shade = 夜半球的遮光層（正常疊加）；glow = 晨昏線與大氣散射（加色疊加）。 */
     const shade = document.createElement('canvas');
     const glow = document.createElement('canvas');
-    shade.width = shade.height = glow.width = glow.height = o.px;
+    /* 烘焙解析度另外算，不跟著 o.px 走。
+     * 這兩張都是平滑漸層，逐像素跑滿 1160×1160 要 22ms 主執行緒全停
+     * （進站動畫正好用 1160，手機上就是一兩百毫秒的卡頓），
+     * 但放大後肉眼看不出差別，所以上限壓在 420，再用 drawImage 拉大。 */
+    const BK = Math.min(o.px, 420);
+    const k = BK / o.px;
+    const bcx = cx * k, bcy = cy * k, bR = R * k;
+    shade.width = shade.height = glow.width = glow.height = BK;
     (function bake() {
       const sctx = shade.getContext('2d'), gctx = glow.getContext('2d');
-      const si = sctx.createImageData(o.px, o.px), gi = gctx.createImageData(o.px, o.px);
+      const si = sctx.createImageData(BK, BK), gi = gctx.createImageData(BK, BK);
       const sp = si.data, gp = gi.data;
-      for (let y = 0; y < o.px; y++) {
-        const ny = (y + 0.5 - cy) / R;
-        for (let x = 0; x < o.px; x++) {
-          const nx = (x + 0.5 - cx) / R;
+      for (let y = 0; y < BK; y++) {
+        const ny = (y + 0.5 - bcy) / bR;
+        for (let x = 0; x < BK; x++) {
+          const nx = (x + 0.5 - bcx) / bR;
           const d2 = nx * nx + ny * ny;
           if (d2 >= 1) continue;                       // 圓外留空，外暈交給 CSS
-          const i = (y * o.px + x) * 4;
+          const i = (y * BK + x) * 4;
           const d = Math.sqrt(d2);
           const nz = Math.sqrt(1 - d2);
           const lam = nx * LX + ny * LY + nz * LZ;     // 蘭伯特入射量
-          const edge = Math.min(1, (1 - d) * R * 1.5); // 邊緣抗鋸齒
+          const edge = Math.min(1, (1 - d) * bR * 1.5); // 邊緣抗鋸齒
 
           /* 晨昏過渡 + 球緣減光 */
           let t = (lam + 0.08) / 0.26;
@@ -396,11 +403,11 @@
       ctx.globalCompositeOperation = 'source-over';
       ctx.restore();
 
-      /* 日照（預先烘焙） */
-      ctx.drawImage(shade, 0, 0);
+      /* 日照（預先烘焙，烘焙解析度可能比畫布小，這裡拉回原尺寸） */
+      ctx.drawImage(shade, 0, 0, o.px, o.px);
       /* 晨昏線 + 大氣散射：加色 */
       ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(glow, 0, 0);
+      ctx.drawImage(glow, 0, 0, o.px, o.px);
       ctx.globalCompositeOperation = 'source-over';
 
       if (o.pods) drawStations(orb, false);     // 再畫地球前方的艙

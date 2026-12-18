@@ -709,6 +709,10 @@ ruby rt {
 
 /* 答案輸入 */
 .ans-zone { max-width: 420px; margin: 0 auto; }
+/* 填答區：正負號鈕在左、輸入框佔滿剩下的寬度。
+   用 :has() 是為了不影響分數題那種沒有正負號鈕的版型。 */
+.ans-zone:has(.sign-btn) { display: flex; align-items: stretch; gap: 10px; }
+.sign-btn { flex: 0 0 auto; width: 58px; font-size: 20px; font-family: var(--mono); padding: 0; }
 .ans-input {
   width: 100%; padding: 16px 18px; font-size: 28px; text-align: center;
   border: 1px solid var(--line); border-radius: var(--r); font-family: var(--mono);

@@ -119,7 +119,11 @@
           </div>
         </div><div class="ans-unit">上方填分子，下方填分母</div>`;
     } else {
+      /* iOS 的 decimal 鍵盤沒有負號鍵，學生想填負數就卡死、連送出都做不到。
+       * 直接改成 text 鍵盤又會讓所有人失去數字鍵盤。
+       * 折衷做法是旁邊固定放一顆正負號鈕 —— 固定放才不會洩漏「這題答案是負的」。 */
       ansZone = `<div class="ans-zone">
+          <button class="btn btn-ghost btn-sm sign-btn" id="signBtn" type="button" aria-label="切換正負號">±</button>
           <input class="ans-input" id="ansNum" inputmode="decimal" autocomplete="off" aria-label="答案" placeholder="輸入答案">
         </div>${q.unit ? `<div class="ans-unit">單位：${q.unit}</div>` : ''}`;
     }
@@ -186,8 +190,20 @@
       if (back) back.focus();
     });
 
+    const signBtn = U.qs('#signBtn');
+    if (signBtn) signBtn.addEventListener('click', () => {
+      const el = U.qs('#ansNum');
+      if (!el || el.disabled) return;
+      el.value = el.value.trim().startsWith('-') ? el.value.trim().slice(1) : '-' + el.value.trim();
+      el.focus();
+    });
+
+    /* 觸控裝置上每換一題就自動聚焦，虛擬鍵盤會跳出來把題目蓋掉一半，
+     * 學生得先收鍵盤才讀得到題目。有實體鍵盤（滑鼠／鍵盤操作）時才自動聚焦，
+     * 觸控就等學生自己點輸入框。 */
+    const 實體鍵盤 = matchMedia('(hover: hover) and (pointer: fine)').matches;
     const first = U.qs('#ansNum') || U.qs('#ansN');
-    if (first) first.focus();
+    if (first && 實體鍵盤) first.focus();
 
     U.qsa('.choice').forEach((b) => b.addEventListener('click', () => {
       if (answered) return;

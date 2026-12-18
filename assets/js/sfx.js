@@ -43,6 +43,17 @@
     return ctx;
   }
 
+  /** 音源播完就把它這條鏈從圖上拔掉。
+   *  不拔也不會立刻聽出問題（引擎最後會回收），但一首背景音樂每小節會生出
+   *  四十幾顆節點，長時間掛著就是靠 GC 在追進度。明確拔掉比較可控。 */
+  function 收尾(src, ...nodes) {
+    src.onended = () => {
+      src.onended = null;
+      nodes.forEach((x) => { try { x.disconnect(); } catch (e) { /* 已拔掉 */ } });
+      try { src.disconnect(); } catch (e) { /* 已拔掉 */ }
+    };
+  }
+
   /** 一顆音：起音極短、尾巴拉長，像訊號脈衝 */
   function blip(t, type, f0, f1, dur, gain, send) {
     const o = ctx.createOscillator();
@@ -55,8 +66,10 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g);
     g.connect(master);
-    if (send) { const s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(verb); }
+    const 鏈 = [g];
+    if (send) { const s = ctx.createGain(); s.gain.value = send; g.connect(s); s.connect(verb); 鏈.push(s); }
     o.start(t); o.stop(t + dur + 0.05);
+    收尾(o, ...鏈);
   }
 
   /** 一道雜訊掃頻：關門、推進器、曲速都靠它 */
@@ -75,6 +88,7 @@
     n.connect(bp); bp.connect(g); g.connect(master);
     const s = ctx.createGain(); s.gain.value = 0.5; g.connect(s); s.connect(verb);
     n.start(t); n.stop(t + dur + 0.05);
+    收尾(n, bp, g, s);
   }
 
   const VOICE = {
@@ -120,6 +134,12 @@
 
   function play(name) {
     if (!on || !VOICE[name] || !boot()) return;
+    /* 還沒有使用者動作就排程的話，音訊時鐘是停住的，這些音會卡在佇列裡，
+     * 等第一次點擊 resume() 之後一次全部爆出來
+     * （進站動畫的 warp 音最明顯：動畫早播完了，過十秒點一下才突然響）。
+     * 沒機會發聲的一次性音效直接丟掉，不要留到以後。
+     * 時鐘確實在跑（瀏覽器允許自動播放）就照常發聲，不要連能響的也一起砍掉。 */
+    if (!booted && ctx.state !== 'running') return;
     if (ctx.state === 'suspended') ctx.resume();
     VOICE[name](ctx.currentTime + 0.01);
   }
@@ -161,12 +181,14 @@
     g.gain.linearRampToValueAtTime(0, t + dur);
     lp.connect(g); g.connect(out);
     /* 兩顆稍微失諧，才會有寬的空間感 */
-    [[f, 'sine', 1], [f * 1.005, 'triangle', 0.4], [f * 0.5, 'sine', 0.3]].forEach(([fr, ty, lv]) => {
+    [[f, 'sine', 1], [f * 1.005, 'triangle', 0.4], [f * 0.5, 'sine', 0.3]].forEach(([fr, ty, lv], i) => {
       const o = ctx.createOscillator();
       const og = ctx.createGain();
       o.type = ty; o.frequency.value = fr; og.gain.value = lv;
       o.connect(og); og.connect(lp);
       o.start(t); o.stop(t + dur + 0.1);
+      /* 三顆振盪器共用 lp/g，交給最後一顆負責拔掉共用的部分 */
+      收尾(o, ...(i === 0 ? [og, lp, g] : [og]));
     });
   }
 
@@ -188,6 +210,8 @@
     const s = ctx.createGain(); s.gain.value = 0.9; g.connect(s); s.connect(verb);
     o.start(t); o.stop(t + 3.4);
     h.start(t); h.stop(t + 3.4);
+    收尾(o, g, s);
+    收尾(h, hg);
   }
 
   /** 大鼓：一顆從 150Hz 墜到 42Hz 的正弦，加一點點雜訊當敲擊的質感 */
@@ -201,6 +225,7 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
     o.connect(g); g.connect(out);
     o.start(t); o.stop(t + 0.45);
+    收尾(o, g);
 
     const n = ctx.createBufferSource();
     const ng = ctx.createGain();
@@ -211,6 +236,7 @@
     ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
     n.connect(lp); lp.connect(ng); ng.connect(out);
     n.start(t, Math.random()); n.stop(t + 0.1);
+    收尾(n, lp, ng);
   }
 
   /** 太鼓：低音鼓加殘響，段落開頭砸一下用的 */
@@ -228,6 +254,7 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
     o.connect(g); g.connect(out); g.connect(s);
     o.start(t); o.stop(t + 0.85);
+    收尾(o, g, s);
   }
 
   /** 沙鈴／碎星：很短的高頻雜訊，負責讓節奏有細碎的顆粒 */
@@ -243,6 +270,7 @@
     n.connect(hp); hp.connect(g); g.connect(out);
     const s = ctx.createGain(); s.gain.value = 0.3; g.connect(s); s.connect(verb);
     n.start(t, Math.random()); n.stop(t + 0.08);
+    收尾(n, hp, g, s);
   }
 
   /** 固定音型用的撥奏：鋸齒波過低通，短促有彈性，是律動的主力 */
@@ -262,6 +290,7 @@
     o.connect(lp); lp.connect(g); g.connect(out);
     const s = ctx.createGain(); s.gain.value = 0.35; g.connect(s); s.connect(verb);
     o.start(t); o.stop(t + 0.32);
+    收尾(o, lp, g, s);
   }
 
   /** 低音：方波加正弦補底，每拍推一下，整首的重心 */
@@ -276,12 +305,13 @@
     g.gain.setValueAtTime(gain, t + dur * 0.6);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     lp.connect(g); g.connect(out);
-    [['square', f, 0.5], ['sine', f / 2, 1]].forEach(([ty, fr, lv]) => {
+    [['square', f, 0.5], ['sine', f / 2, 1]].forEach(([ty, fr, lv], i) => {
       const o = ctx.createOscillator();
       const og = ctx.createGain();
       o.type = ty; o.frequency.value = fr; og.gain.value = lv;
       o.connect(og); og.connect(lp);
       o.start(t); o.stop(t + dur + 0.05);
+      收尾(o, ...(i === 0 ? [og, lp, g] : [og]));
     });
   }
 
@@ -300,11 +330,13 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     lp.connect(g); g.connect(out);
     const s = ctx.createGain(); s.gain.value = 0.45; g.connect(s); s.connect(verb);
-    [0.994, 1, 1.006].forEach((d) => {
+    [0.994, 1, 1.006].forEach((d, i) => {
       const o = ctx.createOscillator();
       o.type = 'sawtooth'; o.frequency.value = f * d;
       o.connect(lp);
       o.start(t); o.stop(t + dur + 0.05);
+      if (i === 0) 收尾(o, lp, g, s);
+      else 收尾(o);
     });
   }
 
@@ -323,6 +355,7 @@
     n.connect(bp); bp.connect(g); g.connect(out);
     const s = ctx.createGain(); s.gain.value = 0.6; g.connect(s); s.connect(verb);
     n.start(t, Math.random()); n.stop(t + dur + 0.05);
+    收尾(n, bp, g, s);
   }
 
   /** 背景音樂：和弦墊 + 低頻 + 隨機鐘聲，另加一層緩慢掃過的星塵雜訊 */
@@ -335,7 +368,9 @@
         a.g.gain.cancelScheduledValues(ctx.currentTime);
         a.g.gain.setValueAtTime(a.g.gain.value, ctx.currentTime);
         a.g.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.2);
-        setTimeout(a.stop, 1500);
+        /* 停掉音源之後把這層 gain 從 master 拔掉。
+         * 不拔的話每次開關音樂就留一顆接在 master 上的節點，開關幾十次就是幾十顆。 */
+        setTimeout(() => { a.stop(); try { a.g.disconnect(); } catch (e) { /* 已拔掉 */ } }, 1500);
       }
       return;
     }
@@ -372,7 +407,18 @@
     let nextT = ctx.currentTime + 0.3;
     /* 提前兩秒排程，瀏覽器分頁切回來時才不會斷拍 */
     const pump = () => {
-      while (nextT < ctx.currentTime + 2) {
+      /* 分頁切到背景時 setInterval 會被節流成每分鐘一次，但音訊時鐘照跑。
+       * 切回來時 nextT 已經落後幾十秒，原本的 while 會一口氣補排二十幾個小節，
+       * 而且起始時間全在過去 → 幾百顆振盪器同一瞬間發聲，就是那聲爆音。
+       * 落後超過一小節就不要補了，直接跳到現在重新對齊。 */
+      if (nextT < ctx.currentTime) {
+        const 落後小節 = Math.ceil((ctx.currentTime - nextT) / BAR);
+        nextT += 落後小節 * BAR;
+        bar += 落後小節;
+      }
+      /* 再加一道上限：就算對齊邏輯有疏漏，一次也只排四小節，不會卡住主執行緒 */
+      let 本輪 = 0;
+      while (nextT < ctx.currentTime + 2 && 本輪++ < 4) {
         const c = PROG[bar % 8];
         const t0 = nextT;
         /* 四段循環：0 只有墊子（呼吸）、1 進律動、2 全員、3 收起來再推上去。
@@ -433,12 +479,27 @@
     pump();
     const timer = setInterval(pump, 1000);
 
-    amb = { g, timer, stop: () => nodes.forEach((x) => { try { x.stop(); } catch (e) { /* 已停掉 */ } }) };
+    amb = {
+      g,
+      timer,
+      stop: () => nodes.forEach((x) => {
+        try { x.stop(); } catch (e) { /* 已停掉 */ }
+        try { x.disconnect(); } catch (e) { /* 已拔掉 */ }
+      }),
+    };
   }
 
   function setOn(v) {
     on = !!v;
     try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { /* 無痕模式略過 */ }
+    /* 按下靜音時，前兩秒的音符早就排進排程了，只停排程還會繼續響兩秒，
+     * 使用者會以為按鈕沒作用。總輸出同步切掉才是真的靜音；
+     * 這裡用 20ms 的斜坡而不是直接設 0，不然會有「喀」一聲。 */
+    if (master && ctx) {
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setValueAtTime(master.gain.value, ctx.currentTime);
+      master.gain.linearRampToValueAtTime(on ? 0.85 : 0, ctx.currentTime + 0.02);
+    }
     ambient(on);
     if (on) play('tap');
   }
@@ -460,7 +521,10 @@
   /* 按鈕音：用委派，之後新增的按鈕不必各自掛 listener */
   document.addEventListener('pointerdown', (e) => {
     arm();
-    const el = e.target.closest('button, a.btn, .console-nav a, .topic-row a, #gradeSwitch a');
+    /* e.target 不一定有 closest（文字節點、document 本身都可能是 target），
+     * 這裡是 capture 階段的全域監聽，丟出例外會連帶讓同頁其他 listener 收不到事件 */
+    const el = e.target && e.target.closest
+      && e.target.closest('button, a.btn, .console-nav a, .topic-row a, #gradeSwitch a');
     /* 選項和送出有自己的聲音，別疊兩層 */
     if (el && !el.classList.contains('choice') && el.id !== 'submitBtn') play('tap');
   }, true);
