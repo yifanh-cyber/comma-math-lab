@@ -137,24 +137,19 @@ button { font-family: inherit; }
   align-items: center;
   gap: 24px;
 }
-.brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+/* 品牌區＝主視覺切下來的兩片 PNG/WebP，不是文字。
+ * 兩片都已經去背（太空人用連通區域去背，字樣用亮度當 alpha），
+ * 所以底下的主控列毛玻璃透得過去，不會變成貼了一塊黑方塊。
+ * 高度用 height 鎖、width:auto，比例交給圖自己，換圖不用改 CSS。 */
+.brand { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .brand-mark {
-  width: 28px; height: 28px; border-radius: 50%;
-  background: radial-gradient(circle at 32% 30%, var(--red-hi), #8d1620 72%);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 0 18px var(--red-glow);
-  display: grid; place-items: center;
-  font-weight: 800; font-size: 15px; color: var(--white);
-  font-family: var(--mono);
-  overflow: hidden;
+  height: 38px; width: auto; display: block;
+  transition: transform 0.25s ease;
+  /* 太空人本身是發光的，再給一點外暈讓它跟字樣的光暈連成一氣 */
+  filter: drop-shadow(0 0 10px rgba(255, 140, 60, 0.35));
 }
-.brand-mark .mascot { display: block; }
-.brand:hover .brand-mark .mascot { transform: translateY(-1px) rotate(-6deg); }
-.brand-mark .mascot { transition: transform 0.25s ease; }
-.brand-name { font-weight: 700; letter-spacing: 0.04em; font-size: 15px; color: var(--txt-hi); }
-.brand-sub {
-  font-family: var(--mono); font-size: 10px; letter-spacing: 0.22em;
-  color: var(--txt-dim); text-transform: uppercase;
-}
+.brand-word { height: 34px; width: auto; display: block; }
+.brand:hover .brand-mark { transform: translateY(-1px) rotate(-6deg); }
 .console-nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
 .console-nav a {
   display: inline-flex; align-items: center;
@@ -320,15 +315,57 @@ hr.rule {
   text-shadow: 0 0 22px rgba(255, 255, 255, 0.2);
 }
 
-/* 星系軌道圖 */
+/* 星系軌道圖 —— 底圖是主視覺，星數是蓋在上面的 HTML */
 #facility { animation: systemIn 1.3s cubic-bezier(.2,.85,.25,1) both; }
-.orbit { width: 100%; height: auto; display: block; overflow: visible; }
-.orbit [style*='transform-origin'], .orbit .rotator, .orbit .planet-g, .orbit .city, .orbit .sat-orbit { transform-box: view-box; }
-.orbit .ring { fill: none; stroke: rgba(255, 255, 255, 0.11); stroke-width: 1; }
-.orbit .ring.live { stroke: var(--red-line); stroke-dasharray: 3 9; animation: spin 70s linear infinite; }
-.orbit .ring.rev { stroke: rgba(111, 227, 255, 0.3); animation: spin-rev 52s linear infinite; }
-.orbit .sat-orbit { animation: spin 30s linear infinite; }
-.orbit .sat-orbit.rev { animation-name: spin-rev; }
+/* container-type 讓底下可以用 cqw ——「圖目前寬度的百分之一」。
+ * 徽章必須跟著圖一起縮放，不然圖變小時固定 px 的徽章會蓋不住
+ * 底圖那顆畫死的膠囊，露出寫死的 10/24。 */
+.orbit-map { position: relative; line-height: 0; container-type: inline-size; }
+.orbit-map > img { width: 100%; height: auto; display: block; }
+/* 六顆徽章：位置用百分比下在 .orbit-pin 的 style 上，
+ * translate(-50%,-50%) 讓那組百分比指的是徽章中心而不是左上角，
+ * 圖等比縮放時就會自己跟著走。
+ * 尺寸全部寫成 max(Ncqw, N px)：跟著圖縮，但縮到一個程度就不再縮，
+ * 手機上才不會變成 5px 高的字；那個尺寸下徽章反而比底圖膠囊大，
+ * 一樣蓋得住。六顆彼此最近的間距是 32%，放到最小尺寸也不會疊到。 */
+.orbit-pin {
+  position: absolute; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center;
+  gap: max(0.7cqw, 5px);
+  width: max(19.2cqw, 80px); height: max(3.8cqw, 24px);
+  border-radius: 999px;
+  /* 底圖那顆膠囊要被完全蓋掉，所以這裡不能用半透明 */
+  background: #091428;
+  border: max(0.14cqw, 1px) solid rgba(96, 172, 240, 0.9);
+  box-shadow: 0 0 14px -2px rgba(96, 172, 240, 0.55);
+  font-family: var(--mono); line-height: 1; white-space: nowrap;
+  cursor: pointer; color: #cfe6ff; padding: 0;
+  transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
+}
+.orbit-pin:hover, .orbit-pin:focus-visible {
+  border-color: var(--red-hi); color: #fff;
+  box-shadow: 0 0 20px -2px var(--red-glow);
+  transform: translate(-50%, -50%) scale(1.06);
+}
+.op-code {
+  font-size: max(1.15cqw, 9px); font-weight: 700; letter-spacing: 0.04em;
+  padding: max(0.3cqw, 2px) max(0.75cqw, 5px); border-radius: 999px;
+  background: rgba(40, 110, 190, 0.3); color: #9ad0ff;
+}
+.op-star { font-size: max(1.33cqw, 11px); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* 練過的艙星數轉白、全滿的轉成品牌紅，一眼看得出哪幾艙已經收完 */
+.orbit-pin.lit .op-star { color: #fff; }
+.orbit-pin.maxed { border-color: var(--red); }
+.orbit-pin.maxed .op-star { color: var(--red-hi); }
+@keyframes systemIn { from { opacity: 0; transform: scale(.78) rotate(-8deg); } to { opacity: 1; transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spin-rev { to { transform: rotate(-360deg); } }
+@keyframes blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0.15; } }
+.orbit-cap {
+  display: flex; justify-content: space-between; gap: 12px; margin-top: 10px;
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em;
+  color: var(--txt-dim); text-transform: uppercase;
+}
 
 /* 主視覺圖框。首頁的太空人、學習艙與關於課程的太空艙都用這一個。
  * 圖本身是深色太空照，下緣再壓一道漸層，讓它跟底下的卡片接得起來，
@@ -360,65 +397,6 @@ hr.rule {
 .keyvis-band img { height: 136px; object-position: 50% 34%; }
 @media (max-width: 720px) { .keyvis-band img { height: 104px; } }
 
-/* 星系自轉：母層順轉、行星本身反轉，讓文字維持正向 */
-.orbit .rotator { animation: spin 140s linear infinite; }
-.orbit .pod-g { animation: spin-rev 140s linear infinite, planetIn .8s ease both; }
-.orbit .halo { animation: breathe 4.6s ease-in-out infinite; }
-.orbit .core { animation: corePulse 3.4s ease-in-out infinite; transform-box: view-box; transform-origin: 268px 214px; }
-.orbit .core-glow { fill: url(#coreGlow); animation: coreGlow 3.4s ease-in-out infinite; transform-box: view-box; transform-origin: 268px 214px; }
-.orbit:hover .rotator, .orbit:hover .pod-g { animation-play-state: paused; }
-
-/* 學習艙本體 */
-.orbit .pod-g { cursor: pointer; }
-/* 立體擺動：bob 上下浮沉、yaw 左右轉身（以 scaleX 製造透視） */
-.orbit .pod-bob, .orbit .pod-yaw, .orbit .pod-wing { transform-box: view-box; }
-.orbit .pod-bob { animation: podBob 6.4s ease-in-out infinite; }
-.orbit .pod-yaw { animation: podYaw 11s ease-in-out infinite; }
-.orbit .pod-wing { animation: wingTilt 11s ease-in-out infinite; }
-.orbit .pod-wing.r { animation-name: wingTiltR; }
-@keyframes podBob { 0%, 100% { transform: translateY(-2.4px); } 50% { transform: translateY(2.4px); } }
-@keyframes podYaw { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.84); } }
-@keyframes wingTilt { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
-@keyframes wingTiltR { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
-.orbit .pod-shadow { fill: rgba(0, 0, 0, 0.45); }
-.orbit .pod-body { fill: url(#podShade); stroke: rgba(255, 255, 255, 0.3); stroke-width: 1.2; }
-.orbit .pod-body.lit { stroke: var(--red-hi); filter: url(#planetGlow); }
-.orbit .pod-fill { fill: url(#podLiquid); opacity: 0.88; }
-.orbit .pod-cap { fill: rgba(255, 255, 255, 0.055); stroke: rgba(255, 255, 255, 0.2); stroke-width: 0.8; }
-.orbit .pod-gloss { fill: rgba(255, 255, 255, 0.22); }
-.orbit .pod-seam { stroke: rgba(255, 255, 255, 0.18); stroke-width: 1; }
-.orbit .pod-panel { fill: url(#panelShade); stroke: rgba(111, 227, 255, 0.45); stroke-width: 0.9; }
-.orbit .pod-grid { stroke: rgba(111, 227, 255, 0.38); stroke-width: 0.7; }
-.orbit .pod-strut, .orbit .pod-mast { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.2; }
-.orbit .pod-collar { fill: #141a2e; stroke: rgba(255, 255, 255, 0.3); stroke-width: 1; }
-.orbit .pod-win { fill: rgba(255, 255, 255, 0.14); }
-.orbit .pod-win.on { fill: #ffe9b0; filter: url(#planetGlow); }
-.orbit .pod-beacon { fill: rgba(255, 255, 255, 0.2); }
-.orbit .pod-beacon.on { fill: var(--red-hi); animation: blink 1.8s steps(1, end) infinite; }
-.orbit .pod-seal { fill: none; stroke: var(--red-hi); stroke-width: 1; stroke-dasharray: 4 5; opacity: 0.8; }
-.orbit .pod-g:hover .pod-body { stroke: var(--red-hi); stroke-width: 1.8; }
-.orbit .pod-g:hover .pname { fill: var(--red-hi); }
-.orbit .pod-g text { font-family: var(--mono); fill: var(--txt-dim); }
-.orbit .pod-g .pname { fill: var(--txt-hi); font-weight: 700; }
-@keyframes blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0.15; } }
-@keyframes spin-rev { to { transform: rotate(-360deg); } }
-@keyframes planetIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes systemIn { from { opacity: 0; transform: scale(.78) rotate(-8deg); } to { opacity: 1; transform: none; } }
-@keyframes breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
-@keyframes corePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
-@keyframes coreGlow { 0%, 100% { opacity: .78; transform: scale(1); } 50% { opacity: 1; transform: scale(1.1); } }
-.orbit .core { fill: #12060a; stroke: var(--red); stroke-width: 1.4; }
-.orbit .core-txt { font-family: var(--mono); fill: var(--red-hi); font-weight: 700; }
-.orbit .core-mark { color: var(--red-hi); animation: corePulse 3.4s ease-in-out infinite; transform-box: view-box; transform-origin: 268px 214px; }
-.orbit .link { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; stroke-dasharray: 2 6; }
-.orbit .sat { fill: var(--ion); opacity: 0.9; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.orbit-cap {
-  display: flex; justify-content: space-between; gap: 12px; margin-top: 10px;
-  font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em;
-  color: var(--txt-dim); text-transform: uppercase;
-}
-
 /* 選擇太空人 */
 .crew-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
 .crew-card {
@@ -437,11 +415,14 @@ hr.rule {
   border-color: var(--red);
   background: linear-gradient(170deg, rgba(230, 57, 70, 0.16), rgba(230, 57, 70, 0.03));
 }
-.crew-art { display: block; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55)); }
-.crew-card .mascot { animation: crewFloat 4.6s ease-in-out infinite; }
-.crew-card:nth-child(2n) .mascot { animation-delay: -1.4s; }
-.crew-card:nth-child(3n) .mascot { animation-delay: -2.6s; }
-.crew-card:hover .mascot { animation-play-state: paused; transform: scale(1.06) rotate(-4deg); }
+.crew-art {
+  display: block; height: 104px; width: auto;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+  animation: crewFloat 4.6s ease-in-out infinite;
+}
+.crew-card:nth-child(2n) .crew-art { animation-delay: -1.4s; }
+.crew-card:nth-child(3n) .crew-art { animation-delay: -2.6s; }
+.crew-card:hover .crew-art { animation-play-state: paused; transform: scale(1.06) rotate(-4deg); }
 @keyframes crewFloat {
   0%, 100% { transform: translateY(0) rotate(-2deg); }
   50% { transform: translateY(-7px) rotate(2deg); }
@@ -462,7 +443,7 @@ hr.rule {
   color: var(--red); margin-top: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .crew-card .mascot { animation: none; }
+  .crew-art { animation: none; }
 }
 
 /* 模組卡 */
@@ -1341,6 +1322,10 @@ ruby rt {
   .console { position: static; }
   .console-inner { padding: 8px 16px; height: auto; min-height: 56px; flex-wrap: wrap; gap: 10px; }
   .console-live { display: none; }
+  /* 手機上品牌縮一階。字樣是圖，縮太多「實驗室」就糊了，
+   * 32/28 是把 390 寬的那一列還留得下 SFX 鈕的最大值。 */
+  .brand-mark { height: 32px; }
+  .brand-word { height: 28px; }
   .module-grid { grid-template-columns: 1fr; }
   .crew-grid { grid-template-columns: repeat(2, 1fr); }
   .feature-grid { grid-template-columns: 1fr; }

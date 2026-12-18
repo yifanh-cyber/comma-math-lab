@@ -225,12 +225,12 @@
     if (!el) return;
     el.innerHTML = `
       <div class="console-inner">
-        <a class="brand" href="index.html">
-          <span class="brand-mark">${mascot({ size: 26, flat: true })}</span>
-          <span>
-            <span class="brand-name">AI 數學未來實驗室</span><br>
-            <span class="brand-sub">Comma Math Lab</span>
-          </span>
+        ${/* 品牌區整塊改用主視覺切下來的兩片圖：左邊太空人、右邊字樣。
+            字樣是圖，沒有可選取的文字，所以站名要靠 aria-label 補回去，
+            不然讀螢幕的人聽到的會是一個沒有名字的連結。 */ ''}
+        <a class="brand" href="index.html" aria-label="AI 數學未來實驗室 Comma Math Lab｜回首頁">
+          <img class="brand-mark" src="assets/img/brand-mark.webp" alt="" width="176" height="169">
+          <img class="brand-word" src="assets/img/brand-word.webp" alt="" width="600" height="160">
         </a>
         <span class="console-live"><span class="dot-live"></span>ORBIT LINK ONLINE · 星圖即時生成題目</span>
         <nav class="console-nav" aria-label="主選單">
