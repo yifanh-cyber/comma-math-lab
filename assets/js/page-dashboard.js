@@ -163,6 +163,36 @@
     }));
   }
 
+  /* 成績圖。先讓學生看過再送出 —— 這張是要傳給家長的，
+   * 直接跳系統分享面板的話，誰也不知道圖上寫了什麼。 */
+  U.qs('#shareBtn').addEventListener('click', () => {
+    const cv = MathLab.share.draw(pod ? pod.grade : null);
+    const box = document.createElement('div');
+    box.className = 'share-modal';
+    box.innerHTML = `<div class="share-sheet">
+      <div class="share-head"><b>成績圖預覽</b><button class="btn btn-ghost btn-sm" data-close>關閉</button></div>
+      <div class="share-pic"></div>
+      <div class="share-act">
+        <button class="btn btn-primary" data-go>傳給家長</button>
+        <span class="mono">手機會打開系統分享面板，可直接選 LINE；電腦則下載圖檔。</span>
+      </div>
+    </div>`;
+    cv.style.cssText = 'width:100%;height:auto;display:block;border-radius:4px';
+    cv.setAttribute('role', 'img');
+    cv.setAttribute('aria-label', '學習成績圖');
+    box.querySelector('.share-pic').appendChild(cv);
+    document.body.appendChild(box);
+    const close = () => box.remove();
+    box.addEventListener('click', (e) => { if (e.target === box || e.target.hasAttribute('data-close')) close(); });
+    box.querySelector('[data-go]').addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      const r = await MathLab.share.share(pod ? pod.grade : null);
+      e.target.disabled = false;
+      /* 取消分享不關視窗，不然學生會以為自己把圖弄不見了 */
+      if (r.ok) close();
+    });
+  });
+
   U.qs('#resetBtn').addEventListener('click', () => {
     if (confirm('確定要清除這台裝置上的全部學習進度嗎？此動作無法復原。')) {
       P.resetAll();
