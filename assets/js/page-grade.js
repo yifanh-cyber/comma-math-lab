@@ -79,15 +79,19 @@
     </svg></div>`;
   }
 
+  /* 儀表板讀數：舷窗加四角定位記號、星數放到一眼就看得到的大小，
+   * 下面接分段進度條與兩個小讀數。排版全交給 .hud-* 的 CSS。 */
   U.qs('#podStat').innerHTML = `
-    ${viewport(pod.grade)}
-    <div style="display:flex;align-items:baseline;gap:8px">
-      <span style="font-size:34px;font-weight:850;color:var(--txt-hi)" class="num">${st.stars}</span>
-      <span class="mono muted" style="font-size:12px">/ ${st.maxStars} ★</span>
+    <div class="hud-scope">${viewport(pod.grade)}</div>
+    <div class="hud-read">
+      <span class="hr-num num">${st.stars}</span>
+      <span class="hr-den mono">/ ${st.maxStars} ★</span>
+      <span class="hr-tag mono">STARS<br>累積星數</span>
     </div>
-    <div style="margin:10px 0 14px">${U.segBar(st.stars, st.maxStars)}</div>
-    <div class="mono" style="display:flex;justify-content:space-between;font-size:11px;color:var(--txt-dim);letter-spacing:.1em">
-      <span>模組 ${st.attempted}/${st.total} 已開啟</span><span>平均精熟 ${st.mastery}%</span>
+    <div class="hud-bar">${U.segBar(st.stars, st.maxStars)}</div>
+    <div class="hud-foot mono">
+      <span>模組 <b>${st.attempted}/${st.total}</b> 已開啟</span>
+      <span>平均精熟 <b>${st.mastery}%</b></span>
     </div>`;
 
   const 分秒 = (ms) => {

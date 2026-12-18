@@ -571,6 +571,72 @@ hr.rule {
 .panel-body { padding: 16px; }
 .panel-body.flush { padding: 0; }
 
+/* HUD 面板（本艙狀態）———————————————————————————
+ * 左上、右下切角，看起來像艙內那種焊上去的金屬儀表板，而不是網頁卡片。
+ * 切角用 clip-path 做，但 clip-path 會把 border 一起切掉，
+ * 所以外層當「邊框色」、::before 內縮 1px 疊一層底色當「面板」，
+ * 兩層同一個 polygon，剩下那 1px 就是沿著切角走的框線。 */
+.panel.hud {
+  --notch: 16px;
+  border: 0; border-radius: 0; overflow: visible; position: relative;
+  background: linear-gradient(150deg, rgba(120, 190, 255, 0.5), rgba(96, 172, 240, 0.16) 45%, var(--red) 100%);
+  clip-path: polygon(var(--notch) 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%, 0 var(--notch));
+}
+.panel.hud::before {
+  content: ''; position: absolute; inset: 1px; z-index: 0;
+  background: #070b18;
+  clip-path: polygon(var(--notch) 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%, 0 var(--notch));
+}
+.panel.hud > * { position: relative; z-index: 1; }
+.panel.hud .panel-head {
+  background: linear-gradient(90deg, rgba(230, 57, 70, 0.16), transparent 70%);
+  border-bottom: 1px solid rgba(96, 172, 240, 0.22);
+  padding: 12px 14px 12px 20px;
+}
+/* 標題左邊那道斜紅槓 —— HUD 面板的標準記號 */
+.panel.hud .panel-head h3 { position: relative; font-size: 13px; letter-spacing: 0.06em; }
+.panel.hud .panel-head h3::before {
+  content: ''; position: absolute; left: -12px; top: -1px; bottom: -1px; width: 4px;
+  background: var(--red); transform: skewX(-14deg); box-shadow: 0 0 10px -1px var(--red-glow);
+}
+/* 艙號改成六角牌，跟圓角 tag 區隔開 */
+.panel.hud .panel-head .tag {
+  border: 0; border-radius: 0; background: rgba(255, 150, 60, 0.16);
+  color: #ffc082; font-family: var(--mono); font-weight: 700; letter-spacing: 0.1em;
+  padding: 5px 13px; box-shadow: inset 0 0 0 1px rgba(255, 164, 74, 0.6);
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%);
+}
+/* 舷窗四角的定位記號：像觀測儀的取景框 */
+.hud-scope { position: relative; padding: 7px; margin: -3px 0 14px; }
+.hud-scope::before, .hud-scope::after {
+  content: ''; position: absolute; width: 13px; height: 13px; pointer-events: none;
+  border: 1px solid rgba(96, 172, 240, 0.65);
+}
+.hud-scope::before { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+.hud-scope::after { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+.hud-scope .viewport { margin: 0; }
+.hud-read { display: flex; align-items: baseline; gap: 8px; }
+.hr-num {
+  font-size: 46px; font-weight: 850; line-height: 0.9; color: var(--txt-hi);
+  text-shadow: 0 0 26px rgba(255, 255, 255, 0.22);
+}
+.hr-den { font-size: 13px; color: var(--txt-dim); }
+/* 右邊那塊小標靠右收齊，把左邊的大數字襯成主角 */
+.hr-tag {
+  margin-left: auto; text-align: right; font-size: 9px; line-height: 1.5;
+  letter-spacing: 0.18em; color: rgba(140, 180, 230, 0.8);
+}
+.hud-bar { margin: 12px 0 12px; }
+.panel.hud .seg-bar { height: 8px; gap: 3px; }
+/* 只把「還沒拿到」的格子換色，拿到的那幾格要留著原本的紅 */
+.panel.hud .seg-bar i:not(.fill):not(.half) { background: rgba(120, 170, 230, 0.14); }
+.hud-foot {
+  display: flex; justify-content: space-between; gap: 10px;
+  padding-top: 10px; border-top: 1px solid rgba(96, 172, 240, 0.18);
+  font-size: 10px; letter-spacing: 0.12em; color: var(--txt-dim);
+}
+.hud-foot b { font-weight: 700; color: #cfe6ff; font-variant-numeric: tabular-nums; }
+
 .task-item {
   display: flex; align-items: center; gap: 12px; padding: 13px 16px;
   border-bottom: 1px solid var(--line-2);
