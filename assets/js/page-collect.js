@@ -64,17 +64,20 @@
 
   /* 稀有等級照晶片門檻分四級。數字本來就是遞增的，
    * 等級只是把「這件很遠」講得更具體一點，不影響任何機制。 */
-  /* 分界點跟著 2026-12-18 的門檻調降一起重算。沿用舊的 120/340/520
-   * 會讓 16 件裡 7 件常見、9 件稀有，史詩和傳說一件都不會出現。
-   * 現在對齊 20～300 這個區間，四級各 4 件。 */
+  /* 分界點跟著 2026-12-19 的門檻調降一起重算，這是第三次。
+   * 每改一次價錢都一定要回來改這裡：門檻是寫死的數字，不會自己跟著動 ——
+   * 上一版把價錢砍到 20～300 卻留著 120/340/520，結果 16 件裡 7 件常見、
+   * 9 件稀有，史詩和傳說一件都不會出現。
+   * 現在對齊 10～190 這個區間，取四分位當分界，四級剛好各 4 件：
+   *   常見 10/18/26/35　稀有 45/56/68/80　史詩 92/105/118/132　傳說 146/160/175/190 */
   /* sfx 是解鎖時要播哪一段。音效只有三階（1.5／3／5 秒），稀有度有四階，
    * 所以史詩和傳說共用那段 5 秒的電影式漸強。
    * 併在這兩階而不是併在稀有／史詩，是因為最常被換到的是便宜的那幾件 ——
    * 要讓差別出現在孩子真的會比較的地方（常見 vs 稀有），不是在最後兩件。 */
   const RARITY = [
-    { max: 45, key: 'common', zh: '常見', star: 2, sfx: 'unlock' },
-    { max: 120, key: 'rare', zh: '稀有', star: 3, sfx: 'unlockRare' },
-    { max: 220, key: 'epic', zh: '史詩', star: 4, sfx: 'unlockLegend' },
+    { max: 35, key: 'common', zh: '常見', star: 2, sfx: 'unlock' },
+    { max: 80, key: 'rare', zh: '稀有', star: 3, sfx: 'unlockRare' },
+    { max: 132, key: 'epic', zh: '史詩', star: 4, sfx: 'unlockLegend' },
     { max: Infinity, key: 'legend', zh: '傳說', star: 5, sfx: 'unlockLegend' },
   ];
   const rarityOf = (cost) => RARITY.find((r) => cost <= r.max);
@@ -154,8 +157,12 @@
       const 有 = owned.includes(c.id);
       const 買得起 = ov.chips >= c.cost;
       /* 三段狀態。門檻訂一半是因為再低就等於一開始全部都在發亮，
-       * 「快換到了」這件事要留到真的快換到才說。 */
-      const 比例 = Math.min(1, ov.chips / c.cost);
+       * 「快換到了」這件事要留到真的快換到才說。
+       *
+       * 已經收藏的那張一律算滿格。進度條本來只看「現在手上有幾片」，
+       * 可是換過之後晶片就扣掉了 —— 剛花 190 片換到最後一件，回頭看
+       * 那張卡會變成 0/190 的空條，像是進度被收走了。 */
+      const 比例 = 有 ? 1 : Math.min(1, ov.chips / c.cost);
       const 狀態 = 有 ? 'owned' : (比例 >= 0.5 ? 'near' : 'locked');
       const r = rarityOf(c.cost);
       return `<article class="col-card is-${狀態} r-${r.key}" data-id="${c.id}">
@@ -171,8 +178,8 @@
         <p class="col-desc">${U.esc(c.zh)}</p>
         ${有 ? `<p class="col-fact">${U.esc(FACT[c.id] || '')}</p>` : ''}
         <div class="col-foot">
-          <span class="col-gauge">${chipIcon}<span class="cg-k">解鎖進度</span>
-            <b class="num">${Math.min(ov.chips, c.cost)}<i> / ${c.cost}</i></b></span>
+          <span class="col-gauge">${chipIcon}<span class="cg-k">${有 ? '已解鎖' : '解鎖進度'}</span>
+            <b class="num">${有 ? c.cost : Math.min(ov.chips, c.cost)}<i> / ${c.cost}</i></b></span>
           ${有 ? markGot : markLock}
         </div>
         <div class="col-track"><i style="width:${(比例 * 100).toFixed(1)}%"></i></div>
@@ -215,12 +222,18 @@
   }
 
   /** 讓剛換到的那張卡播一次解鎖動畫，播完把 class 拿掉，
-   *  不然之後任何一次重畫都會再閃一遍。 */
+   *  不然之後任何一次重畫都會再閃一遍。
+   *
+   *  收尾用計時器，理由跟上面掃描線那段一樣：分頁切到背景時 CSS 動畫會凍住，
+   *  animationend 不會送出來，.just 就永遠留在那張卡上。
+   *  而且 prefers-reduced-motion 的人根本沒有動畫可以結束（app.css:980
+   *  把它設成 animation:none），用事件收尾等於永遠收不掉。 */
   function 剛解鎖(id) {
     const card = U.qs(`.col-card.is-owned[data-id="${id}"]`);
     if (!card) return;
     card.classList.add('just');
-    card.addEventListener('animationend', () => card.classList.remove('just'), { once: true });
+    const ms = parseFloat(getComputedStyle(card).animationDuration) * 1000;
+    setTimeout(() => card.classList.remove('just'), ms || 720);
   }
 
   render();
