@@ -413,10 +413,11 @@
           solution: '圓形的邊是彎的，沒有尖尖的角。',
         });
       }
-      return mcFromNumber(`${s.n}有幾${askEdge ? '個邊' : '個角'}？`, askEdge ? s.edge : s.corner, {
+      /* 邊的量詞是「條」不是「個」 */
+      return mcFromNumber(`${s.n}有幾${askEdge ? '條邊' : '個角'}？`, askEdge ? s.edge : s.corner, {
         span: 3, min: 1,
         hint: '數數看圖形的邊線（或尖角）。',
-        solution: `${s.n}有 ${s.edge} 個邊、${s.corner} 個角。`,
+        solution: `${s.n}有 ${s.edge} 條邊、${s.corner} 個角。`,
       });
     },
 
@@ -800,7 +801,9 @@
         const i = R(0, 2); let j = R(0, 2);
         while (j === i) j = R(0, 2);
         const d = Math.abs(c[i] - c[j]);
-        const m = kind.items[i][1];
+        /* 兩項量詞不同時（香蕉「根」vs 蘋果「顆」）不能挑其中一個，
+         * 要退回這一類共用的單位，否則會問出「香蕉和蘋果相差幾根」 */
+        const m = kind.items[i][1] === kind.items[j][1] ? kind.items[i][1] : kind.u;
         return numQ(`統計表：${table}。<br>${names[i]}和${names[j]}相差幾${m}？`, d, {
           unit: m, hint: '大的減小的。',
           solution: `${Math.max(c[i], c[j])} − ${Math.min(c[i], c[j])} = ${d}`,
@@ -902,11 +905,14 @@
       const mode = pick(['add', 'sub', 'cmp', 'part']);
       if (mode === 'cmp') {
         let n1 = R(1, d - 1), n2 = R(1, d - 1);
-        if (n1 === n2) n2 = n2 === 1 ? n2 + 1 : n2 - 1;
+        /* 等值情況保留約 15%。以前一律排除，「＝」就變成永遠不是答案的選項，
+         * 學生會學到「比較題不要選等號」這種錯誤策略。 */
+        if (Math.random() < 0.15) n2 = n1;
+        else if (n1 === n2) n2 = n2 === 1 ? n2 + 1 : n2 - 1;
         return mcQ(`比較大小：${F(n1, d)} ◯ ${F(n2, d)}`, ['>', '=', '<'],
           n1 > n2 ? 0 : n1 === n2 ? 1 : 2, {
-            hint: '分母相同時，分子大的分數就大。',
-            solution: `${n1}/${d} ${n1 > n2 ? '>' : '<'} ${n2}/${d}`,
+            hint: '分母相同時，分子大的分數就大；分子也一樣就一樣大。',
+            solution: `${n1}/${d} ${n1 > n2 ? '>' : n1 === n2 ? '=' : '<'} ${n2}/${d}`,
           });
       }
       if (mode === 'part') {
@@ -940,7 +946,7 @@
       if (shape === 'square') {
         const s = R(3, 25);
         return numQ(`一個正方形的邊長是 ${s} 公分，周長是多少公分？`, s * 4, {
-          unit: '公分', hint: '正方形四個邊一樣長。', solution: `${s} × 4 = ${s * 4}`,
+          unit: '公分', hint: '正方形四條邊一樣長。', solution: `${s} × 4 = ${s * 4}`,
         });
       }
       if (shape === 'tri') {
@@ -1055,9 +1061,13 @@
       /* 四項數值互不相同：並列最多時選另一個也對，卻會被判錯；相差也不會是 0 */
       const c = shuffle([...Array(27).keys()].map((i) => i + 4)).slice(0, subj.items.length);
       const total = c.reduce((x, y) => x + y, 0);
+      /* 條長 = 數值 × 6px。之前用 █ 重複 round(值/3) 格，21 與 22 都畫成 7 格，
+       * 圖跟數字對不起來，學生照圖判讀就會錯。 */
       const bars = subj.items.map((it, i) =>
-        `<br>${it}：${'█'.repeat(Math.max(1, Math.round(c[i] / 3)))} ${c[i]}`).join('');
-      const head = `<b>${subj.n}</b>（單位：${subj.u}）${bars}`;
+        `<span class="bchart-row"><span class="bchart-lab">${it}</span>`
+        + `<span class="bchart-bar" style="width:${c[i] * 6}px"></span>`
+        + `<span class="bchart-val">${c[i]}</span></span>`).join('');
+      const head = `<b>${subj.n}</b>（單位：${subj.u}）<span class="bchart">${bars}</span>`;
       const mode = R(1, 5);
       if (mode === 1) {
         return numQ(`${head}<br><br>四項合計是多少${subj.u}？`, total, {
@@ -1124,11 +1134,13 @@
       }
       /* 偏移後不能掉到 0 以下，大數單元不該冒出負數 */
       let m = Math.max(1, n + R(-50000, 50000));
-      if (m === n) m += 1;
+      /* 等值情況保留約 15%，理由同 g3-frac1：不留等號，學生就學會永遠不選它 */
+      if (Math.random() < 0.15) m = n;
+      else if (m === n) m += 1;
       return mcQ(`比較大小：<br><span class="big-eq">${n.toLocaleString('en-US')} ◯ ${m.toLocaleString('en-US')}</span>`,
         ['>', '=', '<'], n > m ? 0 : n === m ? 1 : 2, {
-          hint: '位數多的比較大；位數一樣就從最高位比起。',
-          solution: `${n} ${n > m ? '>' : '<'} ${m}`,
+          hint: '位數多的比較大；位數一樣就從最高位一位一位比下去。',
+          solution: `${n} ${n > m ? '>' : n === m ? '=' : '<'} ${m}`,
         });
     },
 
@@ -1548,9 +1560,13 @@
           }
         );
       }
-      return numQ(`有 ${n} 個數：${data.join('、')}，它們的平均是多少？`, round(sum / n, 2), {
+      /* 除不盡時答案本來就是近似值：題目要講清楚要四捨五入，詳解也要寫 ≈ 而不是 = */
+      const avg = round(sum / n, 2);
+      const exact = Math.abs(avg - sum / n) < 1e-12;
+      return numQ(`有 ${n} 個數：${data.join('、')}，它們的平均是多少？`
+        + (exact ? '' : '<span class="note">（四捨五入到小數第二位）</span>'), avg, {
         hint: '平均 = 總和 ÷ 個數。',
-        solution: `(${data.join('+')}) ÷ ${n} = ${sum} ÷ ${n} = ${round(sum / n, 2)}`,
+        solution: `(${data.join('+')}) ÷ ${n} = ${sum} ÷ ${n} ${exact ? '=' : '≈'} ${avg}`,
       });
     },
 
@@ -2007,11 +2023,16 @@
     /* 時鐘夾角 */
     () => {
       const h = R(1, 12), m = pick([0, 10, 20, 30, 40]);
-      let a = Math.abs(30 * h + 0.5 * m - 6 * m);
-      if (a > 180) a = 360 - a;
-      return numQ(`時鐘指到 <b>${h}:${String(m).padStart(2, '0')}</b> 的時候，時針和分針的夾角是幾度？（取較小的那個角）`, round(a, 1), {
+      /* h % 12 讓 12 點的時針歸零，否則詳解會寫出「時針 360°」 */
+      const ha = round((30 * (h % 12) + 0.5 * m) % 360, 1);
+      const ma = 6 * m;
+      const raw = round(Math.abs(ha - ma), 1);
+      const a = raw > 180 ? round(360 - raw, 1) : raw;
+      return numQ(`時鐘指到 <b>${h}:${String(m).padStart(2, '0')}</b> 的時候，時針和分針的夾角是幾度？（取較小的那個角）`, a, {
         unit: '度', hint: '分針每分鐘走 6°，時針每分鐘只走 0.5°，別忘了時針也會移動。',
-        solution: `時針 ${round(30 * h + 0.5 * m, 1)}°、分針 ${6 * m}°，相差 ${round(a, 1)}°。`,
+        /* 超過 180° 時要把「360° −」那一步寫出來，不然詳解的數字會跟答案對不起來 */
+        solution: `時針 ${ha}°、分針 ${ma}°，相差 ${raw}°`
+          + (raw > 180 ? `，取較小的角 360° − ${raw}° = ${a}°。` : '。'),
       });
     },
     /* 握手 / 連線問題 */

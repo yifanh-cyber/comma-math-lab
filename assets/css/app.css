@@ -644,6 +644,16 @@ hr.rule {
 .q-prompt .seq { font-family: var(--mono); letter-spacing: 0.06em; display: inline-block; margin-top: 6px; }
 .q-prompt .big-eq { font-family: var(--mono); font-size: 1.1em; }
 
+/* ---- 長條圖：條長用 px 直接換算，21 與 22 必須看得出差一格 ---- */
+.bchart { display: block; margin: 18px auto 0; max-width: 420px; text-align: left; font-weight: 500; }
+.bchart-row { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 5px 0; }
+.bchart-lab { flex: 0 0 5.2em; color: var(--txt-dim); font-size: 14px; }
+.bchart-bar {
+  display: block; height: 15px; background: var(--red);
+  border-radius: 0 3px 3px 0; flex: 0 0 auto;
+}
+.bchart-val { font-family: var(--mono); font-size: 14px; color: var(--txt-hi); font-weight: 700; }
+
 /* ---- 注音標示（低年級） ---- */
 ruby { ruby-align: center; }
 ruby rt {

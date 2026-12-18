@@ -256,7 +256,8 @@
         <p class="lede" style="margin:0 auto">${verdict}</p>
 
         <div class="report-grid">
-          ${[['正確率', pct + '%'], ['本次獲得 XP', String(correctCount * 10 + res.bonus)], ['目前精熟度', P.topicStat(topicId).mastery + '%']]
+          ${/* res.bonus 已經含了「答對題數×10」，再加一次會變成畫面顯示兩倍 */ ''}
+          ${[['正確率', pct + '%'], ['本次獲得 XP', String(res.bonus)], ['目前精熟度', P.topicStat(topicId).mastery + '%']]
             .map(([k, v]) => `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div></div>`).join('')}
         </div>
 
