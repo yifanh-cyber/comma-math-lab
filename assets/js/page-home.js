@@ -122,7 +122,7 @@
       <circle class="ring live rev" cx="${cx}" cy="${cy}" r="62" style="${ORG}"/>
       <circle class="core-glow" cx="${cx}" cy="${cy}" r="86"/>
       <circle class="core" cx="${cx}" cy="${cy}" r="27"/>
-      <text class="core-txt" x="${cx}" y="${cy + 9}" text-anchor="middle" font-size="26">,</text>
+      <g class="core-mark">${U.mascot({ flat: true, size: 38, x: cx - 19, y: cy - 20 })}</g>
       <text class="core-txt" x="${cx}" y="${cy + 46}" text-anchor="middle" font-size="8.5" letter-spacing="2.2" opacity=".7">AI CORE</text>
       <g class="sat-orbit" style="${ORG}"><circle class="sat" cx="${cx}" cy="${cy - 88}" r="2.2"/></g>
       <g class="sat-orbit rev" style="${ORG};animation-duration:46s"><circle class="sat" cx="${cx + 108}" cy="${cy}" r="1.8"/></g>

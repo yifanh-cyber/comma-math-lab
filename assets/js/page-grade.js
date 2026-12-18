@@ -145,7 +145,8 @@
     <div class="meter"><span style="width:${Math.round(ov.rankProgress * 100)}%"></span></div>
     <div class="mono" style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--txt-dim);margin-top:6px">
       <span>XP ${ov.xp}</span><span>${ov.next ? `下一階 ${ov.next.min}` : 'MAX'}</span>
-    </div>`;
+    </div>
+    ${U.rankLadder(ov.xp, true)}`;
   U.qs('#renameBtn').addEventListener('click', () => {
     const n = prompt('輸入你的研究員代號（最多 12 字）', ov.name);
     if (n !== null) { P.setName(n); location.reload(); }

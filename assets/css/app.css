@@ -332,6 +332,7 @@ hr.rule {
 @keyframes coreGlow { 0%, 100% { opacity: .78; transform: scale(1); } 50% { opacity: 1; transform: scale(1.1); } }
 .orbit .core { fill: #12060a; stroke: var(--red); stroke-width: 1.4; }
 .orbit .core-txt { font-family: var(--mono); fill: var(--red-hi); font-weight: 700; }
+.orbit .core-mark { color: var(--red-hi); animation: corePulse 3.4s ease-in-out infinite; transform-box: view-box; transform-origin: 268px 214px; }
 .orbit .link { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; stroke-dasharray: 2 6; }
 .orbit .sat { fill: var(--ion); opacity: 0.9; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -702,6 +703,44 @@ hr.rule {
 /* =========================================================
    分析頁
    ========================================================= */
+/* 階級階梯：一路往上點亮 */
+.rank-ladder { position: relative; padding: 18px 0 2px; }
+.rank-ladder .rl-track {
+  position: absolute; left: 8%; right: 8%; top: 25px; height: 2px;
+  background: rgba(255, 255, 255, 0.09); border-radius: 2px;
+}
+.rank-ladder .rl-track span {
+  display: block; height: 100%; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(230, 57, 70, 0.35), var(--red-hi));
+  box-shadow: 0 0 10px rgba(230, 57, 70, 0.6);
+  transition: width 0.6s ease;
+}
+.rl-row { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); }
+.rl-node { display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
+.rl-node i {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #0b0e1a; border: 2px solid rgba(255, 255, 255, 0.16);
+}
+.rl-node b { font-size: 11.5px; font-weight: 600; color: var(--txt-dim); line-height: 1.25; }
+.rl-node span { font-size: 9.5px; letter-spacing: 0.08em; color: rgba(255, 255, 255, 0.28); }
+.rl-node.on i { background: var(--red); border-color: var(--red-hi); box-shadow: 0 0 10px rgba(230, 57, 70, 0.75); }
+.rl-node.on b { color: var(--txt-hi); }
+.rl-node.on span { color: var(--txt-dim); }
+.rl-node.cur i { animation: rlPulse 1.8s ease-in-out infinite; }
+.rl-node.cur b { color: var(--red-hi); font-weight: 750; }
+@keyframes rlPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.55), 0 0 10px rgba(230, 57, 70, 0.75); }
+  60% { box-shadow: 0 0 0 7px rgba(230, 57, 70, 0), 0 0 10px rgba(230, 57, 70, 0.75); }
+}
+/* 窄欄位用：只留燈號 */
+.rank-ladder.mini { padding: 14px 0 0; }
+.rank-ladder.mini .rl-track { top: 20px; left: 4%; right: 4%; }
+.rank-ladder.mini .rl-node b, .rank-ladder.mini .rl-node span { display: none; }
+.rank-ladder.mini .rl-node i { width: 11px; height: 11px; }
+.rank-ladder.mini .rl-cap { margin-top: 10px; }
+.rl-cap { margin-top: 14px; font-size: 11px; letter-spacing: 0.08em; color: var(--txt-dim); text-align: center; }
+.rl-cap b { color: var(--red-hi); }
+
 .radar-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .radar-grid.solo { grid-template-columns: minmax(0, 520px); justify-content: center; }
 .radar-grid.solo .radar-card { padding: 22px; }

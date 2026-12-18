@@ -56,6 +56,8 @@
       `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div>
        <div class="k" style="letter-spacing:0;text-transform:none">${zh}</div></div>`).join('');
 
+    U.qs('#rankLadder').innerHTML = U.rankLadder(ov.xp);
+
     /* 雷達圖 */
     U.qs('#radarGrid').className = pod ? 'radar-grid solo' : 'radar-grid';
     U.qs('#radarGrid').innerHTML = pods.map((g) => {
