@@ -483,7 +483,7 @@ hr.rule {
 @media (max-width: 720px) { .keyvis-band img { height: 104px; } }
 
 /* 選擇太空人 */
-.crew-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+.crew-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; }
 .crew-card {
   background: linear-gradient(170deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015));
   border: 1px solid var(--line); border-radius: var(--r);
@@ -500,8 +500,30 @@ hr.rule {
   border-color: var(--red);
   background: linear-gradient(170deg, rgba(230, 57, 70, 0.16), rgba(230, 57, 70, 0.03));
 }
+/* 菁英艙：全站只有這一張卡走金色。
+ * 它不是第七個年級，是六艙之外的加練艙，所以不能跟旁邊六張長一樣 ——
+ * 一眼看不出差別的話，家長會以為自己的孩子「還差一個年級沒上」。
+ * 色票沿用太空人身上那層金（#f5c242 / #ffdf8a），不另開一組。 */
+.crew-card.elite {
+  border-color: rgba(245, 194, 66, 0.55);
+  background: linear-gradient(170deg, rgba(245, 194, 66, 0.14), rgba(10, 8, 2, 0.5));
+  box-shadow: inset 0 0 28px rgba(245, 194, 66, 0.08);
+}
+.crew-card.elite:hover, .crew-card.elite:focus-visible {
+  border-color: #ffdf8a;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(245, 194, 66, 0.5), inset 0 0 34px rgba(245, 194, 66, 0.14);
+}
+.crew-card.elite.on {
+  border-color: #ffdf8a;
+  background: linear-gradient(170deg, rgba(245, 194, 66, 0.26), rgba(10, 8, 2, 0.5));
+}
+.crew-card.elite .crew-rank, .crew-card.elite .crew-go { color: #ffdf8a; }
+.crew-card.elite .crew-art { filter: drop-shadow(0 8px 18px rgba(245, 194, 66, 0.35)); }
+/* 只鎖高度、寬度讓它自己撐，七張原圖尺寸不一樣，鎖寬會有人被壓扁。
+ * 但一排七張之後單欄變窄，最寬的那張（crew-ex 有光環）會頂破卡片，
+ * 所以補一道 max-width 讓它在窄欄時改以寬度為準等比縮。 */
 .crew-art {
-  display: block; height: 104px; width: auto;
+  display: block; height: 104px; width: auto; max-width: 100%; object-fit: contain;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
   animation: crewFloat 4.6s ease-in-out infinite;
 }
@@ -521,12 +543,16 @@ hr.rule {
 .grade-crew { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
 /* 跟首頁選角卡同一組實體圖。六張原圖寬度不一樣，所以只鎖高度 */
 .gc-art {
-  display: block; height: 88px; width: auto; flex-shrink: 0;
+  display: block; height: 88px; width: auto; max-width: 40vw; object-fit: contain; flex-shrink: 0;
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
   animation: crewFloat 4.6s ease-in-out infinite;
 }
 .gc-rank { font-size: 15px; font-weight: 700; color: var(--red); margin-bottom: 4px; }
 .gc-sub { font-size: 10px; letter-spacing: 0.1em; color: var(--txt-dim); }
+/* 菁英艙頁首：跟首頁那張金卡同一組色票（#f5c242 / #ffdf8a），
+ * 不然學生從金卡點進來，頁首又變回紅色，會以為自己點錯艙。 */
+.grade-crew.elite .gc-rank { color: #ffdf8a; }
+.grade-crew.elite .gc-art { filter: drop-shadow(0 8px 18px rgba(245, 194, 66, 0.4)); }
 /* 兩行：英文階級一行、艙別一行。
  * 原本是「SPECIALIST · L3 分解艙」擠一行，窄卡片上會從艙名中間斷成
  * 「分 / 解艙」，六張卡還會因為只有其中兩張折行而高度不齊。
@@ -1128,6 +1154,14 @@ hr.rule {
 .grade-switch a.on {
   background: var(--red-soft); border-color: var(--red-line); color: var(--white);
   box-shadow: 0 0 20px -8px var(--red-glow);
+}
+/* 菁英艙那一顆走金色。六顆紅色年級裡夾一顆金，學生才看得出來
+ * 它不是第七個年級，是另一條路。選中時也維持金，不要被 .on 的紅蓋掉。 */
+.grade-switch a.elite { border-color: rgba(245, 194, 66, 0.45); color: #ffdf8a; }
+.grade-switch a.elite:hover { border-color: #ffdf8a; color: #ffdf8a; background: rgba(245, 194, 66, 0.1); }
+.grade-switch a.elite.on {
+  background: rgba(245, 194, 66, 0.18); border-color: #ffdf8a; color: #ffdf8a;
+  box-shadow: 0 0 20px -8px rgba(245, 194, 66, 0.6);
 }
 
 .topic-list {

@@ -309,7 +309,10 @@
     ctx.fillText('逗點 AI 數學未來實驗室', 84, 196);
     ctx.font = f(500, 26);
     ctx.fillStyle = DIM;
-    ctx.fillText(pod ? `${pod.code} ${pod.name} · ${pod.grade} 年級學習艙` : '全部六艙 · 一到六年級', 84, 238);
+    /* 菁英艙沒有年級，印成「EX 7 年級學習艙」會讓家長以為孩子還差一年沒上 */
+    ctx.fillText(pod
+      ? (pod.elite ? `${pod.code} ${pod.name} · 私中挑戰加練艙` : `${pod.code} ${pod.name} · ${pod.grade} 年級學習艙`)
+      : '全部學習艙 · 一到六年級＋菁英艙', 84, 238);
 
     /* 學生名字與階級。名字最長可到 12 個字（progress.setName 的上限），
      * 72px 排下去會把階級擠出畫布，所以先量寬度再縮字級。 */
@@ -337,7 +340,7 @@
         const s = P.topicStat(t.id);
         return { label: t.name.length > 5 ? t.name.slice(0, 4) : t.name, value: s.attempts ? s.mastery : 0 };
       })
-      : ML.CURRICULUM.map((g) => ({ label: `${g.grade}年級`, value: P.gradeStat(g.grade).mastery }));
+      : ML.CURRICULUM.map((g) => ({ label: g.elite ? '菁英艙' : `${g.grade}年級`, value: P.gradeStat(g.grade).mastery }));
     /* 半徑從 170 縮到 140，為的是把底下讓出來的 100px 給建議欄。
      * 圖好看，但家長真正帶得走的是文字 —— 一張雷達圖只能告訴他「哪裡低」，
      * 下面那三句才告訴他今晚要做什麼。外圈還有一圈文字標籤（1.2 倍），

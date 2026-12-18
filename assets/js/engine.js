@@ -2263,6 +2263,367 @@
   const XGENIUS = (id) => (lv) => { const b = BANDS[id]; return b[R(0, b.length - 1)](lv); };
 
   /* =========================================================
+   *  EX 菁英艙 — 私中入學考
+   *  前五個模組是私中入學考的常客（正負數、質因數、濃度、速率、
+   *  陰影面積），後四個直接接到國一上與國二上的基礎單元。
+   *  難度刻意高過六年級一整階：這一艙不照年級開放，
+   *  是給已經把六艙打完、要往私中衝的孩子加練的。
+   *
+   *  三個共同原則，寫在這裡不在每一支底下重複：
+   *   1. 答案一律是整數或最多兩位小數。私中考場不給計算機，
+   *      出一題答案是 7.3333… 的，考的就不是數學是耐心。
+   *      所以數字全部用「先挑答案、再倒推題目」的方式生成。
+   *   2. π 一律取 3.14，跟國小課本一致，題幹也會寫出來。
+   *   3. 指數不用 <sup>：全站 CSS 沒有為上標調過行高，
+   *      夾在一行題幹裡會把行距頂開，改用「的 n 次方」。
+   * ========================================================= */
+  const EXG = {
+    /* ---- 正負數運算（國一上） ---- */
+    'ex-int': (lv) => {
+      const t = lv === 1 ? R(1, 2) : lv === 2 ? R(3, 4) : R(5, 6);
+      if (t === 1) {
+        const a = R(8, 45), b = R(8, 60), ans = b - a;
+        if (ans === 0) return EXG['ex-int'](lv);
+        return numQ(`計算：<b>(−${a}) + ${b}</b>`, ans, {
+          hint: '一正一負就相減，結果跟絕對值大的那一個同號。',
+          solution: ans > 0
+            ? `${b} 的絕對值比較大，所以取正號：${b} − ${a} = ${ans}。`
+            : `${a} 的絕對值比較大，所以取負號：−(${a} − ${b}) = ${ans}。`,
+        });
+      }
+      if (t === 2) {
+        const a = R(8, 50), b = R(8, 50);
+        return numQ(`計算：<b>${a} − (−${b})</b>`, a + b, {
+          hint: '減去一個負數，等於加上它的相反數。',
+          solution: `${a} − (−${b}) = ${a} + ${b} = ${a + b}。`,
+        });
+      }
+      if (t === 3) {
+        const a = R(3, 12), b = R(3, 12), c = pick([2, 3, 4, 6]);
+        const p = a * b * c;
+        return numQ(`計算：<b>(−${p}) ÷ ${c} × (−${a})</b>`, a * b * a, {
+          hint: '先決定符號：負 ÷ 正 得負，負 × 負 得正。',
+          solution: `兩個負號相乘得正號；${p} ÷ ${c} = ${a * b}，${a * b} × ${a} = ${a * b * a}。`,
+        });
+      }
+      if (t === 4) {
+        const a = R(5, 30), b = R(5, 30), c = R(5, 30), d = Math.abs(a - b);
+        return numQ(`計算：<b>|${a} − ${b}| − |−${c}|</b>`, d - c, {
+          hint: '絕對值是這個數到 0 的距離，拆開來一定不是負的。',
+          solution: `|${a} − ${b}| = ${d}，|−${c}| = ${c}，${d} − ${c} = ${d - c}。`,
+        });
+      }
+      if (t === 5) {
+        const a = R(2, 6), n = pick([2, 3]), ans = (-a) ** n;
+        return numQ(`計算：<b>(−${a})</b> 的 <b>${n}</b> 次方`, ans, {
+          hint: '負數的偶數次方是正的，奇數次方是負的。',
+          solution: `${n} 是${n % 2 ? '奇' : '偶'}數，結果為${n % 2 ? '負' : '正'}；${a} 的 ${n} 次方 = ${a ** n}，所以答案是 ${ans}。`,
+        });
+      }
+      const a = R(3, 15), b = R(2, 9), c = R(2, 9), d = R(3, 20);
+      return numQ(`計算：<b>−${a} + ${b} × (−${c}) − (−${d})</b>`, -a - b * c + d, {
+        hint: '先乘除後加減；「減去負數」要先改寫成「加上正數」。',
+        solution: `${b} × (−${c}) = −${b * c}；−${a} − ${b * c} + ${d} = ${-a - b * c + d}。`,
+      });
+    },
+
+    /* ---- 質因數分解與因數個數 ---- */
+    'ex-prime': (lv) => {
+      const t = lv === 1 ? R(1, 2) : lv === 2 ? R(2, 3) : R(3, 4);
+      if (t === 1) {
+        const p1 = pick([2, 3]), p2 = pick([5, 7]);
+        const e1 = R(2, 4), e2 = R(1, 2);
+        const n = p1 ** e1 * p2 ** e2, cnt = (e1 + 1) * (e2 + 1);
+        return numQ(`<b>${n}</b> 一共有幾個正因數？`, cnt, {
+          unit: '個',
+          hint: '先做質因數分解，再把每個質因數的指數加 1，然後乘起來。',
+          solution: `${n} = ${p1} 的 ${e1} 次方 × ${p2} 的 ${e2} 次方，`
+            + `因數個數 = (${e1} + 1) × (${e2} + 1) = ${cnt} 個。`,
+        });
+      }
+      if (t === 2) {
+        const g0 = pick([4, 6, 8, 12, 15]), p = pick([3, 5, 7]), q = pick([2, 4, 9, 11]);
+        if (gcd(p, q) !== 1) return EXG['ex-prime'](lv);
+        const a = g0 * p, b = g0 * q;
+        return numQ(`<b>${a}</b> 和 <b>${b}</b> 的最小公倍數是多少？`, g0 * p * q, {
+          hint: '先求最大公因數，最小公倍數 = 兩數相乘 ÷ 最大公因數。',
+          solution: `最大公因數是 ${g0}，所以最小公倍數 = ${a} × ${b} ÷ ${g0} = ${g0 * p * q}。`,
+        });
+      }
+      if (t === 3) {
+        const base = pick([2, 3, 5, 6, 7, 10]), sq = R(2, 6);
+        const n = base * sq * sq;
+        return numQ(`把 <b>${n}</b> 乘以一個最小的正整數，結果就會是完全平方數。這個數是多少？`, base, {
+          hint: '先做質因數分解，看看哪些質因數沒有「成雙成對」。',
+          solution: `${n} = ${base} × ${sq} × ${sq}，${base} 沒有配對，所以要再乘一次 ${base}；`
+            + `${n} × ${base} = ${n * base} = ${base * sq} × ${base * sq}。`,
+        });
+      }
+      /* 乘積 = 最大公因數 × 最小公倍數 */
+      const g0 = pick([6, 8, 12, 18]), p = pick([5, 7, 11]);
+      const a = g0, b = g0 * p;
+      return numQ(`兩個數的最大公因數是 <b>${g0}</b>，最小公倍數是 <b>${g0 * p}</b>，其中一個數是 <b>${a}</b>，另一個數是多少？`, b, {
+        hint: '兩數相乘 = 最大公因數 × 最小公倍數。',
+        solution: `${g0} × ${g0 * p} ÷ ${a} = ${b}。`,
+      });
+    },
+
+    /* ---- 一元一次方程式（國一上） ---- */
+    'ex-linear': (lv) => {
+      const sign = (v) => (v < 0 ? `− ${-v}` : `+ ${v}`);
+      const t = lv === 1 ? 1 : lv === 2 ? R(2, 3) : R(3, 4);
+      if (t === 1) {
+        const x = R(2, 20), a = R(2, 9);
+        const c = pick([2, 3, 4, 5, 6, 7, 8, 9].filter((v) => v !== a));
+        const b = R(1, 30), d = (a - c) * x + b;
+        return numQ(`解方程式：<b>${a}x ${sign(b)} = ${c}x ${sign(d)}</b>，求 x 的值。`, x, {
+          hint: '把含 x 的項移到同一邊，常數移到另一邊。',
+          solution: `${a}x − ${c}x = ${d} − ${b}，${a - c}x = ${d - b}，x = ${x}。`,
+        });
+      }
+      if (t === 2) {
+        const x = R(2, 15), a = R(2, 8), b = R(1, 12);
+        return numQ(`解方程式：<b>${a}(x + ${b}) = ${a * (x + b)}</b>，求 x 的值。`, x, {
+          hint: '先把括號乘開，或是兩邊同除以括號前面那個數。',
+          solution: `兩邊同除以 ${a}：x + ${b} = ${x + b}，所以 x = ${x}。`,
+        });
+      }
+      if (t === 3) {
+        /* 先選分母再乘出 x，確保 x ÷ 分母 一定整除 */
+        const dnm = pick([2, 3, 4, 6]);
+        const x = R(2, 12) * dnm, b = R(2, 20);
+        return numQ(`解方程式：<b>x ÷ ${dnm} + ${b} = ${x / dnm + b}</b>，求 x 的值。`, x, {
+          hint: '先把常數移到等號右邊，再把除法還原成乘法。',
+          solution: `x ÷ ${dnm} = ${x / dnm + b} − ${b} = ${x / dnm}，x = ${x / dnm} × ${dnm} = ${x}。`,
+        });
+      }
+      /* 年齡問題：先選答案（幾年後）再倒推父親年齡，保證整數 */
+      const k = pick([2, 3, 4]), son = R(6, 14), yr = R(2, 12);
+      const dad = k * (son + yr) - yr;
+      if (dad <= son + 16 || dad > 60) return EXG['ex-linear'](lv);
+      return numQ(`爸爸今年 <b>${dad}</b> 歲，兒子今年 <b>${son}</b> 歲。幾年後爸爸的年齡剛好是兒子的 <b>${k}</b> 倍？`, yr, {
+        unit: '年',
+        hint: `設 x 年後，列式 ${dad} + x = ${k}(${son} + x)。`,
+        solution: `${dad} + x = ${k}x + ${k * son}，${k - 1}x = ${dad - k * son}，x = ${yr} 年。`,
+      });
+    },
+
+    /* ---- 二元一次聯立（國一下） ---- */
+    'ex-simul': (lv) => {
+      if (lv >= 3 && Math.random() < 0.5) {
+        const 大 = pick([80, 100, 120, 150]), 小 = pick([40, 50, 60]);
+        const x = R(2, 9), y = R(2, 9);
+        return numQ(`展覽的全票 <b>${大}</b> 元、半票 <b>${小}</b> 元。一共買了 <b>${x + y}</b> 張票，付了 <b>${大 * x + 小 * y}</b> 元。買了幾張全票？`, x, {
+          unit: '張',
+          hint: `先假設全部都買半票，會比實際少付多少？每換一張全票就多 ${大 - 小} 元。`,
+          solution: `全買半票要 ${小} × ${x + y} = ${小 * (x + y)} 元，差了 ${大 * x + 小 * y - 小 * (x + y)} 元；`
+            + `${大 * x + 小 * y - 小 * (x + y)} ÷ ${大 - 小} = ${x} 張全票。`,
+        });
+      }
+      const x = R(2, 15), y = R(2, 15);
+      const a1 = R(1, 6), b1 = R(1, 6), a2 = R(1, 6), b2 = R(1, 6);
+      /* a1b2 = a2b1 代表兩條線平行或重合，解不唯一，整題作廢 */
+      if (a1 * b2 === a2 * b1) return EXG['ex-simul'](lv);
+      const c1 = a1 * x + b1 * y, c2 = a2 * x + b2 * y;
+      const ask = pick(['x', 'y']);
+      const 係 = b1 * a2 - b2 * a1, 右 = c1 * a2 - c2 * a1;
+      return numQ(`解聯立方程式：<br><b>${a1}x + ${b1}y = ${c1}</b><br><b>${a2}x + ${b2}y = ${c2}</b><br>求 <b>${ask}</b> 的值。`,
+        ask === 'x' ? x : y, {
+          hint: '把兩式的 x（或 y）係數乘成一樣大，再相減消掉它。',
+          solution: `第一式 × ${a2}、第二式 × ${a1}，x 的係數都變成 ${a1 * a2}；`
+            + `相減得 ${係}y = ${右}，y = ${y}，代回第一式得 x = ${x}。`,
+        });
+    },
+
+    /* ---- 濃度與混合 ---- */
+    'ex-concent': (lv) => {
+      const t = lv === 1 ? 1 : lv === 2 ? R(1, 2) : R(2, 3);
+      if (t === 1) {
+        const 鹽 = R(2, 12) * 5, k = pick([3, 4, 9, 19]);
+        const 水 = 鹽 * k, 濃 = 100 / (1 + k);
+        return numQ(`把 <b>${鹽}</b> 公克的鹽完全溶解在 <b>${水}</b> 公克的水裡，鹽水的濃度是百分之多少？`, 濃, {
+          unit: '%',
+          hint: '濃度 = 鹽 ÷ 鹽水總重。分母是「鹽水」不是「水」，這一步最多人錯。',
+          solution: `鹽水共 ${鹽} + ${水} = ${鹽 + 水} 公克，${鹽} ÷ ${鹽 + 水} = ${濃 / 100}，也就是 ${濃}%。`,
+        });
+      }
+      if (t === 2) {
+        const S = R(2, 10) * 5;
+        const k1 = pick([2, 4, 5]), k2 = pick([4, 5, 10, 20].filter((v) => v > k1));
+        const w1 = S * k1, w2 = S * k2;
+        return numQ(`濃度 <b>${100 / k1}%</b> 的鹽水 <b>${w1}</b> 公克，再加入 <b>${w2 - w1}</b> 公克的水。新的濃度是百分之多少？`, 100 / k2, {
+          unit: '%',
+          hint: '加水只會讓鹽水變多，鹽的重量完全沒變。先把鹽算出來。',
+          solution: `鹽 = ${w1} × ${100 / k1}% = ${S} 公克；加水後鹽水共 ${w2} 公克，`
+            + `${S} ÷ ${w2} = ${1 / k2}，也就是 ${100 / k2}%。`,
+        });
+      }
+      const c1 = pick([20, 25, 30, 40]), c2 = pick([5, 10, 15]);
+      const a = R(1, 4), b = R(1, 4);
+      if ((a * c1 + b * c2) % (a + b) !== 0) return EXG['ex-concent'](lv);
+      const w1 = a * 100, w2 = b * 100, 濃 = (a * c1 + b * c2) / (a + b);
+      return numQ(`濃度 <b>${c1}%</b> 的鹽水 <b>${w1}</b> 公克，和濃度 <b>${c2}%</b> 的鹽水 <b>${w2}</b> 公克倒在一起。混合後的濃度是百分之多少？`, 濃, {
+        unit: '%',
+        hint: '分別算出兩杯各有多少鹽，加起來再除以總重。',
+        solution: `鹽 = ${w1 * c1 / 100} + ${w2 * c2 / 100} = ${(w1 * c1 + w2 * c2) / 100} 公克，`
+          + `總重 ${w1 + w2} 公克，${(w1 * c1 + w2 * c2) / 100} ÷ ${w1 + w2} = ${濃}%。`,
+      });
+    },
+
+    /* ---- 速率綜合：相遇、追及、流水、過橋 ---- */
+    'ex-speed': (lv) => {
+      const t = lv === 1 ? R(1, 2) : lv === 2 ? R(2, 3) : R(3, 4);
+      if (t === 1) {
+        const a = R(3, 9) * 5, b = R(3, 9) * 5, h = R(2, 6);
+        return numQ(`甲、乙兩地相距 <b>${(a + b) * h}</b> 公里。小安從甲地以每小時 <b>${a}</b> 公里出發，阿哲同時從乙地以每小時 <b>${b}</b> 公里相向而行。幾小時後兩人相遇？`, h, {
+          unit: '小時',
+          hint: '相向而行，兩人每小時合起來縮短的距離就是兩個速率相加。',
+          solution: `每小時靠近 ${a} + ${b} = ${a + b} 公里，${(a + b) * h} ÷ ${a + b} = ${h} 小時。`,
+        });
+      }
+      if (t === 2) {
+        const a = R(2, 8) * 5, d = R(2, 9) * 5, b = a + d, h = R(2, 6);
+        return numQ(`小安以每小時 <b>${a}</b> 公里先出發，阿哲在 <b>${d * h}</b> 公里後方以每小時 <b>${b}</b> 公里同向追趕。幾小時後追上？`, h, {
+          unit: '小時',
+          hint: '同向追趕，每小時拉近的距離是兩個速率相減。',
+          solution: `每小時追近 ${b} − ${a} = ${d} 公里，${d * h} ÷ ${d} = ${h} 小時。`,
+        });
+      }
+      if (t === 3) {
+        const v = R(3, 9) * 5, c = pick([3, 5, 6]), h = R(2, 5);
+        return numQ(`一艘船在靜水中的速率是每小時 <b>${v}</b> 公里，河水流速是每小時 <b>${c}</b> 公里。順流而下 <b>${(v + c) * h}</b> 公里，要花幾小時？`, h, {
+          unit: '小時',
+          hint: '順流時水會幫忙推，實際速率是船速加水流速。',
+          solution: `順流速率 = ${v} + ${c} = ${v + c} 公里/小時，${(v + c) * h} ÷ ${v + c} = ${h} 小時。`,
+        });
+      }
+      const L = R(8, 20) * 10, B = R(20, 60) * 10, v = pick([10, 15, 20, 25]);
+      if ((L + B) % v !== 0) return EXG['ex-speed'](lv);
+      return numQ(`一列長 <b>${L}</b> 公尺的火車，以每秒 <b>${v}</b> 公尺的速率通過一座長 <b>${B}</b> 公尺的橋。從車頭上橋到車尾離開橋，一共要幾秒？`, (L + B) / v, {
+        unit: '秒',
+        hint: '車尾離開橋的瞬間，火車走的距離是「橋長 + 車身長」，不是只有橋長。',
+        solution: `(${B} + ${L}) ÷ ${v} = ${(L + B) / v} 秒。`,
+      });
+    },
+
+    /* ---- 陰影面積（π 取 3.14） ---- */
+    'ex-shade': (lv) => {
+      const t = lv === 1 ? R(1, 2) : lv === 2 ? R(2, 3) : R(3, 4);
+      if (t === 1) {
+        const a = R(2, 10) * 2, r = a / 2;
+        const ans = round(a * a - 3.14 * r * r, 2);
+        return numQ(`一個邊長 <b>${a}</b> 公分的正方形，裡面剛好畫了一個最大的圓。圓以外的陰影面積是多少平方公分？<span class="note">（π 取 3.14）</span>`, ans, {
+          unit: '平方公分',
+          hint: '最大的圓，直徑就等於正方形的邊長。用正方形面積減掉圓面積。',
+          solution: `正方形 ${a} × ${a} = ${a * a}；圓半徑 ${r}，面積 3.14 × ${r} × ${r} = ${round(3.14 * r * r, 2)}；`
+            + `相減得 ${ans} 平方公分。`,
+        });
+      }
+      if (t === 2) {
+        const r2 = R(2, 6), r1 = r2 + R(2, 6);
+        const ans = round(3.14 * (r1 * r1 - r2 * r2), 2);
+        return numQ(`兩個同心圓，大圓半徑 <b>${r1}</b> 公分、小圓半徑 <b>${r2}</b> 公分。中間圓環的面積是多少平方公分？<span class="note">（π 取 3.14）</span>`, ans, {
+          unit: '平方公分',
+          hint: '圓環面積 = 大圓面積 − 小圓面積，可以先把兩個半徑的平方相減。',
+          solution: `3.14 × (${r1} × ${r1} − ${r2} × ${r2}) = 3.14 × ${r1 * r1 - r2 * r2} = ${ans} 平方公分。`,
+        });
+      }
+      if (t === 3) {
+        const r = R(2, 10), deg = pick([90, 120, 180, 270]);
+        const ans = round(3.14 * r * r * deg / 360, 2);
+        return numQ(`一個半徑 <b>${r}</b> 公分、圓心角 <b>${deg}</b> 度的扇形，面積是多少平方公分？<span class="note">（π 取 3.14）</span>`, ans, {
+          unit: '平方公分',
+          hint: `扇形是整個圓的 ${deg}/360，先算整圓面積再乘上這個比例。`,
+          solution: `整圓 3.14 × ${r} × ${r} = ${round(3.14 * r * r, 2)}；× ${deg}/360 = ${ans} 平方公分。`,
+        });
+      }
+      const d = R(2, 8) * 2, w = R(3, 12), r = d / 2;
+      const ans = round(d * w + 3.14 * r * r / 2, 2);
+      return numQ(`一個長 <b>${d}</b> 公分、寬 <b>${w}</b> 公分的長方形，在長的那一邊外面接上一個直徑 <b>${d}</b> 公分的半圓。整個圖形的面積是多少平方公分？<span class="note">（π 取 3.14）</span>`, ans, {
+        unit: '平方公分',
+        hint: '拆成長方形和半圓兩塊分別算，再相加。半圓的半徑是直徑的一半。',
+        solution: `長方形 ${d} × ${w} = ${d * w}；半圓 3.14 × ${r} × ${r} ÷ 2 = ${round(3.14 * r * r / 2, 2)}；`
+          + `相加得 ${ans} 平方公分。`,
+      });
+    },
+
+    /* ---- 指數律與科學記號（國二上） ---- */
+    'ex-power': (lv) => {
+      const t = lv === 1 ? R(1, 2) : lv === 2 ? R(2, 3) : R(3, 4);
+      const a = pick([2, 3, 5, 7]);
+      if (t === 1) {
+        const m = R(2, 6), n = R(2, 6);
+        return numQ(`<b>${a}</b> 的 <b>${m}</b> 次方 × <b>${a}</b> 的 <b>${n}</b> 次方 = <b>${a}</b> 的幾次方？`, m + n, {
+          hint: '底數相同的兩個次方相乘，指數要相加。',
+          solution: `${m} + ${n} = ${m + n}，所以是 ${a} 的 ${m + n} 次方。`,
+        });
+      }
+      if (t === 2) {
+        const m = R(5, 12), n = R(2, 4);
+        return numQ(`<b>${a}</b> 的 <b>${m}</b> 次方 ÷ <b>${a}</b> 的 <b>${n}</b> 次方 = <b>${a}</b> 的幾次方？`, m - n, {
+          hint: '底數相同的兩個次方相除，指數要相減。',
+          solution: `${m} − ${n} = ${m - n}，所以是 ${a} 的 ${m - n} 次方。`,
+        });
+      }
+      if (t === 3) {
+        const m = R(2, 5), n = R(2, 4);
+        return numQ(`（<b>${a}</b> 的 <b>${m}</b> 次方）的 <b>${n}</b> 次方 = <b>${a}</b> 的幾次方？`, m * n, {
+          hint: '次方再取次方，指數要相乘，不是相加。',
+          solution: `${m} × ${n} = ${m * n}，所以是 ${a} 的 ${m * n} 次方。`,
+        });
+      }
+      /* 科學記號：負指數那半邊才是私中真正會考的地方 */
+      const 小 = Math.random() < 0.5;
+      const 首 = R(10, 99) / 10, k = R(2, 6);
+      const v = 小 ? round(首 / 10 ** k, 10) : 首 * 10 ** k;
+      const 指 = 小 ? -k : k;
+      return numQ(`把 <b>${小 ? v.toFixed(k + 1) : v}</b> 寫成科學記號 <b>${首} × 10</b> 的 n 次方，n 是多少？`, 指, {
+        hint: '科學記號的前面那個數要落在 1 到 10 之間；小數要往右移幾位，指數就是負幾。',
+        solution: 小
+          ? `小數點往右移 ${k} 位才變成 ${首}，所以 n = −${k}。`
+          : `小數點往左移 ${k} 位才變成 ${首}，所以 n = ${k}。`,
+      });
+    },
+
+    /* ---- 平方根與畢氏定理（國二） ---- */
+    'ex-sqrt': (lv) => {
+      const 三角 = [[3, 4, 5], [5, 12, 13], [6, 8, 10], [8, 15, 17], [7, 24, 25],
+        [9, 12, 15], [20, 21, 29], [9, 40, 41], [12, 16, 20], [10, 24, 26]];
+      const t = lv === 1 ? R(1, 2) : lv === 2 ? R(2, 3) : R(3, 4);
+      if (t === 1) {
+        const n = R(11, 40);
+        return numQ(`<b>${n * n}</b> 的正平方根是多少？`, n, {
+          hint: '想想看哪一個數自己乘自己會等於它。先看個位數字可以縮小範圍。',
+          solution: `${n} × ${n} = ${n * n}，所以正平方根是 ${n}。`,
+        });
+      }
+      if (t === 2) {
+        const [p, q] = pick(三角).slice(0, 2);
+        const c = Math.round(Math.sqrt(p * p + q * q));
+        return numQ(`一個直角三角形的兩股分別長 <b>${p}</b> 公分和 <b>${q}</b> 公分，斜邊長幾公分？`, c, {
+          unit: '公分',
+          hint: '畢氏定理：兩股的平方和等於斜邊的平方。',
+          solution: `${p} × ${p} + ${q} × ${q} = ${p * p} + ${q * q} = ${c * c}，${c} × ${c} = ${c * c}，所以斜邊 ${c} 公分。`,
+        });
+      }
+      if (t === 3) {
+        const [p, q, c] = pick(三角);
+        const 給 = Math.random() < 0.5 ? p : q, 求 = 給 === p ? q : p;
+        return numQ(`一個直角三角形的斜邊長 <b>${c}</b> 公分，其中一股長 <b>${給}</b> 公分。另一股長幾公分？`, 求, {
+          unit: '公分',
+          hint: '畢氏定理反過來用：斜邊的平方減掉已知股的平方。',
+          solution: `${c} × ${c} − ${給} × ${給} = ${c * c} − ${給 * 給} = ${求 * 求}，開平方得 ${求} 公分。`,
+        });
+      }
+      const k = R(2, 9), m = pick([2, 3, 5, 6, 7]);
+      return numQ(`把 <b>根號 ${k * k * m}</b> 化簡成 <b>a × 根號 ${m}</b> 的樣子，a 是多少？`, k, {
+        hint: '先把根號裡的數拆成「完全平方數 × 剩下的」，完全平方那一半可以開出來。',
+        solution: `${k * k * m} = ${k * k} × ${m}，根號 ${k * k} = ${k}，所以 a = ${k}。`,
+      });
+    },
+  };
+
+  /* =========================================================
    *  課程結構
    * ========================================================= */
   /* 查表物件一律用 null 原型。
@@ -2271,7 +2632,7 @@
    * 接著 GENERATORS[id] 拿到的不是出題函式，產出 0 題，題目區整片空白。
    * 改成 Object.create(null) 之後，繼承來的那些名字一律 undefined，
    * 現有的 `if (!topic)`、`if (!gen)` 不必改寫就全部擋得住。 */
-  const GENERATORS = Object.assign(Object.create(null), G1, G2, G3, G4, G5, G6, {
+  const GENERATORS = Object.assign(Object.create(null), G1, G2, G3, G4, G5, G6, EXG, {
     'x-genius-1': XGENIUS('x-genius-1'),
     'x-genius-2': XGENIUS('x-genius-2'),
     'x-genius-3': XGENIUS('x-genius-3'),
@@ -2295,8 +2656,11 @@
       desc: '五六年級的思考題：工程問題、盈虧、時鐘夾角、握手組合與數列求和',
     },
   ];
-  /** 依年級挑一個難度帶；沒選年級時給中階 */
-  const challengeFor = (grade) => CHALLENGES.find((c) => c.grades.includes(Number(grade))) || CHALLENGES[1];
+  /* 依年級挑一個難度帶；沒選年級時給中階。
+   * 7 是菁英艙，沒被寫進任何一關的 grades 裡，落到 || 分支會拿到中階 XC2 ——
+   * 已經在練私中題的孩子回頭做中階挑戰沒有意義，直接給高階。 */
+  const challengeFor = (grade) => (Number(grade) === 7 ? CHALLENGES[2]
+    : CHALLENGES.find((c) => c.grades.includes(Number(grade))) || CHALLENGES[1]);
   const CHALLENGE = CHALLENGES[1];
 
   const CURRICULUM = [
@@ -2385,7 +2749,29 @@
         { id: 'g6-stats', name: '資料判讀', tag: '統計', desc: '表格與統計量的解讀' },
       ],
     },
+    /* 菁英艙不是「七年級」，是六艙之外的加練艙。
+     * grade 給 7 只是為了沿用現成的 gradeStat / grade.html?g= 那一整套，
+     * 全站凡是要「六個年級」的地方都用 CURRICULUM.filter(g => g.grade <= 6)，
+     * 不要直接拿 CURRICULUM 的長度當年級數。 */
+    {
+      grade: 7, code: 'EX', name: '菁英艙', en: 'ELITE', elite: true,
+      desc: '私中挑戰・菁英養成：把國小的天花板掀開，直接接上國一到國二的基礎',
+      topics: [
+        { id: 'ex-int', name: '正負數運算', tag: '代數', desc: '負數的四則、絕對值與次方' },
+        { id: 'ex-prime', name: '質因數分解', tag: '數論', desc: '因數個數、公倍數與完全平方' },
+        { id: 'ex-linear', name: '一元一次方程式', tag: '代數', desc: '移項、括號、分數係數與年齡問題' },
+        { id: 'ex-simul', name: '二元一次聯立', tag: '代數', desc: '加減消去法與購票問題' },
+        { id: 'ex-concent', name: '濃度與混合', tag: '比例', desc: '鹽水濃度、稀釋與兩液混合' },
+        { id: 'ex-speed', name: '速率綜合', tag: '應用', desc: '相遇、追及、流水與火車過橋' },
+        { id: 'ex-shade', name: '陰影面積', tag: '幾何', desc: '方減圓、圓環、扇形與複合圖形' },
+        { id: 'ex-power', name: '指數與科學記號', tag: '代數', desc: '指數律與正負指數的科學記號' },
+        { id: 'ex-sqrt', name: '平方根與畢氏', tag: '幾何', desc: '開平方、根號化簡與直角三角形' },
+      ],
+    },
   ];
+  /** 六個年級的學習艙（不含菁英艙）。首頁停泊圖、年級選擇都只看這一份 */
+  const GRADES = CURRICULUM.filter((g) => !g.elite);
+  const ELITE = CURRICULUM.find((g) => g.elite);
 
   /* =========================================================
    *  課本單元對照
@@ -2505,7 +2891,7 @@
   }
 
   global.MathLab = Object.assign(global.MathLab || {}, {
-    CURRICULUM, CHALLENGE, CHALLENGES, challengeFor, TOPIC_INDEX, GENERATORS, buildMission,
+    CURRICULUM, GRADES, ELITE, CHALLENGE, CHALLENGES, challengeFor, TOPIC_INDEX, GENERATORS, buildMission,
     BOOKS, BOOK_MAP,
     util: { R, pick, shuffle, gcd, lcm, round, F, reduce },
   });

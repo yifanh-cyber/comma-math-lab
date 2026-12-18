@@ -11,31 +11,34 @@
   // 沒帶 ?g 時，用太空人選的年級；都沒有才預設一年級
   // ?g 只接受 1–6 的整數：?g=99、?g=abc 以前會把學生選好的年級洗成一年級
   const raw = U.param('g');
-  const asked = /^[1-6]$/.test(String(raw || '').trim()) ? Number(raw) : null;
+  // 7 是菁英艙，不是七年級
+  const asked = /^[1-7]$/.test(String(raw || '').trim()) ? Number(raw) : null;
   const g = asked || P.getGrade() || 1;
   const pod = CURRICULUM.find((x) => x.grade === g) || CURRICULUM[0];
   if (asked) P.setGrade(pod.grade);
   const st = P.gradeStat(pod.grade);
 
   const rk = U.crewRank(pod.grade);
-  document.title = `${pod.grade}年級 ${pod.name} — 逗點 AI 數學未來實驗室`;
+  /* 菁英艙的 crewPod() 回傳就是「菁英艙」，跟 pod.name 同字，串起來會變「菁英艙 菁英艙」 */
+  document.title = `${pod.elite ? pod.name : `${pod.grade}年級 ${pod.name}`} — 逗點 AI 數學未來實驗室`;
   U.qs('#gradeEyebrow').textContent = `POD ${pod.code} / ${pod.en} · ${rk.en}`;
-  U.qs('#gradeTitle').innerHTML = `${pod.grade}年級　${U.esc(pod.name)}`;
+  U.qs('#gradeTitle').innerHTML = pod.elite ? U.esc(pod.name) : `${pod.grade}年級　${U.esc(pod.name)}`;
   U.qs('#gradeEyebrow').insertAdjacentHTML('beforebegin', `
-    <div class="grade-crew">
-      <img class="gc-art" src="assets/img/crew-${pod.grade}.webp" height="88"
-        alt="${pod.grade} 年級太空人" decoding="async">
+    <div class="grade-crew${pod.elite ? ' elite' : ''}">
+      <img class="gc-art" src="assets/img/crew-${U.crewFile(pod.grade)}.webp" height="88"
+        alt="${U.crewWho(pod.grade)}" decoding="async">
 
       <div>
-        <div class="gc-rank">${'●'.repeat(pod.grade)}　${rk.name}</div>
-        <div class="gc-sub mono">${pod.grade} 年級太空人 · 階級 ${pod.grade} / 6</div>
+        <div class="gc-rank">${U.crewPips(pod.grade)}　${rk.name}</div>
+        <div class="gc-sub mono">${U.crewWho(pod.grade)} · ${pod.elite ? '六艙之外的加練艙' : `階級 ${pod.grade} / 6`}</div>
       </div>
     </div>`);
   U.qs('#gradeDesc').textContent = pod.desc;
   U.qs('#podCode').textContent = pod.code;
 
+  /* 標籤走 U.crewPod()：菁英艙沒有年級，印成「EX 7年級」會被當成「還差一年沒上」 */
   U.qs('#gradeSwitch').innerHTML = CURRICULUM.map((x) =>
-    `<a href="grade.html?g=${x.grade}" class="${x.grade === pod.grade ? 'on' : ''}">${x.code} ${x.grade}年級</a>`).join('')
+    `<a href="grade.html?g=${x.grade}" class="${x.grade === pod.grade ? 'on' : ''}${x.elite ? ' elite' : ''}">${x.code} ${U.crewPod(x.grade)}</a>`).join('')
     // 資優挑戰依年級給對應難度，小一不會直接撞上工程問題和時鐘夾角
     + `<a href="play.html?t=${MathLab.challengeFor(pod.grade).id}" class="xc-chip">${MathLab.challengeFor(pod.grade).code} 資優挑戰</a>`;
 
@@ -115,7 +118,10 @@
   let book = '';
   try { book = localStorage.getItem(BOOK_KEY) || ''; } catch (e) { book = ''; }
   if (!BOOKS.some((b) => b.key === book)) book = '';
-  const hasBook = pod.grade >= 3;
+  /* 菁英艙的題目來自國一、國二，國小課本本來就不會有對應單元。
+   * 不排除掉的話整頁九個模組都會印「康軒7上　查不到對應單元」，
+   * 看起來像資料漏掉，其實是這一艙根本不在對照表的範圍裡。 */
+  const hasBook = pod.grade >= 3 && !pod.elite;
 
   function bookLine(t) {
     if (!book || !hasBook) return '';
@@ -135,7 +141,7 @@
     const bar = U.qs('#bookBar');
     if (!bar) return;
     if (!hasBook) {
-      bar.innerHTML = '<span class="book-note">課本單元對照目前只有三～六年級上學期。</span>';
+      bar.innerHTML = `<span class="book-note">${pod.elite ? '菁英艙銜接國一到國二，不對照國小課本單元。' : '課本單元對照目前只有三～六年級上學期。'}</span>`;
       return;
     }
     bar.innerHTML = `<span class="book-lab">課本版本</span>`
@@ -196,7 +202,7 @@
       <span class="task-no">${done ? '✓' : i + 1}</span>
       <span class="task-main">
         <b>${U.esc(t.name)}</b>
-        <span>${t.code} · ${t.grade ? t.grade + '年級' : '資優挑戰'} · ${U.esc(t.tag)}　精熟度 ${s.attempts ? s.mastery : 0}%</span>
+        <span>${t.code} · ${t.grade ? U.crewPod(t.grade) : '資優挑戰'} · ${U.esc(t.tag)}　精熟度 ${s.attempts ? s.mastery : 0}%</span>
       </span>
       ${U.starStr(s.stars || 0)}
       <a class="btn btn-sm ${done ? 'btn-ghost' : 'btn-primary'}" href="play.html?t=${id}">${done ? '再練一次' : '開始'}</a>
@@ -214,7 +220,7 @@
       <button class="btn btn-sm btn-ghost" id="renameBtn" style="margin-left:auto">改代號</button>
     </div>
     <div class="mono" style="font-size:11px;letter-spacing:.16em;color:var(--red);margin-bottom:14px">
-      ${ov.rank.name}　·　${pod.grade} 年級${U.crewRank(pod.grade).name}</div>
+      ${ov.rank.name}　·　${pod.elite ? '' : `${pod.grade} 年級`}${U.crewRank(pod.grade).name}</div>
     <div class="meter"><span style="width:${Math.round(ov.rankProgress * 100)}%"></span></div>
     <div class="mono" style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--txt-dim);margin-top:6px">
       <span>XP ${ov.xp}</span><span>${ov.next ? `下一階 ${ov.next.min}` : 'MAX'}</span>

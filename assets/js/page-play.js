@@ -177,7 +177,7 @@
         ${timed ? '<span class="clock mono" id="clock" role="timer" aria-live="off">--:--</span>' : ''}
       </div>
       <div class="play-meta">
-        <span>${topic.code} · ${topic.grade ? topic.grade + '年級' : U.esc(topic.gradeName || '資優挑戰')} · ${U.esc(topic.name)}</span>
+        <span>${topic.code} · ${topic.grade ? U.crewPod(topic.grade) : U.esc(topic.gradeName || '資優挑戰')} · ${U.esc(topic.name)}</span>
         ${/* 注音／教具鈕每個年級都要在。設定是全站共用的，小一打開之後到了五年級還跟著，
               原本只有一二年級看得到按鈕，高年級就關不掉；只在開著時顯示也不行，
               關掉之後按鈕跟著消失就再也開不回來。 */ ''}
@@ -474,7 +474,7 @@
           <button class="btn btn-primary btn-lg" id="againBtn">再來一組新題目</button>
           ${/* 切換模式一定要重新載入：碼表、提示鈕、題數全都是開頁時決定的 */ ''}
           <a class="btn btn-ghost btn-lg" href="play.html?t=${topicId}${timed ? '' : '&m=timed'}">${timed ? '改成一般練習' : '限時挑戰這個模組'}</a>
-          <a class="btn btn-ghost btn-lg" href="${topic.grade ? `grade.html?g=${topic.grade}` : 'index.html'}">${topic.grade ? `回到 ${topic.grade}年級學習艙` : '回星港大廳'}</a>
+          <a class="btn btn-ghost btn-lg" href="${topic.grade ? `grade.html?g=${topic.grade}` : 'index.html'}">${topic.grade ? `回到 ${U.crewPod(topic.grade)}學習艙` : '回星港大廳'}</a>
           <a class="btn btn-ghost btn-lg" href="dashboard.html">能力分析</a>
         </div>
 

@@ -66,7 +66,9 @@
   const num = (v, d) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : d);
   const arr = (v) => (Array.isArray(v) ? v : []);
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-  const 年級 = (v) => (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 6 ? Number(v) : null);
+  /* 上限是 7 不是 6：7 代表菁英艙（EX），它不是七年級，
+   * 只是沿用同一套 grade 欄位，才不用為了一個艙再開一組儲存格。 */
+  const 年級 = (v) => (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 7 ? Number(v) : null);
   /* 主題 id 必須真的存在於 TOPIC_INDEX。只檢查「是字串」的話，
    * 舊版改名或被塞進來的假 id 會一路帶到畫面端，TOPIC_INDEX[id].name 直接炸掉整頁；
    * 存進 topics 的話還會把假模組的作答數算進全站正確率。
@@ -432,7 +434,7 @@
   /** 太空人年級：選了之後整站預設顯示這個年級的任務 */
   function getGrade() {
     const g = Number(load().grade);
-    return g >= 1 && g <= 6 ? g : null;
+    return g >= 1 && g <= 7 ? g : null;
   }
 
   function setGrade(g) {

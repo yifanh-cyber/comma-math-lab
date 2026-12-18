@@ -12,7 +12,7 @@
    * 他改了什麼都看不到。 */
   const BASE = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
 
-  const GRADES = CURRICULUM.map((g) => ({ key: String(g.grade), label: `${g.grade}年級`, topics: g.topics }))
+  const GRADES = CURRICULUM.map((g) => ({ key: String(g.grade), label: g.elite ? '菁英艙' : `${g.grade}年級`, topics: g.topics }))
     .concat([{ key: 'x', label: '資優挑戰', topics: CHALLENGES }]);
   const NS = [5, 10, 15, 20];
   const MODES = [

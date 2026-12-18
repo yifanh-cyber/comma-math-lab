@@ -17,29 +17,31 @@
 
   if (pod) {
     const rk = U.crewRank(pod.grade);
-    U.qs('#dashLede').textContent = `這是 ${pod.grade} 年級太空人的能力報告 —— 只統計 ${pod.code} ${pod.name}的模組。紅色區塊越滿，代表那個主題越穩定。`;
+    U.qs('#dashLede').textContent = `這是${U.crewWho(pod.grade)}的能力報告 —— 只統計 ${pod.code} ${pod.name}的模組。紅色區塊越滿，代表那個主題越穩定。`;
     U.qs('#dashTitle').insertAdjacentHTML('beforebegin', `
-      <div class="grade-crew">
-        <img class="gc-art" src="assets/img/crew-${pod.grade}.webp" height="88"
-          alt="${pod.grade} 年級太空人" decoding="async">
+      <div class="grade-crew${pod.elite ? ' elite' : ''}">
+        <img class="gc-art" src="assets/img/crew-${U.crewFile(pod.grade)}.webp" height="88"
+          alt="${U.crewWho(pod.grade)}" decoding="async">
 
         <div>
-          <div class="gc-rank">${'●'.repeat(pod.grade)}　${rk.name}</div>
-          <div class="gc-sub mono">${pod.grade} 年級太空人 · ${pod.code} ${pod.name}</div>
+          <div class="gc-rank">${U.crewPips(pod.grade)}　${rk.name}</div>
+          <div class="gc-sub mono">${U.crewWho(pod.grade)} · ${pod.code} ${pod.name}</div>
         </div>
       </div>`);
     U.qs('#radarTitle').textContent = `${pod.code} ${pod.name} 精熟度雷達`;
     U.qs('#radarEyebrow').textContent = `RADAR / ${pod.en}`;
   }
+  /* 切換列的標籤走 U.crewPod()：菁英艙沒有年級，寫成「EX 7年級」會讓家長以為
+   * 自己的孩子還差一年沒上。全部七艙的那顆也不能再寫死「六艙」。 */
   U.qs('#dashSwitch').innerHTML = CURRICULUM.map((x) =>
-    `<a href="dashboard.html?g=${x.grade}" class="${x.grade === myGrade ? 'on' : ''}">${x.code} ${x.grade}年級</a>`).join('')
-    + `<a href="dashboard.html?g=all" class="${viewAll ? 'on' : ''}">ALL 全部六艙</a>`;
+    `<a href="dashboard.html?g=${x.grade}" class="${x.grade === myGrade ? 'on' : ''}${x.elite ? ' elite' : ''}">${x.code} ${U.crewPod(x.grade)}</a>`).join('')
+    + `<a href="dashboard.html?g=all" class="${viewAll ? 'on' : ''}">ALL 全部學習艙</a>`;
 
   function render() {
     const ov = P.overall(), gst = pod ? P.gradeStat(pod.grade) : null;
 
     // 本艙作答統計（只算這個年級的模組）
-    let at = ov.attempts, co = ov.correct, scope = '全部六艙';
+    let at = ov.attempts, co = ov.correct, scope = '全部學習艙';
     if (pod) {
       const ss = pod.topics.map((t) => P.topicStat(t.id));
       at = ss.reduce((a, b) => a + b.attempts, 0);
@@ -74,7 +76,7 @@
       });
       return `<div class="radar-card">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
-          <div><h4>${g.code} ${U.esc(g.name)}</h4><div class="sub">${g.grade}年級 · ${g.en}</div></div>
+          <div><h4>${g.code} ${U.esc(g.name)}</h4><div class="sub">${U.crewPod(g.grade)} · ${g.en}</div></div>
           <div class="mono" style="font-size:18px;font-weight:700;color:${st.mastery >= 60 ? 'var(--red)' : 'var(--txt-dim)'}">${st.mastery}%</div>
         </div>
         ${U.radar(data)}
@@ -95,11 +97,11 @@
     const played = ranked.filter((x) => x.s.attempts > 0).sort((a, b) => a.s.mastery - b.s.mastery).slice(0, 10);
     const inScope = (id) => !pod || ids.includes(id);
     /* 空狀態只說「還沒有作答紀錄」會誤導：資料可能只是在別的艙。
-     * 有別艙紀錄就要講出來，並給一個切到全部六艙的入口，
+     * 有別艙紀錄就要講出來，並給一個切到全部學習艙的入口，
      * 不然學生只會覺得自己練的東西不見了。 */
     const 別艙有紀錄 = !!pod && Object.keys(TOPIC_INDEX)
       .some((id) => !inScope(id) && P.topicStat(id).attempts > 0);
-    const 看全部 = '<div style="margin-top:10px"><a class="mono" style="font-size:11px;color:var(--red)" href="dashboard.html?g=all">看全部六艙 →</a></div>';
+    const 看全部 = '<div style="margin-top:10px"><a class="mono" style="font-size:11px;color:var(--red)" href="dashboard.html?g=all">看全部學習艙 →</a></div>';
     U.qs('#weakList').innerHTML = played.length
       ? `<div class="bars">${played.map((x) => `
           <div class="bar-row">

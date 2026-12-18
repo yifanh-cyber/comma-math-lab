@@ -15,7 +15,7 @@
     { href: 'about.html', label: '關於課程', key: 'about' },
   ];
 
-  /** 太空人階級：一年級見習生，六年級艦長，愈高年級愈厲害 */
+  /** 太空人階級：一年級見習生，六年級艦長，第七階是六艙之外的菁英艙 */
   const CREW_RANK = [
     { name: '見習生', en: 'CADET' },
     { name: '實習太空人', en: 'ROOKIE' },
@@ -23,8 +23,21 @@
     { name: '飛行工程師', en: 'ENGINEER' },
     { name: '副駕駛', en: 'CO-PILOT' },
     { name: '艦長', en: 'CAPTAIN' },
+    { name: '星際指揮官', en: 'COMMANDER' },
   ];
-  const crewRank = (g) => CREW_RANK[Math.min(5, Math.max(0, g - 1))];
+  const crewRank = (g) => CREW_RANK[Math.min(6, Math.max(0, g - 1))];
+  /* 第 7 階是菁英艙，不是七年級。底下三個小工具是全站唯一的判斷點，
+   * 其他頁面一律呼叫它們，不要各自寫 `grade === 7 ? …`，
+   * 不然哪天菁英艙改編號，又要全站翻一次。 */
+  const 菁英 = (g) => Number(g) === 7;
+  /** 太空人立繪檔名：菁英艙的檔名是 crew-ex.webp */
+  const crewFile = (g) => (菁英(g) ? 'ex' : Number(g));
+  /** 「X 年級太空人」的稱呼；菁英艙沒有年級 */
+  const crewWho = (g) => (菁英(g) ? '菁英太空人' : `${g} 年級太空人`);
+  /** 標題用的艙別前綴 */
+  const crewPod = (g) => (菁英(g) ? '菁英艙' : `${g}年級`);
+  /** 階級點點；菁英艙改用三顆菱形，跟六個年級的圓點區隔開 */
+  const crewPips = (g) => (菁英(g) ? '✦✦✦' : '●'.repeat(g));
   const SUITS = ['#f1d7da', '#e8e4ef', '#dcebe4', '#e9e6d5', '#dbe6f0', '#efe0d6'];
   const crewSuit = (g) => SUITS[Math.min(5, Math.max(0, g - 1))];
 
@@ -333,6 +346,9 @@
   }
 
   global.MathLab = Object.assign(global.MathLab || {}, {
-    ui: { renderConsole, renderFoot, toast, starStr, segBar, radar, intro, mascot, rankLadder, crewRank, crewSuit, esc, qs, qsa, param },
+    ui: {
+      renderConsole, renderFoot, toast, starStr, segBar, radar, intro, mascot, rankLadder,
+      crewRank, crewSuit, crewFile, crewWho, crewPod, crewPips, esc, qs, qsa, param,
+    },
   });
 })(window);

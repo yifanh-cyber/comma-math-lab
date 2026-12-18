@@ -14,7 +14,7 @@
    * 規格條上的「任務模組」就是年級模組，資優另外算。 */
   const topicCount = CURRICULUM.reduce((a, g) => a + g.topics.length, 0);
   U.qs('#heroSpecs').innerHTML = [
-    ['學習艙', '6', 'PODS'],
+    ['學習艙', String(CURRICULUM.length), 'PODS'],
     ['任務模組', String(topicCount), 'MODULES'],
     ['題目數量', '∞', 'PROCEDURAL'],
     ['批改回饋', '即時', 'REALTIME'],
@@ -85,17 +85,17 @@
     U.qs('#crewGrid').innerHTML = CURRICULUM.map((g) => {
       const st = P.gradeStat(g.grade);
       const rk = U.crewRank(g.grade);
-      return `<button class="crew-card ${myGrade === g.grade ? 'on' : ''}" type="button" data-pick="${g.grade}"
-          aria-label="我是 ${g.grade} 年級的太空人，階級 ${rk.name}">
-        ${/* 太空人改用六艙主視覺切下來的實體圖（已去背，腳下那圈發光平台一起留著）。
-            六張尺寸不完全一樣，所以只鎖高度、寬度讓它自己撐，
+      return `<button class="crew-card ${g.elite ? 'elite' : ''} ${myGrade === g.grade ? 'on' : ''}" type="button" data-pick="${g.grade}"
+          aria-label="${g.elite ? '菁英艙，私中挑戰' : `我是 ${g.grade} 年級的太空人`}，階級 ${rk.name}">
+        ${/* 太空人改用艙別主視覺切下來的實體圖（已去背，腳下那圈發光平台一起留著）。
+            七張尺寸不完全一樣，所以只鎖高度、寬度讓它自己撐，
             不然有人會被壓扁。alt 留空是因為旁邊的文字已經把同一件事講完了。 */ ''}
-        <img class="crew-art" src="assets/img/crew-${g.grade}.webp" alt="" loading="lazy" height="104">
-        <span class="crew-name">${g.grade} 年級太空人</span>
-        <span class="crew-rank">${'●'.repeat(g.grade)}　${rk.name}</span>
+        <img class="crew-art" src="assets/img/crew-${U.crewFile(g.grade)}.webp" alt="" loading="lazy" height="104">
+        <span class="crew-name">${U.crewWho(g.grade)}</span>
+        <span class="crew-rank">${U.crewPips(g.grade)}　${rk.name}</span>
         <span class="crew-sub mono"><b>${rk.en}</b>${g.code} ${g.name}</span>
         ${U.segBar(st.stars, st.maxStars)}
-        <span class="crew-go">${myGrade === g.grade ? '✓ 這是我　進入 →' : '就是我 →'}</span>
+        <span class="crew-go">${myGrade === g.grade ? '✓ 這是我　進入 →' : g.elite ? '挑戰私中 →' : '就是我 →'}</span>
       </button>`;
     }).join('');
   }
@@ -105,7 +105,7 @@
   if (myGrade) {
     const cta = U.qs('.hero-cta .btn-primary');
     cta.href = `grade.html?g=${myGrade}`;
-    cta.textContent = `啟航 · 進入 ${myGrade} 年級學習艙 →`;
+    cta.textContent = myGrade === 7 ? '啟航 · 進入菁英艙 →' : `啟航 · 進入 ${myGrade} 年級學習艙 →`;
   }
 
   U.qs('#crewGrid').addEventListener('click', (e) => {

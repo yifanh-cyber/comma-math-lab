@@ -2,7 +2,7 @@
  * 策略一律是「先連網、連不到才用快取」。
  * 反過來做（cache-first）在 GitHub Pages 上會讓學生卡在舊版本，
  * 而這個站沒有後端，更新全靠重新抓檔。 */
-const CACHE = 'comma-math-lab-v12';
+const CACHE = 'comma-math-lab-v13';
 const SHELL = [
   './',
   './index.html',
@@ -31,7 +31,7 @@ const SHELL = [
   './assets/js/page-teacher.js',
   './assets/img/brand-mark.webp',
   './assets/img/brand-word.webp',
-  './assets/img/favicon-32-v2.png',
+  './assets/img/favicon-space-v2.png',
   './assets/img/icon-180-v2.png',
   './assets/img/icon-512-v2.png',
   /* 場景圖一起預抓。它們合計約 780KB，裝一次而已，
@@ -43,7 +43,8 @@ const SHELL = [
   './assets/img/ship-research.webp',
   './assets/img/ship-explorer.webp',
   './assets/img/scene-outpost.webp',
-  /* 停泊圖（AI 核心＋六艙）和六個太空人是首頁一進來就看得到的東西，一起預抓 */
+  /* 停泊圖（AI 核心＋六艙）和七個太空人是首頁一進來就看得到的東西，一起預抓。
+   * crew-ex 沒有對應的 pod-ex：停泊圖還是六艙，菁英艙只出現在太空人選擇區。 */
   './assets/img/warp-earth.webp',
   './assets/img/ai-core.webp',
   './assets/img/pod-1.webp',
@@ -58,6 +59,7 @@ const SHELL = [
   './assets/img/crew-4.webp',
   './assets/img/crew-5.webp',
   './assets/img/crew-6.webp',
+  './assets/img/crew-ex.webp',
 ];
 
 self.addEventListener('install', (e) => {
