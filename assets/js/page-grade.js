@@ -73,7 +73,8 @@
         <rect class="vp-glass" x="0" y="0" width="${W}" height="${H}"/>
       </g>
       <rect class="vp-rim" x="8" y="8" width="${W - 16}" height="${H - 16}" rx="48"/>
-      <rect class="vp-rim-in" x="14" y="14" width="${W - 28}" height="${H - 28}" rx="42"/>
+      <rect class="vp-rim-hi" x="6.5" y="6.5" width="${W - 13}" height="${H - 13}" rx="49"/>
+      <rect class="vp-rim-in" x="13" y="13" width="${W - 26}" height="${H - 26}" rx="43"/>
       ${[[32, 18], [136, 11], [240, 18], [32, 100], [136, 107], [240, 100]]
         .map(([x, y]) => `<circle class="vp-bolt" cx="${x}" cy="${y}" r="1.9"/>`).join('')}
     </svg></div>`;
@@ -90,8 +91,8 @@
     </div>
     <div class="hud-bar">${U.segBar(st.stars, st.maxStars)}</div>
     <div class="hud-foot mono">
-      <span>模組 <b>${st.attempted}/${st.total}</b> 已開啟</span>
-      <span>平均精熟 <b>${st.mastery}%</b></span>
+      <span><svg class="hf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6 20.5 7v10L12 21.4 3.5 17V7Z"/><path d="M3.5 7 12 11.6 20.5 7M12 11.6V21.4"/></svg>模組 <b>${st.attempted}/${st.total}</b> 已開啟</span>
+      <span><svg class="hf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3.2l2.3-6.6 3.1 13.2 3-9.9 1.9 3.3H22"/></svg>平均精熟 <b>${st.mastery}%</b></span>
     </div>`;
 
   const 分秒 = (ms) => {

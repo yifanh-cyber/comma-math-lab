@@ -621,10 +621,25 @@ hr.rule {
   padding: 12px 14px 12px 20px;
 }
 /* 標題左邊那道斜紅槓 —— HUD 面板的標準記號 */
-.panel.hud .panel-head h3 { position: relative; font-size: 13px; letter-spacing: 0.06em; }
+.panel.hud .panel-head h3 {
+  position: relative; font-size: 13px; letter-spacing: 0.06em;
+  display: flex; align-items: center; gap: 9px;
+}
 .panel.hud .panel-head h3::before {
   content: ''; position: absolute; left: -12px; top: -1px; bottom: -1px; width: 4px;
   background: var(--red); transform: skewX(-14deg); box-shadow: 0 0 10px -1px var(--red-glow);
+}
+/* 中英並排。英文是副標不是標題，所以用 <i> 包在 h3 裡面 ——
+ * 另起一行會變成兩個標題，讀螢幕的人會聽到兩次。
+ * 中間那道斜線跟左邊的紅槓同一個斜角，看起來才像同一套刻印。 */
+.hh-en {
+  font-family: var(--mono); font-style: normal; font-size: 9px; font-weight: 600;
+  letter-spacing: 0.22em; color: rgba(140, 180, 230, 0.7);
+  display: flex; align-items: center; gap: 9px;
+}
+.hh-en::before {
+  content: ''; width: 1px; height: 11px; background: rgba(230, 57, 70, 0.75);
+  transform: skewX(-14deg);
 }
 /* 艙號改成六角牌，跟圓角 tag 區隔開 */
 .panel.hud .panel-head .tag {
@@ -653,16 +668,34 @@ hr.rule {
   margin-left: auto; text-align: right; font-size: 9px; line-height: 1.5;
   letter-spacing: 0.18em; color: rgba(140, 180, 230, 0.8);
 }
-.hud-bar { margin: 12px 0 12px; }
-.panel.hud .seg-bar { height: 8px; gap: 3px; }
+/* 進度條。儀表板上這條是主角之一，8px 太細看起來像分隔線，
+ * 加粗到 13px 並讓已得的格子真的發光，隔著房間也看得出今天有沒有推進。
+ * 兩端斜切跟面板本身的切角同一個角度（14°），整塊才像同一台機器。 */
+.hud-bar {
+  margin: 12px 0; padding: 3px; background: rgba(8, 14, 30, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(96, 172, 240, 0.22);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.panel.hud .seg-bar { height: 13px; gap: 3px; }
 /* 只把「還沒拿到」的格子換色，拿到的那幾格要留著原本的紅 */
 .panel.hud .seg-bar i:not(.fill):not(.half) { background: rgba(120, 170, 230, 0.14); }
+.panel.hud .seg-bar i.fill, .panel.hud .seg-bar i.half {
+  box-shadow: 0 0 9px -1px var(--red-glow);
+}
 .hud-foot {
   display: flex; justify-content: space-between; gap: 10px;
   padding-top: 10px; border-top: 1px solid rgba(96, 172, 240, 0.18);
   font-size: 10px; letter-spacing: 0.12em; color: var(--txt-dim);
 }
+.hud-foot span { display: flex; align-items: center; gap: 6px; }
 .hud-foot b { font-weight: 700; color: #cfe6ff; font-variant-numeric: tabular-nums; }
+/* 兩個小圖示。SVG 沒寫 fill 的話預設是黑色實心，會變成兩塊黑疙瘩，
+ * 所以 fill/stroke 一定要在這裡交代清楚。 */
+.hf-i {
+  width: 13px; height: 13px; flex: none;
+  fill: none; stroke: rgba(150, 190, 235, 0.85); stroke-width: 1.6;
+  stroke-linecap: round; stroke-linejoin: round;
+}
 
 .task-item {
   display: flex; align-items: center; gap: 12px; padding: 13px 16px;
@@ -1068,8 +1101,15 @@ hr.rule {
 /* 艙內舷窗：看出去的宇宙 */
 .viewport { position: relative; margin: -4px 0 14px; }
 .viewport svg { width: 100%; height: auto; display: block; }
-.viewport .vp-rim { fill: none; stroke: rgba(255, 255, 255, 0.3); stroke-width: 7; }
-.viewport .vp-rim-in { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 1.2; }
+/* 窗框。單色描邊看起來是「畫上去的線」，不是一圈金屬。
+ * 改成三層疊：外圈暗、中間那道亮白是金屬的高光、內圈再暗一次，
+ * 三層一起看才有厚度，像真的有一圈鋁框卡在那裡。
+ * 高光刻意不做成漸層。SVG 漸層要 <defs> + id，而舷窗那組 id（vpClip、
+ * vpGlass、vpPl）已經是寫死的字串，同一頁只要畫第二個舷窗就會撞 id。
+ * 用三條實色描邊疊，複製幾份都不會壞。 */
+.viewport .vp-rim { fill: none; stroke: rgba(196, 214, 236, 0.5); stroke-width: 9; }
+.viewport .vp-rim-hi { fill: none; stroke: rgba(255, 255, 255, 0.62); stroke-width: 2; }
+.viewport .vp-rim-in { fill: none; stroke: rgba(10, 16, 32, 0.9); stroke-width: 2.4; }
 .viewport .vp-bolt { fill: rgba(255, 255, 255, 0.4); }
 .viewport .vp-sky { fill: #03040b; }
 .viewport .vp-stars { animation: vpDrift 26s linear infinite; }
