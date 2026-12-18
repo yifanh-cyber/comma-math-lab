@@ -189,6 +189,10 @@ h2.sec-title {
   letter-spacing: -0.01em;
 }
 .lede { color: var(--txt); max-width: 56ch; margin: 0; }
+/* 能力分析的這一句會把艙別名字也念出來，比別頁的 lede 長一截，
+ * 卡在 56ch 會從「代／表」中間斷開，讀起來像斷句錯誤。
+ * 桌機版面本來就還有空間，放寬到讓它一行講完。 */
+.lede-wide { max-width: 72ch; }
 .lede strong { color: var(--txt-hi); }
 .muted { color: var(--txt-dim); }
 .mono { font-family: var(--mono); }
