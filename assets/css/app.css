@@ -505,6 +505,111 @@ hr.rule {
 .share-act { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .share-act .mono { font-size: 10.5px; letter-spacing: 0.06em; color: var(--txt-dim); line-height: 1.6; }
 
+/* ===== 視覺教具（數線、積木圖） ===== */
+.art-box {
+  margin: 14px 0 18px; padding: 10px 12px;
+  background: rgba(111, 227, 255, 0.04);
+  border: 1px dashed rgba(111, 227, 255, 0.22); border-radius: var(--r);
+  /* 積木多的時候（9 個百）寬度會超出卡片，讓它橫捲而不是壓扁 */
+  overflow-x: auto;
+}
+.art-svg { display: block; width: 100%; height: auto; }
+/* 積木圖不要被拉寬：方塊變成長方形就看不出「一個一個」 */
+.art-blocks { width: auto; max-width: 100%; margin: 0 auto; }
+
+/* 題目列：朗讀鈕貼在題目右邊 */
+.q-prompt-row { display: flex; align-items: flex-start; gap: 12px; }
+.q-prompt-row .q-prompt { flex: 1; min-width: 0; }
+.say-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  margin-top: 4px; padding: 7px 11px; cursor: pointer;
+  background: transparent; border: 1px solid var(--line); border-radius: var(--r);
+  color: var(--txt-dim); font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em;
+  transition: color 0.16s, border-color 0.16s;
+}
+.say-btn:hover { color: var(--ion); border-color: rgba(111, 227, 255, 0.5); }
+.say-btn.on { color: var(--ion); border-color: var(--ion); box-shadow: 0 0 14px -4px rgba(111, 227, 255, 0.8); }
+
+/* ===== 限時挑戰 ===== */
+.clock {
+  flex: none; font-size: 15px; font-weight: 800; letter-spacing: 0.08em;
+  color: var(--txt-hi); font-variant-numeric: tabular-nums;
+}
+.clock.warn { color: var(--red); animation: clockPulse 1s ease-in-out infinite; }
+@keyframes clockPulse { 50% { opacity: 0.45; } }
+.topic-metrics .line.pb span:last-child { color: var(--ion); }
+.timed-link { white-space: nowrap; }
+.pb-flag {
+  margin: 10px 0 0; font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em;
+  color: var(--ion); text-align: center;
+}
+
+/* ===== 老師派的作業橫幅 ===== */
+.hw-banner {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 14px; padding: 11px 15px;
+  background: rgba(230, 57, 70, 0.08); border: 1px solid rgba(230, 57, 70, 0.35);
+  border-radius: var(--r); font-size: 13.5px; color: var(--txt);
+}
+.hw-banner b { color: var(--txt-hi); }
+.hw-tag {
+  font-size: 10px; letter-spacing: 0.18em; color: var(--red);
+  border: 1px solid var(--red); border-radius: 3px; padding: 2px 7px;
+}
+
+/* ===== 派作業頁 ===== */
+.hw-layout { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: start; }
+.hw-form, .hw-out { padding: 20px; }
+.hw-lab {
+  display: block; margin: 18px 0 7px;
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.16em;
+  color: var(--txt-dim); text-transform: uppercase;
+}
+.hw-lab:first-of-type { margin-top: 12px; }
+.hw-chips { display: flex; gap: 7px; flex-wrap: wrap; }
+.hw-chip {
+  padding: 7px 13px; cursor: pointer; font-size: 13px;
+  background: transparent; border: 1px solid var(--line); border-radius: var(--r);
+  color: var(--txt-dim); transition: color 0.16s, border-color 0.16s, background 0.16s;
+}
+.hw-chip:hover { color: var(--txt-hi); border-color: var(--txt-dim); }
+.hw-chip.on { background: var(--red); border-color: var(--red); color: #fff; }
+.hw-select, .hw-input {
+  width: 100%; padding: 10px 12px; font-size: 14px; font-family: inherit;
+  background: var(--surf); color: var(--txt-hi);
+  border: 1px solid var(--line); border-radius: var(--r);
+}
+.hw-select:focus-visible, .hw-input:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.hw-input.mono { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.02em; }
+.hw-hint { margin: 7px 0 0; font-size: 12px; line-height: 1.7; color: var(--txt-dim); }
+.hw-qr { display: flex; justify-content: center; padding: 14px 0 16px; }
+.hw-qr .qr { border-radius: var(--r); max-width: 100%; height: auto; }
+.hw-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 9px; }
+.hw-list { margin: 10px 0 0; padding-left: 20px; font-size: 13.5px; line-height: 1.9; color: var(--txt); }
+.hw-list b { color: var(--txt-hi); }
+
+/* ===== 標本艙 ===== */
+.stat-row-4 { grid-template-columns: repeat(4, 1fr); margin-top: 26px; }
+.col-say { margin: 8px 0 0; font-size: 13.5px; line-height: 1.85; color: var(--txt); }
+.col-say b { color: var(--txt-hi); }
+.col-shield { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 16px; }
+.cs-num { font-size: 26px; font-weight: 800; color: var(--txt-hi); line-height: 1.2; }
+.cs-num small { font-size: 12px; font-weight: 600; color: var(--txt-dim); }
+.cs-k { font-size: 10.5px; letter-spacing: 0.14em; color: var(--txt-dim); text-transform: uppercase; }
+.col-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 14px; }
+.col-card {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 18px 14px 16px; background: var(--void-2);
+  border: 1px solid var(--line); border-radius: var(--r);
+}
+/* 還沒換到的先灰掉但保留輪廓：看得到形狀才會想換 */
+.col-card:not(.owned) .col-art { opacity: 0.28; filter: grayscale(1); }
+.col-card.owned { border-color: rgba(230, 57, 70, 0.45); box-shadow: 0 0 22px -12px var(--red-glow); }
+.col-art { height: 64px; margin-bottom: 10px; }
+.col-name { margin: 0 0 5px; font-size: 14.5px; font-weight: 700; color: var(--txt-hi); }
+.col-desc { margin: 0 0 12px; font-size: 12px; line-height: 1.65; color: var(--txt-dim); flex: 1; }
+.col-got { font-size: 10.5px; letter-spacing: 0.16em; color: var(--red); text-transform: uppercase; }
+
 /* 能力特色列 */
 .feature-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line-2); border: 1px solid var(--line); }
 .feature { background: rgba(8, 11, 24, 0.6); padding: 22px 20px; transition: background 0.18s; }
@@ -619,7 +724,9 @@ hr.rule {
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
 .topic-row {
-  display: grid; grid-template-columns: 54px 1fr 180px 150px; gap: 18px;
+  /* 最後一欄要塞下「開始任務」＋「⏱ 限時」兩顆，留 150px 會把前面那顆
+   * 擠成兩行字。多放了按鈕就得連欄寬一起加寬。 */
+  display: grid; grid-template-columns: 54px 1fr 180px 196px; gap: 18px;
   align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line-2);
   transition: background 0.16s;
 }
@@ -656,6 +763,7 @@ hr.rule {
 .topic-metrics { display: flex; flex-direction: column; gap: 5px; }
 .topic-metrics .line { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--txt-dim); letter-spacing: 0.08em; }
 .topic-act { display: flex; gap: 8px; justify-content: flex-end; }
+.topic-act .btn { white-space: nowrap; }
 
 /* =========================================================
    答題頁
@@ -988,6 +1096,9 @@ ruby rt {
   .feature-grid { grid-template-columns: repeat(2, 1fr); }
   .radar-grid { grid-template-columns: repeat(2, 1fr); }
   .stat-row-5 { grid-template-columns: repeat(3, 1fr); }
+  .col-grid { grid-template-columns: repeat(3, 1fr); }
+  /* 派作業頁改成上下排：QR Code 擠在窄欄裡會小到掃不動 */
+  .hw-layout { grid-template-columns: 1fr; }
   .grade-head-grid { grid-template-columns: 1fr; gap: 20px; }
   .topic-row { grid-template-columns: 36px 1fr; grid-template-areas: 'i n' '. m' '. a'; row-gap: 10px; }
   .topic-idx { grid-area: i; }
@@ -1004,12 +1115,16 @@ ruby rt {
   .crew-grid { grid-template-columns: repeat(2, 1fr); }
   .feature-grid { grid-template-columns: 1fr; }
   .radar-grid { grid-template-columns: 1fr; }
-  .stat-row-5 { grid-template-columns: repeat(2, 1fr); }
+  .stat-row-5, .stat-row-4 { grid-template-columns: repeat(2, 1fr); }
+  .col-grid { grid-template-columns: repeat(2, 1fr); }
   .stat-cell .v { font-size: 20px; }
   /* 手機上所有可點的東西至少 44px 高，手指按得到 */
-  .btn, .btn-sm, .choice, .console-nav a, .sfx-btn, .zy-toggle, .warp-skip {
+  .btn, .btn-sm, .choice, .console-nav a, .sfx-btn, .zy-toggle, .warp-skip, .hw-chip, .say-btn {
     min-height: 44px;
   }
+  /* 題目長的時候朗讀鈕跟著被擠扁，手機上改成放到題目下面一整列 */
+  .q-prompt-row { flex-direction: column; gap: 8px; }
+  .say-btn { align-self: flex-start; }
   .btn-sm { padding: 10px 14px; }
   .choices { grid-template-columns: 1fr; }
   .hero-specs { flex-wrap: wrap; }

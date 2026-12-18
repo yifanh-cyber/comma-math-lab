@@ -11,6 +11,7 @@
     { href: 'index.html', label: '星港大廳', key: 'home' },
     { href: 'grade.html', label: '學習艙', key: 'grade' },
     { href: 'dashboard.html', label: '能力分析', key: 'dash' },
+    { href: 'collect.html', label: '標本艙', key: 'collect' },
     { href: 'about.html', label: '關於課程', key: 'about' },
   ];
 
@@ -263,10 +264,12 @@
   function renderFoot() {
     const el = qs('#foot');
     if (!el) return;
+    /* 派作業是給老師的，放主選單會占掉學生的位子，但又不能藏到沒人找得到，
+     * 所以固定放在頁尾。 */
     el.innerHTML = `
       <div class="shell foot-inner">
         <span>COMMA CLASSROOM · AI MATH LAB</span>
-        <span><a href="index.html">← 回星港大廳</a>　·　<button class="foot-replay" type="button">▸ 重播進站動畫</button></span>
+        <span><a href="index.html">← 回星港大廳</a>　·　<a href="teacher.html">老師：派作業</a>　·　<button class="foot-replay" type="button">▸ 重播進站動畫</button></span>
         <span>進度儲存於此裝置瀏覽器</span>
       </div>`;
     el.querySelector('.foot-replay').addEventListener('click', () => intro(true));

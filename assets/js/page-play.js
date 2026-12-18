@@ -20,21 +20,40 @@
   }
   document.title = `${topic.name} — 逗點 AI 數學實驗室`;
 
-  /* 注音：一二年級與初階資優預設開啟，小一小二還在學認字 */
-  const ZY_KEY = 'commaMathLab.zhuyin';
-  const zyDefault = topic.grade ? topic.grade <= 2 : topic.band === 1;
-  let zyOn = (() => {
-    try { const v = localStorage.getItem(ZY_KEY); return v === null ? zyDefault : v === '1'; }
-    catch (e) { return zyDefault; }
-  })();
-  const zy = (el) => { if (zyOn && MathLab.zhuyin) MathLab.zhuyin.annotate(el); };
+  /* 低年級的兩個輔助：注音標示、視覺教具。都預設開在一二年級與初階資優，
+   * 但按鈕每個年級都看得到 —— 設定是整站共用的，藏起來就再也關不回來。 */
+  const 低年級 = topic.grade ? topic.grade <= 2 : topic.band === 1;
+  const pref = (key, def) => {
+    let on = def;
+    try { const v = localStorage.getItem(key); if (v !== null) on = v === '1'; } catch (e) { /* 無痕 */ }
+    return {
+      get on() { return on; },
+      set(v) { on = v; try { localStorage.setItem(key, v ? '1' : '0'); } catch (e) { /* 無痕 */ } },
+    };
+  };
+  const ZY = pref('commaMathLab.zhuyin', 低年級);
+  const ART = pref('commaMathLab.art', 低年級);
+  const zy = (el) => { if (ZY.on && MathLab.zhuyin && el) MathLab.zhuyin.annotate(el); };
 
-  const TOTAL = 10;
+  /* ?n 讓老師指定題數（派作業用）。只收 5–20，其他一律回預設 10：
+   * ?n=500 會讓學生永遠做不完，?n=1 則連星星的門檻都算不出來。 */
+  const nAsk = Number(U.param('n'));
+  const TOTAL = Number.isInteger(nAsk) && nAsk >= 5 && nAsk <= 20 ? nAsk : 10;
+  /* 限時挑戰：題數不變，但有總時限，歸零就當場結算。
+   * 每題 20 秒是從三年級以上實測抓的，低年級讀題慢，另外放寬。 */
+  const timed = U.param('m') === 'timed';
+  const 每題秒 = 低年級 ? 30 : 20;
+  const LIMIT = TOTAL * 每題秒 * 1000;
+  const hw = (U.param('hw') || '').slice(0, 20);
+
   let questions = buildMission(topicId, TOTAL);
   let idx = 0;
   let correctCount = 0;
   let answered = false;
   let selected = null;
+  let startedAt = 0;
+  let tick = null;
+  let 時間到 = false;
   /* 切注音會重畫整題，提示開過就要跟著回來，不然學生會以為提示被吃掉了 */
   let hintShown = false;
   const wrongLog = [];
@@ -128,20 +147,34 @@
         </div>${q.unit ? `<div class="ans-unit">單位：${q.unit}</div>` : ''}`;
     }
 
+    /* 視覺教具：只有題目自己帶 art 的才有（純算式、位值題）。
+     * 情境題不附 —— 數線上標出落點等於把答案畫在圖上。 */
+    const 教具 = ART.on && MathLab.visual ? MathLab.visual.render(q.art) : '';
+    const 有教具 = MathLab.visual && MathLab.visual.has(q.art);
+    const 可朗讀 = MathLab.speak && MathLab.speak.ready();
+
     root.innerHTML = `
+      ${hw ? `<div class="hw-banner" role="note">
+        <span class="hw-tag mono">HOMEWORK</span>
+        <span>老師派的作業：<b>${U.esc(hw)}</b>　共 ${TOTAL} 題${timed ? '，限時' : ''}</span>
+      </div>` : ''}
       <div class="play-bar">
         <a class="btn btn-sm btn-ghost" href="${topic.grade ? `grade.html?g=${topic.grade}` : 'index.html'}">← 離開</a>
         ${U.segBar(idx, TOTAL)}
         <span class="mono num" style="font-size:13px;color:var(--txt-hi);font-weight:700"
           role="progressbar" aria-valuemin="1" aria-valuemax="${TOTAL}" aria-valuenow="${idx + 1}"
           aria-label="第 ${idx + 1} 題，共 ${TOTAL} 題">${idx + 1}/${TOTAL}</span>
+        ${timed ? '<span class="clock mono" id="clock" role="timer" aria-live="off">--:--</span>' : ''}
       </div>
       <div class="play-meta">
         <span>${topic.code} · ${topic.grade ? topic.grade + '年級' : U.esc(topic.gradeName || '資優挑戰')} · ${U.esc(topic.name)}</span>
-        ${/* 注音鈕每個年級都要在。設定是全站共用的，小一打開之後到了五年級還跟著，
+        ${/* 注音／教具鈕每個年級都要在。設定是全站共用的，小一打開之後到了五年級還跟著，
               原本只有一二年級看得到按鈕，高年級就關不掉；只在開著時顯示也不行，
               關掉之後按鈕跟著消失就再也開不回來。 */ ''}
-        <span>答對 ${correctCount} 題 <button class="zy-toggle" id="zyBtn" type="button" aria-pressed="${zyOn}" aria-label="開啟或關閉注音標示">注音 ${zyOn ? 'ON' : 'OFF'}</button></span>
+        <span>答對 ${correctCount} 題
+          <button class="zy-toggle" id="zyBtn" type="button" aria-pressed="${ZY.on}" aria-label="開啟或關閉注音標示">注音 ${ZY.on ? 'ON' : 'OFF'}</button>
+          <button class="zy-toggle" id="artBtn" type="button" aria-pressed="${ART.on}" aria-label="開啟或關閉數線與積木教具">教具 ${ART.on ? 'ON' : 'OFF'}</button>
+        </span>
       </div>
 
       <div class="q-card">
@@ -152,22 +185,32 @@
           </span>
         </div>
         <div class="q-body">
-          <p class="q-prompt">${q.prompt}</p>
+          <div class="q-prompt-row">
+            <p class="q-prompt">${q.prompt}</p>
+            ${可朗讀 ? `<button class="say-btn" id="sayBtn" type="button" aria-label="朗讀題目">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor"
+                stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" fill="currentColor" stroke="none"/>
+                <path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.6a7.8 7.8 0 0 1 0 10.8"/>
+              </svg><span>唸題目</span></button>` : ''}
+          </div>
+          ${教具}
           ${ansZone}
           <div id="hintSlot" aria-live="polite"></div>
           <div id="verdictSlot" role="status" aria-live="assertive"></div>
         </div>
         <div class="q-foot" id="qFoot">
-          <button class="btn btn-ghost btn-sm" id="hintBtn">提示</button>
+          ${/* 限時挑戰不給提示：看提示的時間遠比算的時間長，個人最佳就沒有意義了 */ ''}
+          ${timed ? '' : '<button class="btn btn-ghost btn-sm" id="hintBtn">提示</button>'}
           <button class="btn btn-primary" id="submitBtn">送出答案</button>
         </div>
       </div>`;
 
-    zy(U.qs('.q-body'));
+    /* 注音只標題目與文字區，不要標進 SVG 教具：ruby 標籤塞進 <text> 會整塊消失 */
+    zy(U.qs('.q-prompt'));
 
-    const zyBtn = U.qs('#zyBtn');
-    if (zyBtn) zyBtn.addEventListener('click', () => {
-      /* 加上／拿掉注音一定要重畫整題（ruby 無法原地還原），
+    const 重畫 = () => {
+      /* 切注音／教具一定要重畫整題（ruby 無法原地還原），
        * 所以先把學生已經填的內容留下來，重畫完再放回去，不要清空他的作答。 */
       const draft = {
         num: U.qs('#ansNum') ? U.qs('#ansNum').value : null,
@@ -175,8 +218,6 @@
         d: U.qs('#ansD') ? U.qs('#ansD').value : null,
         sel: selected,
       };
-      zyOn = !zyOn;
-      try { localStorage.setItem(ZY_KEY, zyOn ? '1' : '0'); } catch (e) { /* 無痕模式略過 */ }
       renderQuestion();
       if (draft.num !== null && U.qs('#ansNum')) U.qs('#ansNum').value = draft.num;
       if (draft.n !== null && U.qs('#ansN')) U.qs('#ansN').value = draft.n;
@@ -186,8 +227,32 @@
         const b = U.qs(`.choice[data-i="${draft.sel}"]`);
         if (b) { b.classList.add('sel'); b.setAttribute('aria-pressed', 'true'); }
       }
+    };
+
+    U.qs('#zyBtn').addEventListener('click', () => {
+      ZY.set(!ZY.on);
+      重畫();
       const back = U.qs('#zyBtn');
       if (back) back.focus();
+    });
+    U.qs('#artBtn').addEventListener('click', () => {
+      ART.set(!ART.on);
+      /* 這一題本來就沒有教具時，提醒一下再開一次也不會冒出東西，
+       * 不然學生會一直按同一顆鈕以為壞了。 */
+      if (!有教具 && ART.on === false) U.toast('教具已關閉');
+      else if (!有教具) U.toast('這一題沒有附教具，下一題有的話就會出現');
+      重畫();
+      const back = U.qs('#artBtn');
+      if (back) back.focus();
+    });
+
+    const sayBtn = U.qs('#sayBtn');
+    if (sayBtn) sayBtn.addEventListener('click', () => {
+      /* 唸的是原始題目字串，不是畫面上的 DOM：
+       * 注音開著時 DOM 裡每個字都包在 ruby 裡，取 textContent 會把
+       * 注音符號一起唸出來，變成「七ㄑㄧ加ㄐㄧㄚ」。 */
+      sayBtn.classList.add('on');
+      MathLab.speak.say(q.prompt, { onend: () => sayBtn.classList.remove('on') });
     });
 
     const signBtn = U.qs('#signBtn');
@@ -218,18 +283,49 @@
     }));
 
     U.qs('#submitBtn').addEventListener('click', submit);
-    U.qs('#hintBtn').addEventListener('click', () => {
+    const hintBtn = U.qs('#hintBtn');
+    if (hintBtn) hintBtn.addEventListener('click', () => {
       hintShown = true;
       showHint(q);
       MathLab.sfx.play('hint');
     });
     if (hintShown) showHint(q);
+    if (timed) startClock();
   }
 
   function showHint(q) {
     U.qs('#hintSlot').innerHTML = `<div class="hint-box"><b>HINT / 提示</b>${U.esc(q.hint || '仔細讀題目，先找出已知條件。')}</div>`;
     zy(U.qs('#hintSlot'));
-    U.qs('#hintBtn').disabled = true;
+    const b = U.qs('#hintBtn');
+    if (b) b.disabled = true;
+  }
+
+  /* ---------- 限時挑戰的碼表 ---------- */
+  const 分秒 = (ms) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  };
+
+  /** 每題重畫都會呼叫一次。計時基準存在 startedAt，不跟著畫面重設，
+   *  不然學生只要切一次注音就能把時間歸零。 */
+  function startClock() {
+    if (!startedAt) startedAt = Date.now();
+    clearInterval(tick);
+    const el = U.qs('#clock');
+    const paint = () => {
+      const left = LIMIT - (Date.now() - startedAt);
+      if (el) {
+        el.textContent = 分秒(left);
+        el.classList.toggle('warn', left <= 30000);
+      }
+      if (left <= 0) {
+        clearInterval(tick);
+        時間到 = true;
+        renderReport();
+      }
+    };
+    paint();
+    tick = setInterval(paint, 250);
   }
 
   function submit() {
@@ -294,39 +390,59 @@
   function next() {
     idx++;
     hintShown = false;
+    /* 上一題還在唸就切下一題的話，兩句會疊在一起 */
+    MathLab.speak.stop();
     if (idx >= TOTAL) renderReport();
     else renderQuestion();
   }
 
   /* ---------- 任務報告 ---------- */
   function renderReport() {
+    clearInterval(tick);
+    MathLab.speak.stop();
+    /* 用時要在 finishMission 之前先結算：時間到時這一題還沒送出，
+     * 但碼表已經歸零，再往下算會變成負數。 */
+    const 用時 = startedAt ? Math.min(LIMIT, Date.now() - startedAt) : 0;
     const res = P.finishMission(topicId, correctCount, TOTAL);
+    const rec = timed ? P.recordTimed(topicId, correctCount, 用時) : null;
     MathLab.sfx.play('done');
     /* 星數有進步才加那顆亮晶晶的音，不然每次結算都一樣就不特別了 */
     if (res.stars > res.prevStars) setTimeout(() => MathLab.sfx.play('star'), 620);
+    else if (rec && rec.破紀錄) setTimeout(() => MathLab.sfx.play('star'), 620);
     const ov = P.overall();
     const pct = Math.round((correctCount / TOTAL) * 100);
-    const verdict = res.stars === 3 ? '完美通過，模組已精熟。'
+    const verdict = 時間到 ? `時間到，已作答 ${idx} 題。下次先挑有把握的題型練熟再來。`
+      : res.stars === 3 ? '完美通過，模組已精熟。'
       : res.stars === 2 ? '表現穩定，再一次就能全對。'
       : res.stars === 1 ? '基本通過，建議看過錯題後再練一次。'
       : '這個模組還需要再練習，先看懂錯題的算式。';
 
+    const best = P.topicStat(topicId);
+    const 計時格 = timed
+      ? [['本次用時', 分秒(用時)], ['個人最佳', best.bestMs ? `${best.bestHit} 題 · ${分秒(best.bestMs)}` : '—']]
+      : [];
+
     root.innerHTML = `
       <div class="report">
-        <p class="eyebrow" style="justify-content:center">MISSION REPORT / ${topic.code}</p>
+        <p class="eyebrow" style="justify-content:center">MISSION REPORT / ${topic.code}${timed ? ' · TIME TRIAL' : ''}</p>
         <h1 class="page-title" style="margin-bottom:4px">${U.esc(topic.name)}</h1>
         <div class="report-score num">${correctCount}<small> / ${TOTAL}</small></div>
         <div class="report-stars">${'<b>★</b>'.repeat(res.stars)}${'★'.repeat(3 - res.stars)}</div>
+        ${rec && rec.破紀錄 ? `<p class="pb-flag">★ 破個人紀錄！上次是 ${rec.prev.hit} 題 · ${分秒(rec.prev.ms)}</p>`
+          : rec && rec.首次 ? '<p class="pb-flag">★ 這是這個模組的第一筆限時紀錄</p>' : ''}
         <p class="lede" style="margin:0 auto">${verdict}</p>
 
         <div class="report-grid">
           ${/* res.bonus 已經含了「答對題數×10」，再加一次會變成畫面顯示兩倍 */ ''}
           ${[['正確率', pct + '%'], ['本次獲得 XP', String(res.bonus)], ['目前精熟度', P.topicStat(topicId).mastery + '%']]
+            .concat(計時格)
             .map(([k, v]) => `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div></div>`).join('')}
         </div>
 
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
           <button class="btn btn-primary btn-lg" id="againBtn">再來一組新題目</button>
+          ${/* 切換模式一定要重新載入：碼表、提示鈕、題數全都是開頁時決定的 */ ''}
+          <a class="btn btn-ghost btn-lg" href="play.html?t=${topicId}${timed ? '' : '&m=timed'}">${timed ? '改成一般練習' : '限時挑戰這個模組'}</a>
           <a class="btn btn-ghost btn-lg" href="${topic.grade ? `grade.html?g=${topic.grade}` : 'index.html'}">${topic.grade ? `回到 ${topic.grade}年級學習艙` : '回星港大廳'}</a>
           <a class="btn btn-ghost btn-lg" href="dashboard.html">能力分析</a>
         </div>
@@ -350,6 +466,9 @@
     U.qs('#againBtn').addEventListener('click', () => {
       questions = buildMission(topicId, TOTAL);
       idx = 0; correctCount = 0; wrongLog.length = 0;
+      /* 碼表也要歸零，不然第二輪一開始就顯示上一輪的剩餘時間、
+       * 甚至直接判時間到。 */
+      startedAt = 0; 時間到 = false;
       renderQuestion();
       window.scrollTo(0, 0);
     });

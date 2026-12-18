@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>派作業 — 逗點 AI 數學實驗室</title>
+<meta name="description" content="老師選模組、題數與模式，產生一組作業連結與 QR Code，投影出來讓學生直接掃進指定的練習。">
+<meta name="theme-color" content="#070912">
+<link rel="icon" href="assets/img/favicon-32.png" sizes="32x32">
+<link rel="icon" href="assets/img/icon-512.png" sizes="512x512">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="逗點教室 COMMA CLASSROOM">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="派作業 — 逗點 AI 數學實驗室">
+<meta property="og:description" content="選模組、題數與模式，產生作業連結與 QR Code。">
+<meta property="og:url" content="https://yifanh-cyber.github.io/comma-math-lab/teacher.html">
+<meta property="og:image" content="https://yifanh-cyber.github.io/comma-math-lab/assets/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<noscript>
+  <div class="noscript-note">
+    作業連結與 QR Code 是在瀏覽器裡直接算出來的，需要開啟 JavaScript。
+  </div>
+</noscript>
+<header class="console" id="console"></header>
+
+<main class="shell">
+  <section class="page-head">
+    <p class="eyebrow">TEACHER CONSOLE / 任務派遣台</p>
+    <h1 class="page-title">派作業</h1>
+    <p class="lede">選好模組、題數與模式，下面會產生一組連結和 QR Code。
+      投影出來讓學生用手機相機掃，或把連結貼進班級群組，學生點開就直接進到指定的練習。</p>
+  </section>
+
+  <div class="hw-layout">
+    <section class="card bracket hw-form">
+      <p class="eyebrow">STEP 1 / 設定</p>
+
+      <label class="hw-lab" for="hwGrade">年級</label>
+      <div class="hw-chips" id="hwGrade" role="group" aria-label="年級"></div>
+
+      <label class="hw-lab" for="hwTopic">任務模組</label>
+      <select class="hw-select" id="hwTopic" aria-label="任務模組"></select>
+      <p class="hw-hint" id="hwTopicDesc"></p>
+
+      <label class="hw-lab" for="hwN">題數</label>
+      <div class="hw-chips" id="hwN" role="group" aria-label="題數"></div>
+
+      <label class="hw-lab" for="hwMode">模式</label>
+      <div class="hw-chips" id="hwMode" role="group" aria-label="模式"></div>
+      <p class="hw-hint" id="hwModeDesc"></p>
+
+      <label class="hw-lab" for="hwName">班級／作業名稱（選填）</label>
+      <input class="hw-input" id="hwName" maxlength="20" autocomplete="off"
+        placeholder="例如：三年一班 週五回家作業">
+      <p class="hw-hint">填了的話，學生打開會在最上面看到這一行，知道這是老師派的而不是自己亂點的。</p>
+    </section>
+
+    <section class="card bracket hw-out">
+      <p class="eyebrow">STEP 2 / 發出去</p>
+      <div class="hw-qr" id="hwQr"></div>
+      <div class="hw-link">
+        <input class="hw-input mono" id="hwUrl" readonly aria-label="作業連結">
+        <div class="hw-acts">
+          <button class="btn btn-primary btn-sm" id="hwCopy" type="button">複製連結</button>
+          <a class="btn btn-ghost btn-sm" id="hwOpen" target="_blank" rel="noopener">自己先試做</a>
+          <button class="btn btn-ghost btn-sm" id="hwPrint" type="button">列印作業單</button>
+        </div>
+      </div>
+      <p class="hw-hint" id="hwNote"></p>
+    </section>
+  </div>
+
+  <section class="card" style="padding:20px;margin-top:22px">
+    <p class="eyebrow">HOW IT WORKS / 幾件事先說清楚</p>
+    <ul class="hw-list">
+      <li><b>題目每次都不一樣。</b>同一個連結點兩次會拿到兩組不同的題目，抄答案沒有用，但也代表沒辦法印一張標準答案。</li>
+      <li><b>沒有繳交功能。</b>這個網站沒有後端，成績只存在學生自己的裝置上。要收成績請讓學生在「能力分析」頁按「分享成績圖給家長」，把圖傳給你。</li>
+      <li><b>連結不含任何學生資料。</b>裡面只有模組代號、題數、模式和你填的班級名稱。</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="foot" id="foot"></footer>
+
+<script src="assets/js/engine.js"></script>
+<script src="assets/js/progress.js"></script>
+<script src="assets/js/earth.js"></script>
+<script src="assets/js/sfx.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/qr.js"></script>
+<script src="assets/js/page-teacher.js"></script>
+</body>
+</html>

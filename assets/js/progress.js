@@ -13,12 +13,30 @@
     { min: 12000, name: '首席科學家', en: 'CHIEF SCIENTIST' },
   ];
 
+  /* 運算晶片的用途。答對一題給一片，所以價格就是「大約要答對幾題」。
+   * 全部買齊要 1550 片 ≒ 155 題答對，拉得夠長但不會遠到放棄。
+   * 收藏品純粹是圖鑑，不給任何數值加成 —— 一旦能用晶片換實力，
+   * 練得多的人會越滾越強，落後的更追不上。 */
+  const COLLECT = [
+    { id: 'c-comet', name: '彗星標本', cost: 60, zh: '從柯伊伯帶撈回來的冰核碎片。' },
+    { id: 'c-rover', name: '探測車模型', cost: 90, zh: '六輪獨立懸吊，輪子真的會轉。' },
+    { id: 'c-moon', name: '月岩切片', cost: 120, zh: '切得很薄，對著燈看得到斜長石。' },
+    { id: 'c-ring', name: '環帶礦石', cost: 160, zh: '來自氣態巨行星的環，主要成分是冰。' },
+    { id: 'c-seed', name: '太空種子', cost: 200, zh: '上過軌道再帶回來種，長得比較高。' },
+    { id: 'c-suit', name: '艙外服頭盔', cost: 260, zh: '鍍金面罩，擋得住紫外線。' },
+    { id: 'c-tele', name: '折射望遠鏡', cost: 320, zh: '口徑不大，但看土星環剛好。' },
+    { id: 'c-core', name: '曲速核心', cost: 340, zh: '實驗室裡最貴的一塊，會自己發光。' },
+  ];
+
   const blank = () => ({
     name: '研究員',
     grade: null,
     createdAt: today(),
     xp: 0,
     chips: 0,
+    /* 收藏品 id、補簽卡張數。晶片本來只會累積沒有用途，這兩個是它的出口。 */
+    owned: [],
+    makeup: 0,
     topics: {},
     wrong: [],
     streak: { last: null, days: 0 },
@@ -43,6 +61,9 @@
     s.grade = Number(o.grade) >= 1 && Number(o.grade) <= 6 ? Number(o.grade) : null;
     s.xp = num(o.xp, 0);
     s.chips = num(o.chips, 0);
+    s.makeup = Math.min(5, num(o.makeup, 0));
+    /* 收藏品只收認得的 id，舊版改名或被塞假 id 的話，收藏頁會畫出空白格子 */
+    s.owned = [...new Set(arr(o.owned).filter((x) => typeof x === 'string' && COLLECT.some((c) => c.id === x)))];
     s.log = arr(o.log).filter((x) => x && typeof x === 'object');
     s.wrong = arr(o.wrong).filter((x) => x && typeof x === 'object' && typeof x.prompt === 'string');
     s.topics = {};
@@ -53,7 +74,14 @@
         stars: Math.min(3, num(v.stars, 0)), best: num(v.best, 0),
         mastery: Math.min(100, num(v.mastery, 0)), runs: num(v.runs, 0),
         perfect: !!v.perfect, last: typeof v.last === 'string' ? v.last : null,
+        /* 限時挑戰的個人最佳（毫秒）。0 代表還沒跑過，不要寫成 null
+         * 否則 Math.min 會把它當 0 一直贏。 */
+        bestMs: num(v.bestMs, 0), bestHit: Math.min(10, num(v.bestHit, 0)),
       };
+      /* 題數和時間是同一筆紀錄，只剩一半就不算紀錄。
+       * 留著半筆（有題數沒時間）的話，recordTimed 會把它當成「首次」
+       * 直接覆蓋，學生原本的最佳題數就這樣被一次爛成績洗掉。 */
+      if (!s.topics[id].bestMs) s.topics[id].bestHit = 0;
       /* 答對數不可能大於作答數 */
       s.topics[id].correct = Math.min(s.topics[id].correct, s.topics[id].attempts);
     });
@@ -216,6 +244,7 @@
     RANKS.forEach((r, i) => { if (s.xp >= r.min) { rank = r; next = RANKS[i + 1] || null; } });
     return {
       xp: s.xp, chips: s.chips, stars, maxStars, attempts, correct,
+      owned: s.owned.slice(), makeup: s.makeup,
       accuracy: attempts ? Math.round((correct / attempts) * 100) : 0,
       streak: streakDays(), rank, next,
       rankProgress: next ? (s.xp - rank.min) / (next.min - rank.min) : 1,
@@ -265,6 +294,67 @@
     return s.daily;
   }
 
+  /* ---- 晶片用途：收藏品與補簽卡 ---- */
+  const MAKEUP = { cost: 150, max: 5 };
+
+  function buy(id) {
+    const s = load();
+    const item = COLLECT.find((c) => c.id === id);
+    if (!item) return { ok: false, why: '沒有這個收藏品' };
+    if (s.owned.includes(id)) return { ok: false, why: '已經收藏了' };
+    if (s.chips < item.cost) return { ok: false, why: `還差 ${item.cost - s.chips} 片晶片` };
+    s.chips -= item.cost;
+    s.owned.push(id);
+    save();
+    return { ok: true, item };
+  }
+
+  function buyMakeup() {
+    const s = load();
+    /* 上限 5 張。不設上限的話，晶片多的人可以囤到連續天數永遠不會斷，
+     * 這個數字就失去意義了。 */
+    if (s.makeup >= MAKEUP.max) return { ok: false, why: `補簽卡最多帶 ${MAKEUP.max} 張` };
+    if (s.chips < MAKEUP.cost) return { ok: false, why: `還差 ${MAKEUP.cost - s.chips} 片晶片` };
+    s.chips -= MAKEUP.cost;
+    s.makeup += 1;
+    save();
+    return { ok: true, left: s.makeup };
+  }
+
+  /** 斷掉的連續天數還補不補得回來。
+   *  只認「昨天斷一天」：前天就沒練的話中間空太多，補一張也接不起來。 */
+  function repairable() {
+    const s = load();
+    if (!s.streak.last || !s.streak.days) return null;
+    const d2 = ymd(new Date(Date.now() - 864e5 * 2));
+    /* 最後一次是前天 → 昨天剛好漏掉一天，補得回來 */
+    return s.streak.last === d2 ? { days: s.streak.days, cards: s.makeup } : null;
+  }
+
+  function useMakeup() {
+    const s = load();
+    const r = repairable();
+    if (!r) return { ok: false, why: '目前沒有可以補的斷點' };
+    if (s.makeup < 1) return { ok: false, why: '沒有補簽卡了' };
+    s.makeup -= 1;
+    /* 把最後練習日推到昨天，今天再練就會接上去而不是從 1 重來。
+     * 不直接寫今天 —— 沒練就給天數等於送一天。 */
+    s.streak.last = ymd(new Date(Date.now() - 864e5));
+    save();
+    return { ok: true, days: s.streak.days };
+  }
+
+  /** 限時挑戰成績。先比答對題數，同分再比時間。 */
+  function recordTimed(topicId, hit, ms) {
+    const s = load();
+    const t = s.topics[topicId] || (s.topics[topicId] = topicStat(topicId));
+    const 破紀錄 = hit > (t.bestHit || 0) || (hit === (t.bestHit || 0) && t.bestMs && ms < t.bestMs);
+    const prev = { hit: t.bestHit || 0, ms: t.bestMs || 0 };
+    if (破紀錄 || !t.bestMs) { t.bestHit = hit; t.bestMs = ms; }
+    save();
+    return { 破紀錄: 破紀錄 && !!prev.ms, 首次: !prev.ms, prev };
+  }
+
   function setName(name) {
     const s = load();
     s.name = (name || '').trim().slice(0, 12) || '研究員';
@@ -299,6 +389,7 @@
       load, save, topicStat, gradeStat, overall, recordAnswer, finishMission,
       dailyMission, setName, resetAll, removeWrong, formatAnswer, RANKS, streakDays,
       getGrade, setGrade,
+      COLLECT, MAKEUP, buy, buyMakeup, repairable, useMakeup, recordTimed,
       get wrong() { return load().wrong; },
       get log() { return load().log; },
     },

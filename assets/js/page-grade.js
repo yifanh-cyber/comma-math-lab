@@ -88,6 +88,11 @@
       <span>模組 ${st.attempted}/${st.total} 已開啟</span><span>平均精熟 ${st.mastery}%</span>
     </div>`;
 
+  const 分秒 = (ms) => {
+    const s = Math.max(0, Math.round(ms / 1000));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  };
+
   function masteryLabel(s) {
     if (!s.attempts) return { t: '未開啟', c: 'var(--txt-dim)' };
     if (s.mastery >= 85) return { t: '精熟', c: 'var(--red)' };
@@ -154,9 +159,14 @@
           <div class="line"><span>MASTERY</span><span style="color:${ml.c}">${s.attempts ? s.mastery + '% · ' + ml.t : ml.t}</span></div>
           <div class="meter"><span style="width:${s.attempts ? s.mastery : 0}%"></span></div>
           <div class="line"><span>作答 ${s.attempts} 題</span><span>${U.starStr(s.stars || 0)}</span></div>
+          ${/* 個人最佳只在跑過限時挑戰之後才顯示。沒有紀錄卻寫一行「--:--」
+                只會讓學生以為自己漏做了什麼。 */ ''}
+          ${s.bestMs ? `<div class="line pb"><span>個人最佳</span><span>${s.bestHit} 題 · ${分秒(s.bestMs)}</span></div>` : ''}
         </div>
         <div class="topic-act">
           <a class="btn btn-sm ${s.attempts ? 'btn-ghost' : 'btn-primary'}" href="play.html?t=${t.id}">${s.attempts ? '再挑戰' : '開始任務'}</a>
+          <a class="btn btn-sm btn-ghost timed-link" href="play.html?t=${t.id}&m=timed"
+            aria-label="限時挑戰 ${U.esc(t.name)}">⏱ 限時</a>
         </div>
       </div>`;
     }).join('');

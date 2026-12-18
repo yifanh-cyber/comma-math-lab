@@ -2,13 +2,15 @@
  * 策略一律是「先連網、連不到才用快取」。
  * 反過來做（cache-first）在 GitHub Pages 上會讓學生卡在舊版本，
  * 而這個站沒有後端，更新全靠重新抓檔。 */
-const CACHE = 'comma-math-lab-v3';
+const CACHE = 'comma-math-lab-v4';
 const SHELL = [
   './',
   './index.html',
   './grade.html',
   './play.html',
   './dashboard.html',
+  './collect.html',
+  './teacher.html',
   './about.html',
   './manifest.webmanifest',
   './assets/css/app.css',
@@ -19,10 +21,15 @@ const SHELL = [
   './assets/js/share.js',
   './assets/js/ui.js',
   './assets/js/zhuyin.js',
+  './assets/js/visual.js',
+  './assets/js/speak.js',
+  './assets/js/qr.js',
   './assets/js/page-home.js',
   './assets/js/page-grade.js',
   './assets/js/page-play.js',
   './assets/js/page-dashboard.js',
+  './assets/js/page-collect.js',
+  './assets/js/page-teacher.js',
   './assets/img/favicon-32.png',
   './assets/img/icon-180.png',
   './assets/img/icon-512.png',

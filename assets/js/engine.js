@@ -304,6 +304,8 @@
       return numQ(`${t} 個十和 ${o} 個一合起來是多少？`, t * 10 + o, {
         hint: '十位放十的個數，個位放一的個數。',
         solution: `${t} 個十 = ${t * 10}，再加 ${o} 就是 ${t * 10 + o}`,
+        /* 題目已經把十和一講出來了，積木圖是幫他「看見」而不是洩題 */
+        art: { kind: 'blocks', tens: t, ones: o },
       });
     },
 
@@ -322,9 +324,12 @@
           solution: `${a} + ${b} = ${sum}`,
         });
       }
+      /* art 是給 visual.js 畫教具用的，純資料。
+       * 只有「純算式」才附數線 —— 情境題附上去等於把答案直接標在圖上。 */
       return numQ(`${a} + ${b} = ?`, sum, {
         hint: a + b > 10 ? '先把其中一個數湊成 10，再加剩下的。' : '用數數或手指幫忙。',
         solution: `${a} + ${b} = ${sum}`,
+        art: { kind: 'numline', from: a, step: b, max: Math.max(20, sum) },
       });
     },
 
@@ -344,6 +349,7 @@
       return numQ(`${a} − ${b} = ?`, diff, {
         hint: '可以從大的數往下數。',
         solution: `${a} − ${b} = ${diff}`,
+        art: { kind: 'numline', from: a, step: -b, max: Math.max(20, a) },
       });
     },
 
@@ -761,6 +767,7 @@
         return numQ(`${h} 個百、${t} 個十和 ${u} 個一合起來是多少？`, n, {
           hint: `${h}×100 + ${t}×10 + ${u}。`,
           solution: `${h * 100} + ${t * 10} + ${u} = ${n}`,
+          art: { kind: 'blocks', hundreds: h, tens: t, ones: u },
         });
       }
       if (mode === 4) {
