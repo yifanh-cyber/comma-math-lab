@@ -98,8 +98,8 @@
     const lvTag = ['', '基礎', '進階', '挑戰'][q.level] || '';
     let ansZone = '';
     if (q.type === 'mc') {
-      ansZone = `<div class="choices">${q.choices.map((c, i) =>
-        `<button class="choice" data-i="${i}"><span class="ck">${i + 1}</span><span>${c}</span></button>`).join('')}</div>`;
+      ansZone = `<div class="choices" role="group" aria-label="選項">${q.choices.map((c, i) =>
+        `<button class="choice" type="button" data-i="${i}" aria-pressed="false"><span class="ck" aria-hidden="true">${i + 1}</span><span>${c}</span></button>`).join('')}</div>`;
     } else if (q.type === 'frac' && q.answer.d !== 1) {
       ansZone = `<div class="ans-zone frac-input">
           <div class="stack">
@@ -118,11 +118,13 @@
       <div class="play-bar">
         <a class="btn btn-sm btn-ghost" href="${topic.grade ? `grade.html?g=${topic.grade}` : 'index.html'}">← 離開</a>
         ${U.segBar(idx, TOTAL)}
-        <span class="mono num" style="font-size:13px;color:var(--txt-hi);font-weight:700">${idx + 1}/${TOTAL}</span>
+        <span class="mono num" style="font-size:13px;color:var(--txt-hi);font-weight:700"
+          role="progressbar" aria-valuemin="1" aria-valuemax="${TOTAL}" aria-valuenow="${idx + 1}"
+          aria-label="第 ${idx + 1} 題，共 ${TOTAL} 題">${idx + 1}/${TOTAL}</span>
       </div>
       <div class="play-meta">
         <span>${topic.code} · ${topic.grade ? topic.grade + '年級' : U.esc(topic.gradeName || '資優挑戰')} · ${U.esc(topic.name)}</span>
-        <span>答對 ${correctCount} 題${zyDefault ? ` <button class="zy-toggle" id="zyBtn">注音 ${zyOn ? 'ON' : 'OFF'}</button>` : ''}</span>
+        <span>答對 ${correctCount} 題${zyDefault ? ` <button class="zy-toggle" id="zyBtn" type="button" aria-pressed="${zyOn}" aria-label="開啟或關閉注音標示">注音 ${zyOn ? 'ON' : 'OFF'}</button>` : ''}</span>
       </div>
 
       <div class="q-card">
@@ -135,8 +137,8 @@
         <div class="q-body">
           <p class="q-prompt">${q.prompt}</p>
           ${ansZone}
-          <div id="hintSlot"></div>
-          <div id="verdictSlot"></div>
+          <div id="hintSlot" aria-live="polite"></div>
+          <div id="verdictSlot" role="status" aria-live="assertive"></div>
         </div>
         <div class="q-foot" id="qFoot">
           <button class="btn btn-ghost btn-sm" id="hintBtn">提示</button>
@@ -158,8 +160,12 @@
 
     U.qsa('.choice').forEach((b) => b.addEventListener('click', () => {
       if (answered) return;
-      U.qsa('.choice').forEach((x) => x.classList.remove('sel'));
+      U.qsa('.choice').forEach((x) => {
+        x.classList.remove('sel');
+        x.setAttribute('aria-pressed', 'false');
+      });
       b.classList.add('sel');
+      b.setAttribute('aria-pressed', 'true');
       selected = Number(b.dataset.i);
       MathLab.sfx.play('pick');
     }));
@@ -183,10 +189,11 @@
     const ok = isCorrect(q, got);
     MathLab.sfx.play('send');
     setTimeout(() => MathLab.sfx.play(ok ? 'right' : 'wrong'), 180);
+    const yours = q.type === 'mc' ? q.choices[got] : fmtGot(q, got);
     if (ok) correctCount++;
-    else wrongLog.push({ prompt: q.prompt, your: q.type === 'mc' ? q.choices[got] : fmtGot(q, got), right: answerText(q), solution: q.solution });
+    else wrongLog.push({ prompt: q.prompt, your: yours, right: answerText(q), solution: q.solution });
 
-    P.recordAnswer(topicId, ok, ok ? null : q);
+    P.recordAnswer(topicId, ok, ok ? null : q, ok ? null : yours);
 
     if (q.type === 'mc') {
       U.qsa('.choice').forEach((b, i) => {
@@ -285,13 +292,22 @@
 
   /* ---------- 鍵盤操作 ---------- */
   document.addEventListener('keydown', (e) => {
+    /* 注音／拼音選字途中按 Enter 是在選字，不是要送出；
+     * 長按不放也不該連跳好幾題 */
+    if (e.isComposing || e.keyCode === 229 || e.repeat) return;
+    const el = e.target;
+    const typing = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
+
     if (e.key === 'Enter') {
+      /* 焦點已經在按鈕上時，瀏覽器自己會觸發 click，這裡再補一次會變兩次 */
+      if (el && (el.tagName === 'BUTTON' || el.tagName === 'A')) return;
       const nextBtn = U.qs('#nextBtn');
       if (nextBtn) { e.preventDefault(); nextBtn.click(); }
       else if (U.qs('#submitBtn')) { e.preventDefault(); submit(); }
       return;
     }
-    if (!answered && /^[1-4]$/.test(e.key)) {
+    /* 數字鍵選選項：正在填答案的輸入框裡不能搶鍵 */
+    if (!answered && !typing && /^[1-4]$/.test(e.key)) {
       const b = U.qs(`.choice[data-i="${Number(e.key) - 1}"]`);
       if (b) b.click();
     }

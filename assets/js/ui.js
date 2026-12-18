@@ -202,7 +202,8 @@
     const close = () => { stopGlobe(); el.remove(); };
     el.querySelector('.warp-skip').addEventListener('click', close);
     el.addEventListener('animationend', (e) => { if (e.animationName === 'warpOut') close(); });
-    setTimeout(close, 3400);
+    /* 2.3 秒就讓路：進站動畫再漂亮，擋在選太空人前面久了就只是等待 */
+    setTimeout(close, 2300);
   }
 
   function renderConsole(active) {
@@ -220,10 +221,11 @@
           </span>
         </a>
         <span class="console-live"><span class="dot-live"></span>ORBIT LINK ONLINE · 星圖即時生成題目</span>
-        <nav class="console-nav">
-          ${NAV.map((n) => `<a href="${n.href}" class="${n.key === active ? 'on' : ''}">${n.label}</a>`).join('')}
+        <nav class="console-nav" aria-label="主選單">
+          ${NAV.map((n) => `<a href="${n.href}" class="${n.key === active ? 'on' : ''}"${n.key === active ? ' aria-current="page"' : ''}>${n.label}</a>`).join('')}
         </nav>
         <button class="sfx-btn" id="sfxBtn" type="button" aria-pressed="${S.on}"
+          aria-label="開啟或關閉宇宙音效與背景音樂"
           title="開啟／關閉宇宙音效">${sfxIcon(S.on)}</button>
       </div>`;
     const b = qs('#sfxBtn');
@@ -265,6 +267,9 @@
     if (!el) {
       el = document.createElement('div');
       el.className = 'toast';
+      /* 讀螢幕軟體要唸出這行字，不然視障使用者完全不知道剛剛發生什麼事 */
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
       document.body.appendChild(el);
     }
     el.textContent = msg;
@@ -304,6 +309,14 @@
     }).join('');
     return `<div class="radar"><svg viewBox="-30 0 ${size + 60} ${size}" role="img" aria-label="能力雷達圖">
       ${rings}${axes}${shape}${dots}${labels}</svg></div>`;
+  }
+
+  /* 離線快取：教室網路不穩時還能繼續練。
+   * file:// 直接開檔沒有 serviceWorker，所以要先確認存在。 */
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    global.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => { /* 註冊失敗就走純線上 */ });
+    });
   }
 
   global.MathLab = Object.assign(global.MathLab || {}, {

@@ -128,6 +128,7 @@ button { font-family: inherit; }
 }
 .console-nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
 .console-nav a {
+  display: inline-flex; align-items: center;
   font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.1em;
   padding: 6px 12px; color: rgba(255, 255, 255, 0.55);
   border: 1px solid transparent; text-transform: uppercase; border-radius: 2px;
@@ -271,11 +272,11 @@ hr.rule {
 /* =========================================================
    首頁
    ========================================================= */
-.hero { padding: 58px 0 36px; position: relative; }
+.hero { padding: 34px 0 24px; position: relative; }
 .hero-grid { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 44px; align-items: center; }
-.hero-tagline { margin: 18px 0 26px; font-size: 16.5px; max-width: 48ch; }
+.hero-tagline { margin: 14px 0 20px; font-size: 16.5px; max-width: 48ch; }
 .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; }
-.hero-specs { display: flex; gap: 0; margin-top: 34px; border-top: 1px solid var(--line-2); }
+.hero-specs { display: flex; gap: 0; margin-top: 22px; border-top: 1px solid var(--line-2); }
 .hero-specs div { flex: 1; padding: 14px 16px 0 0; }
 .hero-specs .k { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; color: var(--txt-dim); text-transform: uppercase; }
 .hero-specs .v {
@@ -474,6 +475,8 @@ hr.rule {
 .task-main span { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em; color: var(--txt-dim); text-transform: uppercase; }
 
 .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line-2); border: 1px solid var(--line); }
+/* 能力分析頁的五欄總覽；手機寬度下會在 @media 裡折成兩欄 */
+.stat-row-5 { grid-template-columns: repeat(5, 1fr); margin-top: 26px; }
 .stat-cell { background: rgba(8, 11, 24, 0.66); padding: 14px 16px; }
 .stat-cell .k { font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; color: var(--txt-dim); text-transform: uppercase; }
 .stat-cell .v {
@@ -651,8 +654,9 @@ ruby rt {
 [data-zhuyin="on"].hint-box, [data-zhuyin="on"] .hint-box,
 [data-zhuyin="on"] .verdict, [data-zhuyin="on"] .choice { line-height: 2; }
 .zy-toggle {
+  display: inline-flex; align-items: center;
   font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; cursor: pointer;
-  margin-left: 8px; padding: 3px 8px; border-radius: 999px;
+  margin-left: 8px; padding: 3px 10px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--surf); color: var(--txt-dim);
 }
 .zy-toggle:hover { color: var(--txt-hi); border-color: var(--red); }
@@ -828,7 +832,7 @@ ruby rt {
   position: fixed; inset: 0; z-index: 200; overflow: hidden;
   background: radial-gradient(1200px 820px at 50% 46%, #0d1024 0%, #04050c 62%, #020309 100%);
   display: grid; place-items: center;
-  animation: warpOut 3s ease forwards;
+  animation: warpOut 2s ease forwards;
 }
 .warp-burst {
   position: absolute; width: 180vmax; height: 180vmax; border-radius: 50%;
@@ -836,14 +840,14 @@ ruby rt {
     transparent 0 2.6deg, rgba(255, 255, 255, 0.055) 2.6deg 3deg);
   mask-image: radial-gradient(closest-side, transparent 8%, #000 62%, transparent 86%);
   -webkit-mask-image: radial-gradient(closest-side, transparent 8%, #000 62%, transparent 86%);
-  animation: burst 3s cubic-bezier(.3,.1,.2,1) forwards;
+  animation: burst 2s cubic-bezier(.3,.1,.2,1) forwards;
 }
 /* 地球 + 六座環繞的學習艙 */
 .warp-stage {
   --pr: min(42vmin, 300px);
   position: relative; width: var(--pr); height: var(--pr);
   display: grid; place-items: center;
-  animation: warpPlanet 3s cubic-bezier(.45,.02,.2,1) forwards;
+  animation: warpPlanet 2s cubic-bezier(.45,.02,.2,1) forwards;
 }
 /* 地球與軌道站由 earth.js 以正射投影即時算圖，CSS 只負責大氣外暈 */
 .warp-planet {
@@ -860,12 +864,12 @@ ruby rt {
 }
 .warp-txt {
   position: absolute; left: 0; right: 0; bottom: 7vh; text-align: center;
-  animation: warpTxt 3s ease forwards;
+  animation: warpTxt 2s ease forwards;
 }
 .warp-txt .wt1 { font-family: var(--mono); font-size: 11px; letter-spacing: 0.42em; color: var(--red-hi); }
 .warp-txt .wt2 { display: block; margin: 10px 0 16px; font-size: 17px; font-weight: 700; color: var(--txt-hi); letter-spacing: 0.06em; }
 .warp-bar { width: 190px; height: 2px; margin: 0 auto; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.warp-bar i { display: block; height: 100%; width: 0; background: var(--red-hi); box-shadow: 0 0 12px var(--red-glow); animation: warpBar 2.1s cubic-bezier(.4,0,.2,1) forwards; }
+.warp-bar i { display: block; height: 100%; width: 0; background: var(--red-hi); box-shadow: 0 0 12px var(--red-glow); animation: warpBar 1.4s cubic-bezier(.4,0,.2,1) forwards; }
 .warp-skip {
   position: absolute; right: 22px; bottom: 22px; font-family: var(--mono); font-size: 10.5px;
   letter-spacing: 0.2em; color: var(--txt-dim); border: 1px solid var(--line-2);
@@ -887,6 +891,14 @@ ruby rt {
 @keyframes warpBar { from { width: 0; } to { width: 100%; } }
 @keyframes warpOut { 0%, 78% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
 
+/* ---------- 沒有 JavaScript 時的提示 ---------- */
+.noscript-note {
+  position: relative; z-index: 300;
+  margin: 0; padding: 16px 20px; text-align: center;
+  background: var(--red); color: var(--white);
+  font-size: 14.5px; font-weight: 650; line-height: 1.7;
+}
+
 /* ---------- 浮動提示 ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(16px);
@@ -906,6 +918,7 @@ ruby rt {
   .crew-grid { grid-template-columns: repeat(3, 1fr); }
   .feature-grid { grid-template-columns: repeat(2, 1fr); }
   .radar-grid { grid-template-columns: repeat(2, 1fr); }
+  .stat-row-5 { grid-template-columns: repeat(3, 1fr); }
   .grade-head-grid { grid-template-columns: 1fr; gap: 20px; }
   .topic-row { grid-template-columns: 36px 1fr; grid-template-areas: 'i n' '. m' '. a'; row-gap: 10px; }
   .topic-idx { grid-area: i; }
@@ -922,6 +935,13 @@ ruby rt {
   .crew-grid { grid-template-columns: repeat(2, 1fr); }
   .feature-grid { grid-template-columns: 1fr; }
   .radar-grid { grid-template-columns: 1fr; }
+  .stat-row-5 { grid-template-columns: repeat(2, 1fr); }
+  .stat-cell .v { font-size: 20px; }
+  /* 手機上所有可點的東西至少 44px 高，手指按得到 */
+  .btn, .btn-sm, .choice, .console-nav a, .sfx-btn, .zy-toggle, .warp-skip {
+    min-height: 44px;
+  }
+  .btn-sm { padding: 10px 14px; }
   .choices { grid-template-columns: 1fr; }
   .hero-specs { flex-wrap: wrap; }
   .hero-specs div { flex: 1 0 44%; }

@@ -19,9 +19,16 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
+<noscript>
+  <div class="noscript-note">
+    這個網站的題目是由瀏覽器即時運算生成的，需要開啟 JavaScript 才能作答。
+    請在瀏覽器設定中開啟 JavaScript 後重新整理。
+  </div>
+</noscript>
 <header class="console" id="console"></header>
 
 <main>
@@ -31,7 +38,7 @@
       <h1 class="page-title" id="dashTitle">能力分析</h1>
       <p class="lede" id="dashLede">依照你每一題的作答結果計算精熟度。紅色區塊越滿，代表那個主題越穩定。</p>
       <div class="grade-switch" id="dashSwitch" style="margin-top:16px"></div>
-      <div class="stat-row" id="topStats" style="grid-template-columns:repeat(5,1fr);margin-top:26px"></div>
+      <div class="stat-row stat-row-5" id="topStats"></div>
       <div class="panel" style="margin-top:16px">
         <div class="panel-head"><h3>研究員階級</h3><span class="tag red">RANK PATH</span></div>
         <div class="panel-body" id="rankLadder"></div>

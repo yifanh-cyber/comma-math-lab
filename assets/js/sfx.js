@@ -117,18 +117,27 @@
     VOICE[name](ctx.currentTime + 0.01);
   }
 
-  /* ---------- 背景音樂：即時生成的太空環境曲 ----------
-   * A 小調，一格 8 秒（Am9 → Fmaj7 → Cmaj7 → Em7），四格一輪。
-   * 鐘聲的位置每次都重擲，所以不會聽出循環接縫。數字是相對 A3(220Hz) 的半音。 */
-  const BAR = 8;
+  /* ---------- 背景音樂：即時生成的太空任務配樂 ----------
+   * A 小調、84 BPM、4/4。一小節 4 拍，八小節一輪，四輪一個大段落。
+   * 有鼓、有十六分音符的固定音型（ostinato）、有銅管齊奏，
+   * 不是單純的長音墊子 —— 長音墊子聽起來會像誦經。
+   * 音高數字都是相對 A3(220Hz) 的半音。 */
+  const BPM = 84;
+  const BEAT = 60 / BPM;
+  const BAR = BEAT * 4;
+  /* 八小節：Am - Am - F - F - C - C - Em - E（最後一格用大三和弦，回到 Am 更有推力） */
   const PROG = [
-    { bass: -24, pad: [0, 7, 12, 14, 19] },     // Am add9
-    { bass: -29, pad: [-4, 3, 8, 12, 17] },     // Fmaj7
-    { bass: -33, pad: [-9, -2, 3, 7, 12] },     // Cmaj7
-    { bass: -26, pad: [-5, 2, 7, 10, 14] },     // Em7
+    { bass: -24, pad: [0, 7, 12, 15, 19], arp: [0, 7, 12, 15] },        // Am add9
+    { bass: -24, pad: [0, 7, 12, 15, 19], arp: [0, 7, 12, 19] },        // Am
+    { bass: -29, pad: [-4, 3, 8, 12, 17], arp: [-5, 0, 3, 12] },        // Fmaj7
+    { bass: -29, pad: [-4, 3, 8, 12, 17], arp: [-5, 3, 8, 12] },        // F
+    { bass: -33, pad: [-9, -2, 3, 7, 12], arp: [-9, -2, 3, 7] },        // Cmaj7
+    { bass: -33, pad: [-9, -2, 3, 7, 12], arp: [-9, 3, 7, 12] },        // C
+    { bass: -26, pad: [-5, 2, 7, 11, 14], arp: [-5, 2, 7, 11] },        // Em7
+    { bass: -17, pad: [-5, 4, 7, 11, 16], arp: [-5, 4, 7, 11] },        // E（導回 Am）
   ];
-  /* 鐘聲只走五聲音階，隨便挑都不會跟和弦打架 */
-  const PENTA = [0, 3, 5, 7, 10, 12, 15, 19, 22, 24];
+  /* 旋律只走小調五聲音階，隨便挑都不會跟和弦打架 */
+  const PENTA = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
   const hz = (st) => 220 * Math.pow(2, st / 12);
 
   /** 一層慢起慢落的墊音 */
@@ -174,6 +183,141 @@
     h.start(t); h.stop(t + 3.4);
   }
 
+  /** 大鼓：一顆從 150Hz 墜到 42Hz 的正弦，加一點點雜訊當敲擊的質感 */
+  function kick(t, gain, out) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    g.gain.setValueAtTime(gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+    o.connect(g); g.connect(out);
+    o.start(t); o.stop(t + 0.45);
+
+    const n = ctx.createBufferSource();
+    const ng = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    n.buffer = noise;
+    lp.type = 'lowpass'; lp.frequency.value = 900;
+    ng.gain.setValueAtTime(gain * 0.5, t);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    n.connect(lp); lp.connect(ng); ng.connect(out);
+    n.start(t, Math.random()); n.stop(t + 0.1);
+  }
+
+  /** 太鼓：低音鼓加殘響，段落開頭砸一下用的 */
+  function taiko(t, gain, out) {
+    kick(t, gain, out);
+    const s = ctx.createGain();
+    s.gain.value = 0.55;
+    s.connect(verb);
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(96, t);
+    o.frequency.exponentialRampToValueAtTime(55, t + 0.3);
+    g.gain.setValueAtTime(gain * 0.8, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+    o.connect(g); g.connect(out); g.connect(s);
+    o.start(t); o.stop(t + 0.85);
+  }
+
+  /** 沙鈴／碎星：很短的高頻雜訊，負責讓節奏有細碎的顆粒 */
+  function tick(t, gain, out) {
+    const n = ctx.createBufferSource();
+    const hp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    n.buffer = noise;
+    hp.type = 'highpass'; hp.frequency.value = 6000;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    n.connect(hp); hp.connect(g); g.connect(out);
+    const s = ctx.createGain(); s.gain.value = 0.3; g.connect(s); s.connect(verb);
+    n.start(t, Math.random()); n.stop(t + 0.08);
+  }
+
+  /** 固定音型用的撥奏：鋸齒波過低通，短促有彈性，是律動的主力 */
+  function pluck(t, f, gain, out) {
+    const o = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.value = f;
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(f * 6 + 800, t);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(f * 1.5, 300), t + 0.22);
+    lp.Q.value = 6;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(lp); lp.connect(g); g.connect(out);
+    const s = ctx.createGain(); s.gain.value = 0.35; g.connect(s); s.connect(verb);
+    o.start(t); o.stop(t + 0.32);
+  }
+
+  /** 低音：方波加正弦補底，每拍推一下，整首的重心 */
+  function bassVoice(t, f, dur, gain, out) {
+    const g = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(260, t);
+    lp.frequency.linearRampToValueAtTime(140, t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.02);
+    g.gain.setValueAtTime(gain, t + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    lp.connect(g); g.connect(out);
+    [['square', f, 0.5], ['sine', f / 2, 1]].forEach(([ty, fr, lv]) => {
+      const o = ctx.createOscillator();
+      const og = ctx.createGain();
+      o.type = ty; o.frequency.value = fr; og.gain.value = lv;
+      o.connect(og); og.connect(lp);
+      o.start(t); o.stop(t + dur + 0.05);
+    });
+  }
+
+  /** 銅管齊奏：三顆失諧鋸齒 + 開起來的濾波器，大段落的重音靠它撐場 */
+  function brass(t, f, dur, gain, out) {
+    const g = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(400, t);
+    lp.frequency.linearRampToValueAtTime(f * 5 + 1200, t + 0.18);
+    lp.frequency.linearRampToValueAtTime(f * 2 + 400, t + dur);
+    lp.Q.value = 2;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.09);
+    g.gain.setValueAtTime(gain, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    lp.connect(g); g.connect(out);
+    const s = ctx.createGain(); s.gain.value = 0.45; g.connect(s); s.connect(verb);
+    [0.994, 1, 1.006].forEach((d) => {
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth'; o.frequency.value = f * d;
+      o.connect(lp);
+      o.start(t); o.stop(t + dur + 0.05);
+    });
+  }
+
+  /** 推進用的白噪上升音：接在段落交界，製造「要起飛了」的期待 */
+  function riser(t, dur, gain, out) {
+    const n = ctx.createBufferSource();
+    const bp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    n.buffer = noise; n.loop = true;
+    bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(300, t);
+    bp.frequency.exponentialRampToValueAtTime(7000, t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + dur * 0.85);
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    n.connect(bp); bp.connect(g); g.connect(out);
+    const s = ctx.createGain(); s.gain.value = 0.6; g.connect(s); s.connect(verb);
+    n.start(t, Math.random()); n.stop(t + dur + 0.05);
+  }
+
   /** 背景音樂：和弦墊 + 低頻 + 隨機鐘聲，另加一層緩慢掃過的星塵雜訊 */
   function ambient(start) {
     if (!boot()) return;
@@ -194,7 +338,7 @@
     const g = ctx.createGain();
     g.gain.value = 0;
     g.connect(master);
-    g.gain.linearRampToValueAtTime(0.5, ctx.currentTime + 6);
+    g.gain.linearRampToValueAtTime(0.62, ctx.currentTime + 2.5);
     const nodes = [];
 
     /* 星塵：窄帶雜訊慢慢在高頻來回掃，像艙外的太陽風 */
@@ -216,20 +360,65 @@
     n.start(); sw.start();
     nodes.push(n, sw);
 
-    let bar = 0;
+    /* 從第二段開始，一進站就有律動；從第一段起頭會空好幾秒像當掉 */
+    let bar = 8;
     let nextT = ctx.currentTime + 0.3;
     /* 提前兩秒排程，瀏覽器分頁切回來時才不會斷拍 */
     const pump = () => {
       while (nextT < ctx.currentTime + 2) {
-        const c = PROG[bar % PROG.length];
-        padVoice(nextT, hz(c.bass), BAR * 1.2, 0.12, g);
-        c.pad.forEach((st, i) => padVoice(nextT + i * 0.5, hz(st), BAR * 1.1 - i * 0.5, 0.05, g));
-        const bells = 1 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < bells; i++) {
-          const at = nextT + Math.random() * BAR;
-          bellVoice(at, hz(c.bass + 24 + PENTA[Math.floor(Math.random() * PENTA.length)]),
-            0.05 + Math.random() * 0.04, g);
+        const c = PROG[bar % 8];
+        const t0 = nextT;
+        /* 四段循環：0 只有墊子（呼吸）、1 進律動、2 全員、3 收起來再推上去。
+         * 段落會換，整首才不會從頭到尾都一樣重。 */
+        const sec = Math.floor(bar / 8) % 4;
+        const full = sec === 2;
+        const groove = sec >= 1;
+
+        /* 墊子：全程都在，但在有鼓的段落退到背景去 */
+        padVoice(t0, hz(c.bass + 12), BAR * 1.1, groove ? 0.05 : 0.1, g);
+        c.pad.forEach((st, i) => padVoice(t0 + i * 0.12, hz(st), BAR * 1.05, groove ? 0.025 : 0.045, g));
+
+        /* 低音：第 1、2+、4 拍，切分讓它往前推 */
+        [0, 1.5, 3].forEach((b, i) => bassVoice(t0 + b * BEAT, hz(c.bass),
+          BEAT * (i === 1 ? 1.4 : 1.2), 0.3, g));
+
+        if (groove) {
+          /* 大鼓：第 1 拍與第 3 拍後半，backbeat 的推力來源 */
+          kick(t0, 0.75, g);
+          kick(t0 + 2.5 * BEAT, 0.6, g);
+          if (bar % 2 === 1) kick(t0 + 3.5 * BEAT, 0.45, g);
+          /* 十六分音符的固定音型：音型固定、起點隨機跳，聽起來才有人在彈 */
+          for (let i = 0; i < 16; i++) {
+            if (i % 2 === 1 && Math.random() < 0.45) continue;
+            const st = c.arp[(i + bar) % c.arp.length] + 12 * (i % 8 < 4 ? 1 : 2);
+            pluck(t0 + i * BEAT / 4, hz(st), (i % 4 === 0 ? 0.075 : 0.045) * (full ? 1.2 : 1), g);
+          }
+          /* 碎星：八分音符的反拍 */
+          for (let i = 0; i < 8; i++) tick(t0 + (i + 0.5) * BEAT / 2, i % 2 ? 0.02 : 0.035, g);
         }
+
+        /* 段落開頭砸一下太鼓，讓人知道「換段了」 */
+        if (bar % 8 === 0) taiko(t0, 0.95, g);
+
+        /* 銅管：全員段落的第 1、3 拍齊奏，這是「震撼」的來源 */
+        if (full && bar % 2 === 0) {
+          c.pad.slice(0, 3).forEach((st) => {
+            brass(t0, hz(st - 12), BEAT * 1.6, 0.05, g);
+            brass(t0 + 2 * BEAT, hz(st - 12), BEAT * 1.4, 0.038, g);
+          });
+        }
+
+        /* 每段最後一小節掃一道上升音接下一段 */
+        if (bar % 8 === 7) riser(t0 + BAR * 0.35, BAR * 0.65, 0.07, g);
+
+        /* 鐘聲：安靜段落當主旋律，熱鬧段落只剩點綴 */
+        const bells = sec === 0 ? 2 + Math.floor(Math.random() * 2) : (Math.random() < 0.4 ? 1 : 0);
+        for (let i = 0; i < bells; i++) {
+          bellVoice(t0 + Math.floor(Math.random() * 4) * BEAT,
+            hz(c.bass + 24 + PENTA[Math.floor(Math.random() * PENTA.length)]),
+            0.05 + Math.random() * 0.035, g);
+        }
+
         nextT += BAR;
         bar++;
       }

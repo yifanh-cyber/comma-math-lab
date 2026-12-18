@@ -28,16 +28,62 @@
 
   let state = null;
 
+  const num = (v, d) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : d);
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+
+  /** 把讀進來的資料修回正確的形狀。
+   *  舊版只做 Object.assign，storage 被塞髒資料（例如 topics 變成字串）
+   *  就會在第一次 Object.values() 炸掉，整頁白屏而且學生沒辦法自救。 */
+  function sane(raw) {
+    const b = blank();
+    const o = obj(raw);
+    const s = Object.assign(b, o);
+    s.name = typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 12) : b.name;
+    s.grade = Number(o.grade) >= 1 && Number(o.grade) <= 6 ? Number(o.grade) : null;
+    s.xp = num(o.xp, 0);
+    s.chips = num(o.chips, 0);
+    s.log = arr(o.log).filter((x) => x && typeof x === 'object');
+    s.wrong = arr(o.wrong).filter((x) => x && typeof x === 'object' && typeof x.prompt === 'string');
+    s.topics = {};
+    Object.entries(obj(o.topics)).forEach(([id, t]) => {
+      const v = obj(t);
+      s.topics[id] = {
+        attempts: num(v.attempts, 0), correct: num(v.correct, 0),
+        stars: Math.min(3, num(v.stars, 0)), best: num(v.best, 0),
+        mastery: Math.min(100, num(v.mastery, 0)), runs: num(v.runs, 0),
+        perfect: !!v.perfect, last: typeof v.last === 'string' ? v.last : null,
+      };
+      /* 答對數不可能大於作答數 */
+      s.topics[id].correct = Math.min(s.topics[id].correct, s.topics[id].attempts);
+    });
+    const st = obj(o.streak);
+    s.streak = { last: typeof st.last === 'string' ? st.last : null, days: num(st.days, 0) };
+    const dl = obj(o.daily);
+    s.daily = {
+      date: typeof dl.date === 'string' ? dl.date : null,
+      grade: Number(dl.grade) >= 1 && Number(dl.grade) <= 6 ? Number(dl.grade) : null,
+      topics: arr(dl.topics).filter((x) => typeof x === 'string'),
+      done: arr(dl.done).filter((x) => typeof x === 'string'),
+      paid: Math.min(3, num(dl.paid, 0)),
+    };
+    return s;
+  }
+
   function load() {
     if (state) return state;
     try {
       const raw = localStorage.getItem(KEY);
-      state = raw ? Object.assign(blank(), JSON.parse(raw)) : blank();
+      state = sane(raw ? JSON.parse(raw) : null);
     } catch (e) {
       state = blank();
     }
     return state;
   }
+
+  /* 另一個分頁存檔時丟掉快取。
+   * 不然兩個分頁各自抱著一份舊 state，誰後存誰就把對方的進度整碗蓋掉。 */
+  global.addEventListener('storage', (e) => { if (e.key === KEY) state = null; });
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 無痕模式略過 */ }
@@ -48,6 +94,15 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   function today() { return ymd(new Date()); }
+
+  /** 連續天數要現算：前天以前就沒練了，紀錄已經斷掉，
+   *  不能一直把舊的天數掛在那裡當成還在連續。 */
+  function streakDays() {
+    const s = load();
+    if (!s.streak.last) return 0;
+    const y = ymd(new Date(Date.now() - 864e5));
+    return (s.streak.last === today() || s.streak.last === y) ? s.streak.days : 0;
+  }
 
   function topicStat(id) {
     const s = load();
@@ -60,7 +115,7 @@
     t.mastery = Math.round(((1 - w) * (t.mastery / 100) + w * (correct ? 1 : 0)) * 100);
   }
 
-  function recordAnswer(topicId, correct, q) {
+  function recordAnswer(topicId, correct, q, yours) {
     const s = load();
     const t = s.topics[topicId] || (s.topics[topicId] = topicStat(topicId));
     t.attempts += 1;
@@ -73,6 +128,8 @@
         topicId,
         prompt: q.prompt,
         answer: formatAnswer(q),
+        /* 連學生當時填了什麼一起存：只看正確答案看不出是哪裡想錯 */
+        yours: yours == null ? '' : String(yours),
         solution: q.solution || '',
         ts: Date.now(),
       });
@@ -155,7 +212,7 @@
     return {
       xp: s.xp, chips: s.chips, stars, maxStars, attempts, correct,
       accuracy: attempts ? Math.round((correct / attempts) * 100) : 0,
-      streak: s.streak.days, rank, next,
+      streak: streakDays(), rank, next,
       rankProgress: next ? (s.xp - rank.min) / (next.min - rank.min) : 1,
       name: s.name,
     };
@@ -235,7 +292,7 @@
   global.MathLab = Object.assign(global.MathLab || {}, {
     progress: {
       load, save, topicStat, gradeStat, overall, recordAnswer, finishMission,
-      dailyMission, setName, resetAll, removeWrong, formatAnswer, RANKS,
+      dailyMission, setName, resetAll, removeWrong, formatAnswer, RANKS, streakDays,
       getGrade, setGrade,
       get wrong() { return load().wrong; },
       get log() { return load().log; },

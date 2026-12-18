@@ -122,6 +122,7 @@
             <div style="flex:1;min-width:0">
               <span class="tag">${t ? t.code + ' ' + U.esc(t.name) : w.topicId}</span>
               <div class="rq" style="margin-top:8px">${w.prompt}</div>
+              ${w.yours ? `<div class="ra">你的答案：<b style="color:var(--txt-dim)">${U.esc(w.yours)}</b></div>` : ''}
               <div class="ra">正確答案：<b style="color:var(--red)">${U.esc(w.answer)}</b></div>
               ${w.solution ? `<div class="ra">${w.solution}</div>` : ''}
             </div>
@@ -145,7 +146,9 @@
     if (confirm('確定要清除這台裝置上的全部學習進度嗎？此動作無法復原。')) {
       P.resetAll();
       U.toast('進度已清除');
-      render();
+      /* 整頁重載：主控列的名字、階級、年級都是進頁時畫好的，
+       * 只重跑 render() 會留下一堆清不掉的舊數字 */
+      setTimeout(() => location.reload(), 900);
     }
   });
 
