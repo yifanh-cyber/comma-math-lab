@@ -64,8 +64,7 @@
     const fix = P.repairable();
     U.qs('#streakCard').innerHTML = `
       <p class="eyebrow">STREAK SHIELD / 補簽卡</p>
-      <p class="col-say">連續練習斷掉就要從 1 重新算。<b>補簽卡只能補「昨天漏掉的那一天」</b>，
-        而且一次只補一張 —— 空了兩天以上就真的接不回來了，這個數字才有意義。</p>
+      <p class="col-say">連續練習斷掉就要從 1 重新算。<b>補簽卡只能補「昨天漏掉的那一天」</b>。</p>
       <div class="col-shield">
         <div>
           <div class="cs-num num">${ov.makeup}<small> / ${P.MAKEUP.max} 張</small></div>
