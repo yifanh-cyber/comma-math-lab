@@ -9,9 +9,12 @@
   U.renderFoot();
 
   // 沒帶 ?g 時，用太空人選的年級；都沒有才預設一年級
-  const g = Number(U.param('g')) || P.getGrade() || 1;
+  // ?g 只接受 1–6 的整數：?g=99、?g=abc 以前會把學生選好的年級洗成一年級
+  const raw = U.param('g');
+  const asked = /^[1-6]$/.test(String(raw || '').trim()) ? Number(raw) : null;
+  const g = asked || P.getGrade() || 1;
   const pod = CURRICULUM.find((x) => x.grade === g) || CURRICULUM[0];
-  if (U.param('g')) P.setGrade(pod.grade);
+  if (asked) P.setGrade(pod.grade);
   const st = P.gradeStat(pod.grade);
 
   const rk = U.crewRank(pod.grade);
@@ -31,7 +34,8 @@
 
   U.qs('#gradeSwitch').innerHTML = CURRICULUM.map((x) =>
     `<a href="grade.html?g=${x.grade}" class="${x.grade === pod.grade ? 'on' : ''}">${x.code} ${x.grade}年級</a>`).join('')
-    + `<a href="play.html?t=${MathLab.CHALLENGE.id}" class="xc-chip">XC 資優挑戰</a>`;
+    // 資優挑戰依年級給對應難度，小一不會直接撞上工程問題和時鐘夾角
+    + `<a href="play.html?t=${MathLab.challengeFor(pod.grade).id}" class="xc-chip">${MathLab.challengeFor(pod.grade).code} 資優挑戰</a>`;
 
   U.qs('#dockMsg').textContent = `HATCH OPEN · ${pod.code} 艙門已開啟`;
   U.qs('#railR').textContent = `O₂ 100% · GRAV 1.0G · CREW 1 · MOD ${st.attempted}/${st.total}`;

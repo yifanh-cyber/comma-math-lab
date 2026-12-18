@@ -195,6 +195,7 @@
       </div>
       <button class="warp-skip" type="button">SKIP ▸</button>`;
     document.body.appendChild(el);
+    if (global.MathLab.sfx) global.MathLab.sfx.play('warp');
     const stopGlobe = global.MathLab.globe(el.querySelector('.warp-earth'), {
       px: 1160, scale: 0.45, pods: 6, litPod: 0,
     });
@@ -222,7 +223,28 @@
         <nav class="console-nav">
           ${NAV.map((n) => `<a href="${n.href}" class="${n.key === active ? 'on' : ''}">${n.label}</a>`).join('')}
         </nav>
+        <button class="sfx-btn" id="sfxBtn" type="button" aria-pressed="${S.on}"
+          title="開啟／關閉宇宙音效">${sfxIcon(S.on)}</button>
       </div>`;
+    const b = qs('#sfxBtn');
+    b.addEventListener('click', () => {
+      S.setOn(!S.on);
+      b.setAttribute('aria-pressed', String(S.on));
+      b.innerHTML = sfxIcon(S.on);
+    });
+  }
+
+  const S = global.MathLab.sfx || { on: false, setOn() {}, play() {}, ambient() {} };
+
+  /** 喇叭圖示；關閉時少兩道音波並打一條斜線 */
+  function sfxIcon(isOn) {
+    return `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none"
+      stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" fill="currentColor" stroke="none"/>
+      ${isOn
+        ? '<path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.6a7.8 7.8 0 0 1 0 10.8"/>'
+        : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}
+    </svg><span class="sfx-lab">${isOn ? 'SFX' : 'MUTE'}</span>`;
   }
 
   function renderFoot() {
@@ -246,6 +268,7 @@
       document.body.appendChild(el);
     }
     el.textContent = msg;
+    if (global.MathLab.sfx) global.MathLab.sfx.play('toast');
     requestAnimationFrame(() => el.classList.add('show'));
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), 2200);

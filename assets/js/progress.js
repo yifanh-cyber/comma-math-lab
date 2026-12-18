@@ -22,7 +22,7 @@
     topics: {},
     wrong: [],
     streak: { last: null, days: 0 },
-    daily: { date: null, grade: null, topics: [], done: [] },
+    daily: { date: null, grade: null, topics: [], done: [], paid: 0 },
     log: [],
   });
 
@@ -66,8 +66,8 @@
     t.attempts += 1;
     if (correct) {
       t.correct += 1;
-      s.xp += 10;
-      s.chips += 1;
+      /* XP 不在這裡入帳：答一題就加分的話，只做第 1 題再重整就能無限刷 XP。
+       * 統一等 finishMission 整場結算。 */
     } else if (q) {
       s.wrong.unshift({
         topicId,
@@ -84,7 +84,8 @@
   }
 
   function formatAnswer(q) {
-    if (q.type === 'frac') return `${q.answer.n}/${q.answer.d}`;
+    /* 約分後分母是 1 就是整數，寫成「4/1」會讓學生以為自己答錯 */
+    if (q.type === 'frac') return q.answer.d === 1 ? String(q.answer.n) : `${q.answer.n}/${q.answer.d}`;
     if (q.type === 'mc') return q.choices[q.answer];
     return String(q.answer) + (q.unit ? ` ${q.unit}` : '');
   }
@@ -98,8 +99,11 @@
     t.runs = (t.runs || 0) + 1;
     t.best = Math.max(t.best || 0, correct);
     t.stars = Math.max(prevStars, stars);
-    let bonus = 0;
-    if (rate === 1) bonus += 60;
+    /* 整場結算：答對題數 × 10，中途離開或重整就領不到 */
+    let bonus = correct * 10;
+    s.chips += correct;
+    /* 全對獎勵只給第一次，否則同一個模組可以重複刷 */
+    if (rate === 1 && !t.perfect) { bonus += 60; t.perfect = true; }
     if (stars > prevStars) bonus += 40 * (stars - prevStars);
     s.xp += bonus;
 
@@ -111,11 +115,14 @@
       s.streak.last = d;
     }
 
-    // 今日任務
+    // 今日任務：一天最多領三次，避免切換年級重新指派後重複領獎
     if (s.daily.date === d && s.daily.topics.includes(topicId) && !s.daily.done.includes(topicId)) {
       s.daily.done.push(topicId);
-      s.xp += 30;
-      bonus += 30;
+      if ((s.daily.paid || 0) < 3) {
+        s.daily.paid = (s.daily.paid || 0) + 1;
+        s.xp += 30;
+        bonus += 30;
+      }
     }
 
     s.log.unshift({ topicId, correct, total, stars, ts: Date.now() });
@@ -185,7 +192,13 @@
       if (picked.length >= 3) break;
       if (!picked.includes(x)) picked.push(x);
     }
-    s.daily = { date: d, grade: my, topics: picked.sort((a, b) => a.grade - b.grade).map((x) => x.id), done: [] };
+    /* 換年級會重新指派，但 paid 要留著，否則獎勵可以循環領 */
+    s.daily = {
+      date: d, grade: my,
+      topics: picked.sort((a, b) => a.grade - b.grade).map((x) => x.id),
+      done: [],
+      paid: s.daily.date === d ? (s.daily.paid || 0) : 0,
+    };
     save();
     return s.daily;
   }

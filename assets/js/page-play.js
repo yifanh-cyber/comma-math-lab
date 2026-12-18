@@ -20,6 +20,15 @@
   }
   document.title = `${topic.name} — 逗點 AI 數學實驗室`;
 
+  /* 注音：一二年級與初階資優預設開啟，小一小二還在學認字 */
+  const ZY_KEY = 'commaMathLab.zhuyin';
+  const zyDefault = topic.grade ? topic.grade <= 2 : topic.band === 1;
+  let zyOn = (() => {
+    try { const v = localStorage.getItem(ZY_KEY); return v === null ? zyDefault : v === '1'; }
+    catch (e) { return zyDefault; }
+  })();
+  const zy = (el) => { if (zyOn && MathLab.zhuyin) MathLab.zhuyin.annotate(el); };
+
   const TOTAL = 10;
   let questions = buildMission(topicId, TOTAL);
   let idx = 0;
@@ -29,29 +38,49 @@
   const wrongLog = [];
 
   /* ---------- 答案比對 ---------- */
+  /** 把全形數字、全形負號、千分位逗號正規化成一般數字字串。
+   *  小朋友用注音鍵盤常打出「５」，以前會被判錯還寫進錯題本。 */
+  function norm(v) {
+    return String(v)
+      .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+      .replace(/[．。]/g, '.')
+      .replace(/[−–—ー]/g, '-')
+      .replace(/[，,\s]/g, '')
+      .trim();
+  }
+  /** 只接受十進位寫法，擋掉 0x10、1e3 這種會被 Number() 吃下去的格式 */
+  function toNum(v) {
+    const t = norm(v);
+    if (!/^-?\d*\.?\d+$/.test(t)) return NaN;
+    return Number(t);
+  }
+
   function readAnswer(q) {
     if (q.type === 'mc') return selected;
     if (q.type === 'frac' && q.answer.d !== 1) {
-      const n = U.qs('#ansN').value.trim();
-      const d = U.qs('#ansD').value.trim();
+      const n = norm(U.qs('#ansN').value);
+      const d = norm(U.qs('#ansD').value);
       if (n === '' || d === '') return null;
-      return { n: Number(n), d: Number(d) };
+      return { n: toNum(n), d: toNum(d) };
     }
-    const v = U.qs('#ansNum').value.trim().replace(/，/g, '').replace(/,/g, '');
+    const v = norm(U.qs('#ansNum').value);
     if (v === '') return null;
-    const num = Number(v);
-    return Number.isFinite(num) ? num : NaN;
+    return toNum(v);
   }
 
   function isCorrect(q, got) {
     if (got === null || got === undefined) return false;
     if (q.type === 'mc') return got === q.answer;
     if (q.type === 'frac' && q.answer.d !== 1) {
-      if (!got || !Number.isFinite(got.n) || !Number.isFinite(got.d) || got.d === 0) return false;
+      /* 分子分母只收正整數：以前 2.5/5 或 -1/-2 都會被判對 */
+      if (!got || !Number.isInteger(got.n) || !Number.isInteger(got.d) || got.d <= 0) return false;
       return got.n * q.answer.d === q.answer.n * got.d;
     }
     const target = q.type === 'frac' ? q.answer.n : q.answer;
-    return Number.isFinite(got) && Math.abs(got - target) < 0.011;
+    if (!Number.isFinite(got)) return false;
+    /* 容差只給小數題；整數題放水 0.011，5.01 也會算對 */
+    if (Number.isInteger(target)) return got === target;
+    return Math.abs(got - target) < 0.011;
   }
 
   function answerText(q) {
@@ -92,8 +121,8 @@
         <span class="mono num" style="font-size:13px;color:var(--txt-hi);font-weight:700">${idx + 1}/${TOTAL}</span>
       </div>
       <div class="play-meta">
-        <span>${topic.code} · ${topic.grade ? topic.grade + '年級' : '資優挑戰'} · ${U.esc(topic.name)}</span>
-        <span>答對 ${correctCount} 題</span>
+        <span>${topic.code} · ${topic.grade ? topic.grade + '年級' : U.esc(topic.gradeName || '資優挑戰')} · ${U.esc(topic.name)}</span>
+        <span>答對 ${correctCount} 題${zyDefault ? ` <button class="zy-toggle" id="zyBtn">注音 ${zyOn ? 'ON' : 'OFF'}</button>` : ''}</span>
       </div>
 
       <div class="q-card">
@@ -115,6 +144,15 @@
         </div>
       </div>`;
 
+    zy(U.qs('.q-body'));
+
+    const zyBtn = U.qs('#zyBtn');
+    if (zyBtn) zyBtn.addEventListener('click', () => {
+      zyOn = !zyOn;
+      try { localStorage.setItem(ZY_KEY, zyOn ? '1' : '0'); } catch (e) { /* 無痕模式略過 */ }
+      renderQuestion();
+    });
+
     const first = U.qs('#ansNum') || U.qs('#ansN');
     if (first) first.focus();
 
@@ -123,11 +161,14 @@
       U.qsa('.choice').forEach((x) => x.classList.remove('sel'));
       b.classList.add('sel');
       selected = Number(b.dataset.i);
+      MathLab.sfx.play('pick');
     }));
 
     U.qs('#submitBtn').addEventListener('click', submit);
     U.qs('#hintBtn').addEventListener('click', () => {
       U.qs('#hintSlot').innerHTML = `<div class="hint-box"><b>HINT / 提示</b>${U.esc(q.hint || '仔細讀題目，先找出已知條件。')}</div>`;
+      zy(U.qs('#hintSlot'));
+      MathLab.sfx.play('hint');
       U.qs('#hintBtn').disabled = true;
     });
   }
@@ -140,6 +181,8 @@
 
     answered = true;
     const ok = isCorrect(q, got);
+    MathLab.sfx.play('send');
+    setTimeout(() => MathLab.sfx.play(ok ? 'right' : 'wrong'), 180);
     if (ok) correctCount++;
     else wrongLog.push({ prompt: q.prompt, your: q.type === 'mc' ? q.choices[got] : fmtGot(q, got), right: answerText(q), solution: q.solution });
 
@@ -164,6 +207,9 @@
           : `<p>正確答案是 <b style="color:var(--red)">${answerText(q)}</b>。</p>`}
         ${q.solution ? `<div class="sol">${q.solution}</div>` : ''}
       </div>`;
+    zy(U.qs('#verdictSlot'));
+    const zyBtn2 = U.qs('#zyBtn');
+    if (zyBtn2) zyBtn2.disabled = true;   // 作答後再切換會把判定結果洗掉
 
     U.qs('#qFoot').innerHTML = `<button class="btn btn-primary btn-lg" id="nextBtn">${idx + 1 >= TOTAL ? '查看任務報告 →' : '下一題 →'}</button>`;
     U.qs('#nextBtn').focus();
@@ -184,6 +230,9 @@
   /* ---------- 任務報告 ---------- */
   function renderReport() {
     const res = P.finishMission(topicId, correctCount, TOTAL);
+    MathLab.sfx.play('done');
+    /* 星數有進步才加那顆亮晶晶的音，不然每次結算都一樣就不特別了 */
+    if (res.stars > res.prevStars) setTimeout(() => MathLab.sfx.play('star'), 620);
     const ov = P.overall();
     const pct = Math.round((correctCount / TOTAL) * 100);
     const verdict = res.stars === 3 ? '完美通過，模組已精熟。'
