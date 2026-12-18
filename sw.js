@@ -2,7 +2,7 @@
  * 策略一律是「先連網、連不到才用快取」。
  * 反過來做（cache-first）在 GitHub Pages 上會讓學生卡在舊版本，
  * 而這個站沒有後端，更新全靠重新抓檔。 */
-const CACHE = 'comma-math-lab-v10';
+const CACHE = 'comma-math-lab-v11';
 const SHELL = [
   './',
   './index.html',
@@ -31,9 +31,9 @@ const SHELL = [
   './assets/js/page-teacher.js',
   './assets/img/brand-mark.webp',
   './assets/img/brand-word.webp',
-  './assets/img/favicon-32.png',
-  './assets/img/icon-180.png',
-  './assets/img/icon-512.png',
+  './assets/img/favicon-32-v2.png',
+  './assets/img/icon-180-v2.png',
+  './assets/img/icon-512-v2.png',
   /* 場景圖一起預抓。它們合計約 780KB，裝一次而已，
    * 換來的是離線時每一頁都還有背景跟主視覺，不會只剩白框。
    * 標本艙那 16 張小圖沒放進來 —— 要進那一頁才用得到，
