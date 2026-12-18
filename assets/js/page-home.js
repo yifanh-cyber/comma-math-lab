@@ -20,21 +20,14 @@
   /* ---- 學習星系圖 ----
    * 以前整張是一張 webp，星數畫死在圖裡，只能拿徽章去蓋。
    * 現在六艙跟 AI 核心都去背成獨立 sprite，軌道環改用 SVG 幾何畫出來，
-   * 所以環會轉、光點會沿著環跑、艙體會浮，背景也整個透掉融進星空。
+   * 所以環會轉、光點會沿著環跑、六艙真的繞著核心公轉。
    *
-   * 座標系跟原圖一致：1000×880，中心 (500,440)，軌道半徑 340。
-   * 六艙平均分在 60° 上：上、右上、右下、下、左下、左上。
-   * 百分比是 500±340·cos / 440±340·sin 換算來的，圖縮放時自己跟著走。
-   * up / dn 決定名牌掛在艙體下面還上面 —— 一律朝核心那側，
-   * 跟原圖一樣，也保證名牌不會頂出容器。 */
-  const MAP = {
-    4: [50, 11.36, 'up'],
-    5: [79.44, 30.68, 'up'],
-    6: [79.44, 69.32, 'dn'],
-    1: [50, 88.64, 'dn'],
-    2: [20.56, 69.32, 'dn'],
-    3: [20.56, 30.68, 'up'],
-  };
+   * 艙體不再寫死百分比座標，改成只給一個起始角度：
+   * 每艙包一層 .pod-arm，那是釘在中心的 0×0 支點，轉它等於轉一根看不見的指針，
+   * 艙體掛在指針 34cqw 處（＝原圖半徑 340 / 寬 1000），所以半徑永遠貼著軌道環。
+   * 艙體自己反向轉同樣角速度，所以繞著跑的時候機身還是正的，字不會倒過來。
+   * 角度 -90 是正上方，順時鐘每 60° 一艙。 */
+  const ANGLE = { 4: -90, 5: -30, 6: 30, 1: 90, 2: 150, 3: 210 };
   /* 艙體依順時鐘排，DOM 順序跟視覺順序一致，Tab 鍵才會照著環走 */
   const ORDER = [4, 5, 6, 1, 2, 3];
 
@@ -42,17 +35,18 @@
     const pods = ORDER.map((n) => {
       const g = CURRICULUM.find((c) => c.grade === n);
       const st = P.gradeStat(n);
-      const [x, y, side] = MAP[n];
       const maxed = st.stars === st.maxStars && st.maxStars > 0;
-      return `<button class="pod ${side} ${st.attempted ? 'lit' : ''} ${maxed ? 'maxed' : ''}" type="button"
-        data-grade="${n}" style="left:${x}%;top:${y}%"
-        aria-label="${g.code} ${g.name}，${st.stars} 顆星，共 ${st.maxStars} 顆">
-        <img src="assets/img/pod-${n}.webp" alt="" width="278" height="161" decoding="async">
-        <span class="pod-lab">
-          <span class="pl-name">${g.code} ${g.name}</span>
-          <span class="pl-star">${st.stars}/${st.maxStars}★</span>
-        </span>
-      </button>`;
+      return `<div class="pod-arm" style="--a:${ANGLE[n]}deg">
+        <button class="pod ${st.attempted ? 'lit' : ''} ${maxed ? 'maxed' : ''}" type="button"
+          data-grade="${n}"
+          aria-label="${g.code} ${g.name}，${st.stars} 顆星，共 ${st.maxStars} 顆">
+          <img src="assets/img/pod-${n}.webp" alt="" width="278" height="161" decoding="async">
+          <span class="pod-lab">
+            <span class="pl-name">${g.code} ${g.name}</span>
+            <span class="pl-star">${st.stars}/${st.maxStars}★</span>
+          </span>
+        </button>
+      </div>`;
     }).join('');
 
     return `<div class="orbit-map">

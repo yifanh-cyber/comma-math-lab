@@ -327,7 +327,11 @@ hr.rule {
  * 再用 max(Ncqw, Npx) 壓一個下限，手機上字才不會縮成看不見。 */
 .orbit-map {
   position: relative; container-type: inline-size;
-  aspect-ratio: 1000 / 880; margin: 0 auto; max-width: 1000px;
+  /* 比原圖的 1000/880 再高一點：艙體繞到正下方時，名牌掛在機身下面，
+   * 880 的高度會把名牌切掉。960 剛好容得下（計算見下方 .pod-lab）。
+   * SVG 是 xMidYMid meet，容器變高時它仍貼齊寬度、垂直置中，
+   * 所以環半徑依舊剛好是 34cqw、圓心依舊在 (50%, 50%)。 */
+  aspect-ratio: 1000 / 960; margin: 0 auto; max-width: 1000px;
 }
 /* 核心背後的一團光暈：讓去背後的 sprite 有東西坐著，不會浮在空中 */
 .orbit-map::before {
@@ -365,34 +369,50 @@ hr.rule {
 .orbit-spark.s2 { animation-delay: -5.6s; }
 .orbit-spark.s3 { animation-delay: -11.3s; }
 .orbit-spark.s3 i { background: #d8ecff; box-shadow: 0 0 12px 3px rgba(110, 180, 255, 0.85); }
-/* 艙體：百分比座標指的是 sprite 的中心，所以 translate(-50%,-50%)。
- * 名牌用絕對定位掛在 sprite 外面，這樣按鈕本身的盒子就等於 sprite，
- * 中心永遠準準地落在軌道上，不會被名牌的高度推開。 */
-.pod {
-  position: absolute; transform: translate(-50%, -50%);
-  width: max(21cqw, 86px); background: none; border: 0; padding: 0; cursor: pointer;
-  transition: transform 0.2s, filter 0.2s;
+/* 公轉：.pod-arm 跟光點的作法一樣，是釘在中心的 0×0 支點。
+ * --a 是這一艙的起始角度（由 JS 寫在 style 上），關鍵詞是「起始」——
+ * keyframes 裡用 calc(var(--a) + 360deg)，所以每艙都從自己的位置開始繞一整圈。
+ * 150s 一圈是刻意慢的：這六個是要給小朋友點的按鈕，不是跑馬燈，
+ * 滑鼠移過去的那一兩秒內它幾乎沒動，滑到了還會整個停住。 */
+.pod-arm {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+  transform: rotate(var(--a));
+  animation: armSpin 150s linear infinite;
 }
+/* 艙體掛在支點 34cqw 處（原圖半徑 340 / 寬 1000），
+ * 再反向轉掉支點的旋轉，機身與名牌才會始終朝上。
+ * 兩個動畫同長度、同時起跑，抵銷得乾乾淨淨。 */
+.pod {
+  position: absolute; left: 34cqw; top: 0;
+  transform: translate(-50%, -50%) rotate(calc(-1 * var(--a)));
+  animation: podUpright 150s linear infinite;
+  width: max(21cqw, 86px); background: none; border: 0; padding: 0; cursor: pointer;
+}
+/* 艙體本身的 transform 被動畫佔用了，:hover 再寫 transform 也蓋不過去，
+ * 所以放大改掛在裡面的圖上。 */
 .pod img {
   width: 100%; height: auto; display: block;
   filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.6));
-  animation: podBob 6.2s ease-in-out infinite;
+  transition: transform 0.2s, filter 0.2s;
 }
-.pod:nth-of-type(2) img { animation-delay: -1s; }
-.pod:nth-of-type(3) img { animation-delay: -2s; }
-.pod:nth-of-type(4) img { animation-delay: -3.1s; }
-.pod:nth-of-type(5) img { animation-delay: -4.2s; }
-.pod:nth-of-type(6) img { animation-delay: -5.2s; }
-.pod:hover, .pod:focus-visible { transform: translate(-50%, -50%) scale(1.07); outline: none; }
-.pod:hover img, .pod:focus-visible img { filter: drop-shadow(0 0 18px var(--red-glow)); }
+.pod:focus-visible { outline: none; }
+.pod:hover img, .pod:focus-visible img {
+  transform: scale(1.08); filter: drop-shadow(0 0 18px var(--red-glow));
+}
+/* 滑到任何一艙就整個停下來，小朋友不必追著移動的目標按 */
+.orbit-map:has(.pod:hover) .pod-arm, .orbit-map:has(.pod:hover) .pod,
+.orbit-map:has(.pod:focus-visible) .pod-arm, .orbit-map:has(.pod:focus-visible) .pod {
+  animation-play-state: paused;
+}
+/* 名牌一律掛在機身下面。艙體會繞，上下沒有固定的「朝核心那側」可言，
+ * 統一向下才不會轉到一半名牌突然換邊。
+ * 容器 960 高容得下：最下面那艙中心在 y=820，+61 半機身 +7 間距 +30 名牌 = 918。 */
 .pod-lab {
   position: absolute; left: 50%; transform: translateX(-50%);
+  top: calc(100% + max(0.7cqw, 5px));
   display: flex; flex-direction: column; align-items: center; gap: max(0.45cqw, 3px);
   font-family: var(--mono); line-height: 1; white-space: nowrap;
 }
-/* 名牌一律放在艙體跟核心之間，跟原圖一樣，也不會頂出容器外 */
-.pod.up .pod-lab { top: calc(100% + max(0.7cqw, 5px)); }
-.pod.dn .pod-lab { bottom: calc(100% + max(0.7cqw, 5px)); }
 .pl-name { font-size: max(1.25cqw, 10px); letter-spacing: 0.1em; color: #bcd8f5; }
 .pl-star {
   display: inline-flex; align-items: center; gap: max(0.5cqw, 4px);
@@ -413,7 +433,14 @@ hr.rule {
   .pod-lab { flex-direction: row; align-items: center; gap: 5px; }
   .pl-name { font-size: 9.5px; }
 }
-@keyframes podBob { 50% { transform: translateY(-2.2%); } }
+@keyframes armSpin {
+  from { transform: rotate(var(--a)); }
+  to { transform: rotate(calc(var(--a) + 360deg)); }
+}
+@keyframes podUpright {
+  from { transform: translate(-50%, -50%) rotate(calc(-1 * var(--a))); }
+  to { transform: translate(-50%, -50%) rotate(calc(-1 * var(--a) - 360deg)); }
+}
 @keyframes corePulse { 50% { filter: brightness(1.22) saturate(1.1); transform: translate(-50%, -50%) scale(1.035); } }
 @keyframes systemIn { from { opacity: 0; transform: scale(.78) rotate(-8deg); } to { opacity: 1; transform: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
