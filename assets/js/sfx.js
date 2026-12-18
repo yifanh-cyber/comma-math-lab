@@ -11,7 +11,14 @@
     if (ctx) return ctx;
     const AC = global.AudioContext || global.webkitAudioContext;
     if (!AC) return null;
+    /* iPhone 預設把 Web Audio 當成「鈴聲」類別，手機側邊的靜音鍵一撥就整個靜掉，
+     * 使用者會以為網站壞了。宣告成 playback 之後才會走媒體音量，跟看影片一樣。 */
+    try {
+      if (global.navigator && navigator.audioSession) navigator.audioSession.type = 'playback';
+    } catch (e) { /* 舊版 Safari 沒有這個 API */ }
     ctx = new AC();
+    /* 手機上 new AudioContext() 一定是 suspended，要在使用者動作的當下 resume */
+    if (ctx.state === 'suspended') ctx.resume().catch(() => { /* 還沒有使用者動作 */ });
 
     master = ctx.createGain();
     master.gain.value = 0.85;
@@ -436,9 +443,15 @@
     if (on) play('tap');
   }
 
-  /** 第一次點擊或按鍵才真正開音訊，之後全站共用 */
+  /** 第一次點擊或按鍵才真正開音訊，之後全站共用。
+   *  手機上每次換頁都是新的 AudioContext，所以這支要能被重複呼叫。 */
   function arm() {
-    if (booted) return;
+    if (booted) {
+      /* 已經開過但被系統掛起（接電話、切到別的 App、鎖畫面）就叫醒它 */
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => { /* 等下一次點擊 */ });
+      if (on && !amb) ambient(true);
+      return;
+    }
     booted = true;
     boot();
     if (on) ambient(true);
@@ -451,7 +464,15 @@
     /* 選項和送出有自己的聲音，別疊兩層 */
     if (el && !el.classList.contains('choice') && el.id !== 'submitBtn') play('tap');
   }, true);
-  document.addEventListener('keydown', arm, { once: true, capture: true });
+  /* iOS 上 pointerdown 不一定算「使用者操作」，touchend 與 click 一定算，補兩道保險 */
+  document.addEventListener('touchend', arm, true);
+  document.addEventListener('click', arm, true);
+  document.addEventListener('keydown', arm, true);
+
+  /* 從背景切回來時 iOS 會讓音訊停在 suspended，不叫醒就一路安靜到關頁 */
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) arm();
+  });
 
   global.MathLab = Object.assign(global.MathLab || {}, {
     sfx: { play, ambient, setOn, get on() { return on; } },
