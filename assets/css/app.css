@@ -717,6 +717,16 @@ ruby rt {
 }
 .ans-input::placeholder { color: rgba(255, 255, 255, 0.18); }
 .ans-input:focus { border-color: var(--red); box-shadow: 0 0 0 3px var(--red-soft), 0 0 30px -8px var(--red-glow); }
+/* 格式打錯時晃一下。這不是答錯，只是請他改寫法，所以不上紅底 */
+.ans-input.shake { animation: ansShake 0.4s; }
+@keyframes ansShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) { .ans-input.shake { animation: none; } }
 .ans-unit { text-align: center; font-family: var(--mono); font-size: 12px; color: var(--txt-dim); margin-top: 8px; letter-spacing: 0.12em; }
 .frac-input { display: flex; align-items: center; justify-content: center; gap: 14px; }
 .frac-input .stack { display: flex; flex-direction: column; gap: 6px; align-items: center; }

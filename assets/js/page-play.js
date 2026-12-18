@@ -35,6 +35,8 @@
   let correctCount = 0;
   let answered = false;
   let selected = null;
+  /* 切注音會重畫整題，提示開過就要跟著回來，不然學生會以為提示被吃掉了 */
+  let hintShown = false;
   const wrongLog = [];
 
   /* ---------- 答案比對 ---------- */
@@ -55,17 +57,25 @@
     return Number(t);
   }
 
+  /** 格式錯誤的標記。「沒填」和「填了但不是數字」要分開：
+   *  前者提醒填答，後者提醒改寫法，兩種都不該當成答錯計分、也不該進錯題本。 */
+  const BAD = { 格式錯誤: true };
+
   function readAnswer(q) {
     if (q.type === 'mc') return selected;
     if (q.type === 'frac' && q.answer.d !== 1) {
       const n = norm(U.qs('#ansN').value);
       const d = norm(U.qs('#ansD').value);
       if (n === '' || d === '') return null;
-      return { n: toNum(n), d: toNum(d) };
+      const vn = toNum(n), vd = toNum(d);
+      /* 分子分母只收整數，分母不能是 0 */
+      if (!Number.isInteger(vn) || !Number.isInteger(vd) || vd === 0) return BAD;
+      return { n: vn, d: vd };
     }
     const v = norm(U.qs('#ansNum').value);
     if (v === '') return null;
-    return toNum(v);
+    const num = toNum(v);
+    return Number.isFinite(num) ? num : BAD;
   }
 
   function isCorrect(q, got) {
@@ -124,7 +134,10 @@
       </div>
       <div class="play-meta">
         <span>${topic.code} · ${topic.grade ? topic.grade + '年級' : U.esc(topic.gradeName || '資優挑戰')} · ${U.esc(topic.name)}</span>
-        <span>答對 ${correctCount} 題${zyDefault ? ` <button class="zy-toggle" id="zyBtn" type="button" aria-pressed="${zyOn}" aria-label="開啟或關閉注音標示">注音 ${zyOn ? 'ON' : 'OFF'}</button>` : ''}</span>
+        ${/* 注音鈕每個年級都要在。設定是全站共用的，小一打開之後到了五年級還跟著，
+              原本只有一二年級看得到按鈕，高年級就關不掉；只在開著時顯示也不行，
+              關掉之後按鈕跟著消失就再也開不回來。 */ ''}
+        <span>答對 ${correctCount} 題 <button class="zy-toggle" id="zyBtn" type="button" aria-pressed="${zyOn}" aria-label="開啟或關閉注音標示">注音 ${zyOn ? 'ON' : 'OFF'}</button></span>
       </div>
 
       <div class="q-card">
@@ -150,9 +163,27 @@
 
     const zyBtn = U.qs('#zyBtn');
     if (zyBtn) zyBtn.addEventListener('click', () => {
+      /* 加上／拿掉注音一定要重畫整題（ruby 無法原地還原），
+       * 所以先把學生已經填的內容留下來，重畫完再放回去，不要清空他的作答。 */
+      const draft = {
+        num: U.qs('#ansNum') ? U.qs('#ansNum').value : null,
+        n: U.qs('#ansN') ? U.qs('#ansN').value : null,
+        d: U.qs('#ansD') ? U.qs('#ansD').value : null,
+        sel: selected,
+      };
       zyOn = !zyOn;
       try { localStorage.setItem(ZY_KEY, zyOn ? '1' : '0'); } catch (e) { /* 無痕模式略過 */ }
       renderQuestion();
+      if (draft.num !== null && U.qs('#ansNum')) U.qs('#ansNum').value = draft.num;
+      if (draft.n !== null && U.qs('#ansN')) U.qs('#ansN').value = draft.n;
+      if (draft.d !== null && U.qs('#ansD')) U.qs('#ansD').value = draft.d;
+      if (draft.sel !== null) {
+        selected = draft.sel;
+        const b = U.qs(`.choice[data-i="${draft.sel}"]`);
+        if (b) { b.classList.add('sel'); b.setAttribute('aria-pressed', 'true'); }
+      }
+      const back = U.qs('#zyBtn');
+      if (back) back.focus();
     });
 
     const first = U.qs('#ansNum') || U.qs('#ansN');
@@ -172,11 +203,17 @@
 
     U.qs('#submitBtn').addEventListener('click', submit);
     U.qs('#hintBtn').addEventListener('click', () => {
-      U.qs('#hintSlot').innerHTML = `<div class="hint-box"><b>HINT / 提示</b>${U.esc(q.hint || '仔細讀題目，先找出已知條件。')}</div>`;
-      zy(U.qs('#hintSlot'));
+      hintShown = true;
+      showHint(q);
       MathLab.sfx.play('hint');
-      U.qs('#hintBtn').disabled = true;
     });
+    if (hintShown) showHint(q);
+  }
+
+  function showHint(q) {
+    U.qs('#hintSlot').innerHTML = `<div class="hint-box"><b>HINT / 提示</b>${U.esc(q.hint || '仔細讀題目，先找出已知條件。')}</div>`;
+    zy(U.qs('#hintSlot'));
+    U.qs('#hintBtn').disabled = true;
   }
 
   function submit() {
@@ -184,6 +221,16 @@
     const q = questions[idx];
     const got = readAnswer(q);
     if (got === null) { U.toast('請先填入答案'); return; }
+    if (got === BAD) {
+      /* 打成「3公分」「一半」這種是寫法問題不是觀念錯誤：請他重寫，不計分 */
+      U.toast(q.type === 'frac' && q.answer.d !== 1
+        ? '分子、分母請各填一個整數，分母不能是 0'
+        : '請只輸入數字，例如 12 或 3.5');
+      MathLab.sfx.play('tap');
+      U.qsa('.ans-input').forEach((i) => { i.classList.add('shake'); });
+      setTimeout(() => U.qsa('.ans-input').forEach((i) => i.classList.remove('shake')), 420);
+      return;
+    }
 
     answered = true;
     const ok = isCorrect(q, got);
@@ -230,6 +277,7 @@
 
   function next() {
     idx++;
+    hintShown = false;
     if (idx >= TOTAL) renderReport();
     else renderQuestion();
   }
