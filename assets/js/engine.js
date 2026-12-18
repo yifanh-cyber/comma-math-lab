@@ -412,19 +412,19 @@
     },
 
     'g1-shape': (lv) => {
+      /* 一年級只認三角形、正方形、長方形、圓形。
+       * 五邊形、六邊形是二年級的「平面圖形」，已經搬到 g2-shape2。 */
       const shapes = [
         { n: '三角形', edge: 3, corner: 3 },
         { n: '正方形', edge: 4, corner: 4 },
         { n: '長方形', edge: 4, corner: 4 },
-        { n: '五邊形', edge: 5, corner: 5 },
-        { n: '六邊形', edge: 6, corner: 6 },
       ];
       const s = pick(shapes);
       const askEdge = Math.random() < 0.5;
       if (lv >= 2 && Math.random() < 0.4) {
         /* 誘答只能放「有角」的圖形：以前放了「球」，球同樣沒有角，選球被判錯 */
         const ans = '圓形';
-        const opts = shuffle([ans, ...shuffle(['三角形', '正方形', '長方形', '五邊形', '六邊形']).slice(0, 3)]);
+        const opts = shuffle([ans, ...shuffle(['三角形', '正方形', '長方形']).slice(0, 3)]);
         return mcQ('下面哪一個圖形<b>沒有角</b>？', opts, opts.indexOf(ans), {
           hint: '想想看哪個圖形摸起來滑滑的、沒有尖尖的地方。',
           solution: '圓形的邊是彎的，沒有尖尖的角。',
@@ -848,6 +848,49 @@
           solution: `${c[i]} + ${more} = ${c[i] + more}`,
         });
     },
+
+    /* 五邊形、六邊形原本放在一年級的形狀辨識裡，
+     * 但一年級課本只到三角形、正方形、長方形、圓形，
+     * 多邊形的邊數與頂點數是二年級的「平面圖形」，所以搬到這裡。 */
+    'g2-shape2': (lv) => {
+      const shapes = [
+        { n: '三角形', e: 3 },
+        { n: '四邊形', e: 4 },
+        { n: '五邊形', e: 5 },
+        { n: '六邊形', e: 6 },
+      ];
+      const s = pick(shapes);
+      const mode = lv === 1 ? R(1, 2) : R(1, 4);
+      if (mode === 1) {
+        /* 邊的量詞是「條」，頂點是「個」 */
+        return mcFromNumber(`${s.n}有幾條邊？`, s.e, {
+          span: 3, min: 3,
+          hint: '圖形的名字裡就藏著答案。',
+          solution: `${s.n}有 ${s.e} 條邊。`,
+        });
+      }
+      if (mode === 2) {
+        return mcFromNumber(`${s.n}有幾個頂點？`, s.e, {
+          span: 3, min: 3,
+          hint: '多邊形的頂點數和邊數一樣多。',
+          solution: `${s.n}有 ${s.e} 個頂點，和邊數一樣多。`,
+        });
+      }
+      if (mode === 3) {
+        const opts = shuffle(shapes.map((x) => x.n));
+        return mcQ(`有 ${s.e} 條邊的圖形叫什麼？`, opts, opts.indexOf(s.n), {
+          hint: '幾條邊就叫幾邊形。',
+          solution: `${s.e} 條邊的圖形就是${s.n}。`,
+        });
+      }
+      /* 比較題的兩個圖形必須不同，不然會出現「六邊形比六邊形多幾條邊」這種 0 */
+      const 小 = pick(shapes.slice(0, 3));
+      const 大 = pick(shapes.filter((x) => x.e > 小.e));
+      return numQ(`${大.n}比${小.n}多幾條邊？`, 大.e - 小.e, {
+        unit: '條', hint: '先數出兩個圖形各有幾條邊，再相減。',
+        solution: `${大.e} − ${小.e} = ${大.e - 小.e}`,
+      });
+    },
   };
 
   /* =========================================================
@@ -1121,10 +1164,14 @@
           solution: `${c[i]} + ${c[j]} = ${c[i] + c[j]}`,
         });
       }
-      const avg = Math.round(total / 4);
-      return numQ(`${head}<br><br>四項的平均大約是多少${subj.u}？<span class="note">（四捨五入到整數）</span>`, avg, {
-        unit: subj.u, hint: '平均 = 總和 ÷ 項數。',
-        solution: `${total} ÷ 4 ≈ ${avg}`,
+      /* 原本這裡出「四項的平均（四捨五入到整數）」。
+       * 平均數是五年級（g5-average）、四捨五入是四年級（g4-round），
+       * 三年級都還沒學過，改成同一張圖就能回答的「最少是哪一項」。 */
+      const mn = Math.min(...c);
+      const least = subj.items[c.indexOf(mn)];
+      const lopts = shuffle([...subj.items]);
+      return mcQ(`${head}<br><br>哪一項<b>最少</b>？`, lopts, lopts.indexOf(least), {
+        hint: '最短的那一條就是最少。', solution: `${least}只有 ${mn} ${subj.u}，是四項裡最少的。`,
       });
     },
   };
@@ -1135,7 +1182,9 @@
   const G4 = {
     'g4-bignum': (lv) => {
       const mode = pick(['place', 'build', 'cmp']);
-      const digits = lv === 1 ? 5 : lv === 2 ? 7 : 9;
+      /* 四年級的課本單元就叫「一億以內的數」＝ 最多八位數（99,999,999）。
+       * 挑戰級原本給九位數，億位是五年級才教的，所以壓回八位。 */
+      const digits = lv === 1 ? 5 : lv === 2 ? 7 : 8;
       let n = R(1, 9);
       for (let i = 1; i < digits; i++) n = n * 10 + R(0, 9);
       if (mode === 'place') {
@@ -1158,7 +1207,9 @@
       /* 偏移量要跟著 n 的大小走。原本固定 ±50000，碰到五位數會被夾到下限，
        * 出現「17,257 ◯ 1」這種送分題（約 9%）；比例式偏移永遠不會掉到 0 以下。 */
       const span = Math.max(9, Math.round(n * 0.2));
-      let m = n + R(-span, span);
+      /* 偏移往上加有機會衝破一億（八位數 × 1.2）。四年級的範圍就是一億以內，
+       * 所以另一個數也要壓在 99,999,999 以內。 */
+      let m = Math.min(99999999, n + R(-span, span));
       /* 保留一部分「位數不同」的題目，那才是提示「位數多的比較大」在講的情況 */
       if (Math.random() < 0.2) m = Math.max(1, Math.floor(n / 10));
       /* 等值情況保留約 15%，理由同 g3-frac1：不留等號，學生就學會永遠不選它 */
@@ -1333,7 +1384,10 @@
     },
 
     'g4-angle': (lv) => {
-      const mode = pick(['type', 'tri', 'sum']);
+      /* 原本還有一個 'tri'（三角形內角和 180°）。內角和是五年級的
+       * 「三角形與四邊形的性質」，四年級只量角、認角的種類，
+       * 所以那一型搬到 g5-area5 去了。 */
+      const mode = pick(['type', 'sum']);
       if (mode === 'type') {
         const deg = pick([R(1, 89), 90, R(91, 179), 180]);
         const name = deg < 90 ? '銳角' : deg === 90 ? '直角' : deg < 180 ? '鈍角' : '平角';
@@ -1341,14 +1395,6 @@
         return mcQ(`${deg}° 的角是哪一種角？`, opts, opts.indexOf(name), {
           hint: '小於 90° 是銳角，等於 90° 是直角，介於 90°～180° 是鈍角。',
           solution: `${deg}° 是${name}。`,
-        });
-      }
-      if (mode === 'tri') {
-        const a = R(20, 100), b = R(20, 170 - a);
-        return numQ(`三角形的兩個角分別是 ${a}° 和 ${b}°，第三個角是幾度？`, 180 - a - b, {
-          unit: '度',
-          hint: '三角形內角和是 180°。',
-          solution: `180 − ${a} − ${b} = ${180 - a - b}`,
         });
       }
       const a = R(20, 160);
@@ -1601,7 +1647,16 @@
     },
 
     'g5-area5': (lv) => {
-      const mode = R(1, 6);
+      const mode = R(1, 7);
+      if (mode === 7) {
+        /* 從四年級的角度量測搬過來：三角形內角和屬於五年級的
+         * 「三角形與四邊形的性質」，跟這個模組的三角形題同一個單元。 */
+        const a = R(20, 100), b = R(20, 170 - a);
+        return numQ(`三角形的兩個角分別是 ${a}° 和 ${b}°。<br>第三個角是幾度？`, 180 - a - b, {
+          unit: '度', hint: '三角形內角和是 180°。',
+          solution: `180 − ${a} − ${b} = ${180 - a - b}`,
+        });
+      }
       if (mode === 1) {
         const bb = R(2, 15) * 2, h = R(4, 24);
         return numQ(`一個三角形的底是 ${bb} 公分，高是 ${h} 公分。<br>面積是多少平方公分？`, (bb * h) / 2, {
@@ -2199,6 +2254,7 @@
         { id: 'g2-time2', name: '時刻與時距', tag: '生活', desc: '時分計算與經過時間' },
         { id: 'g2-place', name: '三位數位值', tag: '數感', desc: '百十個位的合成與比較' },
         { id: 'g2-group', name: '分類統計表', tag: '統計', desc: '統計表的整理與讀取' },
+        { id: 'g2-shape2', name: '平面圖形', tag: '幾何', desc: '多邊形的邊數與頂點數' },
       ],
     },
     {
@@ -2225,7 +2281,7 @@
         { id: 'g4-frac2', name: '分數進階', tag: '分數', desc: '假分數、帶分數與同分母加減' },
         { id: 'g4-decimal', name: '小數加減', tag: '小數', desc: '小數點對齊的直式計算' },
         { id: 'g4-area', name: '面積計算', tag: '幾何', desc: '長方形、正方形與複合圖形' },
-        { id: 'g4-angle', name: '角度量測', tag: '幾何', desc: '角的種類與三角形內角和' },
+        { id: 'g4-angle', name: '角度量測', tag: '幾何', desc: '銳角、直角、鈍角與平角' },
         { id: 'g4-round', name: '概數估算', tag: '數感', desc: '四捨五入、無條件進入與捨去' },
       ],
     },
@@ -2240,7 +2296,7 @@
         { id: 'g5-percent', name: '百分率應用', tag: '比例', desc: '百分比、折扣與比率' },
         { id: 'g5-volume', name: '體積計算', tag: '幾何', desc: '長方體與正方體體積' },
         { id: 'g5-average', name: '平均數', tag: '統計', desc: '平均的計算與反推' },
-        { id: 'g5-area5', name: '多邊形面積', tag: '幾何', desc: '三角形、平行四邊形、梯形與菱形' },
+        { id: 'g5-area5', name: '多邊形面積與性質', tag: '幾何', desc: '三角形內角和、平行四邊形、梯形與菱形面積' },
       ],
     },
     {
