@@ -103,7 +103,10 @@
         ts: num(x.ts, 0),
       };
     });
-    s.wrong = arr(o.wrong).filter((x) => x && typeof x === 'object' && typeof x.prompt === 'string');
+    /* 錯題本。level 與 sec 是後來才加的，舊存檔一定沒有 ——
+     * 在這裡一律補成數字，成績圖那邊就不用每次都再防一次 undefined。 */
+    s.wrong = arr(o.wrong).filter((x) => x && typeof x === 'object' && typeof x.prompt === 'string')
+      .map((x) => Object.assign({}, x, { level: Math.min(3, num(x.level, 0)), sec: num(x.sec, 0) }));
     s.topics = {};
     Object.entries(obj(o.topics)).filter(([id]) => 已知主題(id)).forEach(([id, t]) => {
       const v = obj(t);
@@ -115,6 +118,10 @@
         /* 限時挑戰的個人最佳（毫秒）。0 代表還沒跑過，不要寫成 null
          * 否則 Math.min 會把它當 0 一直贏。 */
         bestMs: num(v.bestMs, 0), bestHit: Math.min(10, num(v.bestHit, 0)),
+        /* 作答秒數的累計（答對／答錯各一本）。舊存檔沒有這幾個欄位，
+         * 補 0 進來就好，筆數是 0 的話後面一律當「資料不足」不給建議。 */
+        okSec: num(v.okSec, 0), okN: num(v.okN, 0),
+        ngSec: num(v.ngSec, 0), ngN: num(v.ngN, 0),
       };
       /* 題數和時間是同一筆紀錄，只剩一半就不算紀錄。
        * 留著半筆（有題數沒時間）的話，recordTimed 會把它當成「首次」
@@ -173,7 +180,10 @@
 
   function topicStat(id) {
     const s = load();
-    return s.topics[id] || { attempts: 0, correct: 0, stars: 0, best: 0, mastery: 0, runs: 0, last: null };
+    return s.topics[id] || {
+      attempts: 0, correct: 0, stars: 0, best: 0, mastery: 0, runs: 0, last: null,
+      okSec: 0, okN: 0, ngSec: 0, ngN: 0,
+    };
   }
 
   /** 精熟度：以近期表現加權（EWMA），需至少作答 5 題才有意義 */
@@ -182,10 +192,20 @@
     t.mastery = Math.round(((1 - w) * (t.mastery / 100) + w * (correct ? 1 : 0)) * 100);
   }
 
-  function recordAnswer(topicId, correct, q, yours) {
+  function recordAnswer(topicId, correct, q, yours, sec) {
     const s = load();
     const t = s.topics[topicId] || (s.topics[topicId] = topicStat(topicId));
     t.attempts += 1;
+    /* 秒數分成答對、答錯兩本帳。合在一起算平均會把兩種相反的狀況算成同一個數字：
+     * 「對的很快、錯的也很快」是在亂按，「對的很快、錯的拖很久」是遇到不會的題目
+     * 真的在想。成績圖的建議要靠這個差別才講得出有用的話。
+     * 秒數沒傳就不記，舊存檔與限時挑戰都走這條，不會汙染平均。 */
+    if (sec > 0) {
+      const k = correct ? 'okSec' : 'ngSec';
+      const n = correct ? 'okN' : 'ngN';
+      t[k] = (t[k] || 0) + sec;
+      t[n] = (t[n] || 0) + 1;
+    }
     if (correct) {
       t.correct += 1;
       /* XP 不在這裡入帳：答一題就加分的話，只做第 1 題再重整就能無限刷 XP。
@@ -198,6 +218,10 @@
         /* 連學生當時填了什麼一起存：只看正確答案看不出是哪裡想錯 */
         yours: yours == null ? '' : String(yours),
         solution: q.solution || '',
+        /* 題目難度（1 基礎／2 進階／3 挑戰）。錯在基礎題和錯在挑戰題
+         * 是兩件事，建議要分得出來。 */
+        level: num(q.level, 0),
+        sec: num(sec, 0),
         ts: Date.now(),
       });
       s.wrong = s.wrong.slice(0, 60);

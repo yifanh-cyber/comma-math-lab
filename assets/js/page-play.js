@@ -52,6 +52,11 @@
   let answered = false;
   let selected = null;
   let startedAt = 0;
+  /* 單題作答秒數的起點。記這個是為了讓成績圖的建議能分辨兩種都「錯很多」的孩子：
+   * 一種是三秒就亂按、根本沒讀題，另一種是慢慢算但觀念卡住，
+   * 家長該做的事完全不一樣。qTimedIdx 用來擋重畫 —— 見 renderQuestion。 */
+  let qShownAt = 0;
+  let qTimedIdx = -1;
   let tick = null;
   let 時間到 = false;
   /* 切注音會重畫整題，提示開過就要跟著回來，不然學生會以為提示被吃掉了 */
@@ -123,6 +128,11 @@
     const q = questions[idx];
     answered = false;
     selected = null;
+
+    /* 只有換題才重設碼錶。切注音、開教具、按提示都會整題重畫，
+     * 每次重畫就歸零的話，讀了半分鐘題目再切注音，會被記成「兩秒答出來」，
+     * 建議那一欄就會反過來叫家長提醒孩子讀題。 */
+    if (qTimedIdx !== idx) { qTimedIdx = idx; qShownAt = Date.now(); }
 
     const lvTag = ['', '基礎', '進階', '挑戰'][q.level] || '';
     let ansZone = '';
@@ -358,7 +368,10 @@
     if (ok) correctCount++;
     else wrongLog.push({ prompt: q.prompt, your: yours, right: answerText(q), solution: q.solution });
 
-    P.recordAnswer(topicId, ok, ok ? null : q, ok ? null : yours);
+    /* 上限 300 秒。分頁丟著不管、或中途去吃飯，一題就會累積成好幾千秒，
+     * 一筆就能把整個模組的平均秒數拉到離譜，後面算出來的建議全錯。 */
+    const 秒 = Math.min(300, Math.max(1, Math.round((Date.now() - qShownAt) / 1000)));
+    P.recordAnswer(topicId, ok, ok ? null : q, ok ? null : yours, 秒);
 
     if (q.type === 'mc') {
       U.qsa('.choice').forEach((b, i) => {
