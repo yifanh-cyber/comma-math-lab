@@ -2,7 +2,7 @@
  * 策略一律是「先連網、連不到才用快取」。
  * 反過來做（cache-first）在 GitHub Pages 上會讓學生卡在舊版本，
  * 而這個站沒有後端，更新全靠重新抓檔。 */
-const CACHE = 'comma-math-lab-v4';
+const CACHE = 'comma-math-lab-v5';
 const SHELL = [
   './',
   './index.html',
@@ -33,6 +33,15 @@ const SHELL = [
   './assets/img/favicon-32.png',
   './assets/img/icon-180.png',
   './assets/img/icon-512.png',
+  /* 場景圖一起預抓。它們合計約 780KB，裝一次而已，
+   * 換來的是離線時每一頁都還有背景跟主視覺，不會只剩白框。
+   * 標本艙那 16 張小圖沒放進來 —— 要進那一頁才用得到，
+   * 第一次開的時候 fetch handler 會順手收進同一個快取。 */
+  './assets/img/bg-space.webp',
+  './assets/img/hero-astronaut.webp',
+  './assets/img/ship-research.webp',
+  './assets/img/ship-explorer.webp',
+  './assets/img/scene-outpost.webp',
 ];
 
 self.addEventListener('install', (e) => {
@@ -52,7 +61,12 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req)
+    /* cache: 'no-cache' 不能省。GitHub Pages 回的是 max-age=600，
+     * 而 Service Worker 內部這個 fetch 不會跟著使用者的「強制重新整理」
+     * 一起略過 HTTP 快取 —— 結果是 HTML（導覽請求）換新了，
+     * 底下的 ui.js / app.css 卻還是舊的，改了字也看不到。
+     * no-cache 是「每次都跟伺服器對 ETag」，沒改就回 304，不會變慢。 */
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => { /* 容量滿了就算了 */ });

@@ -48,14 +48,27 @@ body {
   overflow-x: hidden;
 }
 
-/* 星雲 + 網格：固定在最底層 */
+/* 全站背景：星環下的異星穹頂基地 + 星雲 + 網格，固定在最底層。
+ *
+ * 由上往下疊：品牌星雲光暈 → 暗罩 → 照片 → 保底純色。
+ * 暗罩是必要的，不是裝飾 —— 原圖右上角那顆環帶行星很亮，壓在上面的字會糊掉。
+ * 實測（把內容全部藏起來只留這層，取整個視窗最亮的那一點）：
+ *   0.74/0.88/0.95 → 最亮背景 rgb(100,82,90)，本文 #a9b2c9 只有 3.42:1，不到 AA
+ *   0.82/0.90/0.95 → rgb(85,66,77)，4.36:1，還差一點
+ *   0.86/0.91/0.95 → rgb(77,59,69)，4.88:1 ✓（標題白字 10.36:1）
+ * 所以取 0.86 起跳。再壓下去行星就看不見了，這是還看得到圖的最暗值。
+ *
+ * 不用 background-attachment: fixed：這層本來就是 position:fixed，
+ * 已經釘在視窗上了，而 fixed attachment 在 iOS Safari 上會整個失效。 */
 body::before {
   content: '';
   position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background:
-    radial-gradient(900px 620px at 78% -8%, rgba(230, 57, 70, 0.22), transparent 62%),
-    radial-gradient(760px 540px at 8% 6%, rgba(72, 58, 170, 0.26), transparent 64%),
-    radial-gradient(1100px 700px at 50% 108%, rgba(111, 227, 255, 0.1), transparent 66%),
+    radial-gradient(900px 620px at 78% -8%, rgba(230, 57, 70, 0.18), transparent 62%),
+    radial-gradient(760px 540px at 8% 6%, rgba(72, 58, 170, 0.22), transparent 64%),
+    radial-gradient(1100px 700px at 50% 108%, rgba(111, 227, 255, 0.08), transparent 66%),
+    linear-gradient(180deg, rgba(6, 8, 20, 0.86) 0%, rgba(4, 5, 12, 0.91) 46%, rgba(5, 6, 15, 0.95) 100%),
+    url('../img/bg-space.webp') center 18% / cover no-repeat,
     linear-gradient(180deg, #060814 0%, #04050c 48%, #05060f 100%);
 }
 body::after {
@@ -278,7 +291,10 @@ hr.rule {
    ========================================================= */
 .hero { padding: 34px 0 24px; position: relative; }
 .hero-grid { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 44px; align-items: center; }
-.hero-tagline { margin: 14px 0 20px; font-size: 16.5px; max-width: 48ch; }
+/* 不壓 max-width。原本卡 48ch（1280 視窗下 = 499px），而這段文字要 1002px，
+ * 兩行差 4px 擠不下，最後一行只剩「案。」掛在那裡。放開之後跟下面那段
+ * .lede 一樣吃滿左欄（564px），乾淨收在兩行。 */
+.hero-tagline { margin: 14px 0 20px; font-size: 16.5px; }
 .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; }
 .hero-specs { display: flex; gap: 0; margin-top: 22px; border-top: 1px solid var(--line-2); }
 .hero-specs div { flex: 1; padding: 14px 16px 0 0; }
@@ -297,6 +313,36 @@ hr.rule {
 .orbit .ring.rev { stroke: rgba(111, 227, 255, 0.3); animation: spin-rev 52s linear infinite; }
 .orbit .sat-orbit { animation: spin 30s linear infinite; }
 .orbit .sat-orbit.rev { animation-name: spin-rev; }
+
+/* 主視覺圖框。首頁的太空人、學習艙與關於課程的太空艙都用這一個。
+ * 圖本身是深色太空照，下緣再壓一道漸層，讓它跟底下的卡片接得起來，
+ * 不會像一張硬貼上去的照片。 */
+.keyvis {
+  position: relative; margin: 0; overflow: hidden;
+  border: 1px solid rgba(132, 180, 230, 0.26);
+  /* 跟標本卡同一個切角語彙 */
+  clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px);
+  box-shadow: 0 0 44px -22px rgba(111, 227, 255, 0.85);
+}
+.keyvis img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.keyvis::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent 52%, rgba(5, 7, 16, 0.78) 100%);
+}
+.keyvis figcaption {
+  position: absolute; left: 16px; bottom: 12px; z-index: 1;
+  font-size: 11px; letter-spacing: 0.26em; color: rgba(214, 232, 248, 0.92);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+/* 首頁這一張要跟左欄的文字等高，不然右邊會空一塊 */
+.hero-grid .keyvis { height: 100%; min-height: 320px; }
+
+/* 橫幅版：學習艙、標本艙這類功能頁用。這些頁面進來是要做事的，
+ * 圖壓成一條窄帶，給個場景就好，不要擋住底下的模組清單。
+ * object-position 往上抓，因為原圖的船體都在畫面上半部。 */
+.keyvis-band { margin: 18px 0 2px; }
+.keyvis-band img { height: 136px; object-position: 50% 34%; }
+@media (max-width: 720px) { .keyvis-band img { height: 104px; } }
 
 /* 星系自轉：母層順轉、行星本身反轉，讓文字維持正向 */
 .orbit .rotator { animation: spin 140s linear infinite; }
@@ -652,37 +698,29 @@ hr.rule {
 .r-epic .col-rare { color: #b47bff; }
 .r-legend .col-rare { color: #f0b429; }
 
-/* 展示台：圖＋底下那圈光環 */
-.col-stage { position: relative; width: 100%; height: 118px; margin-bottom: 8px; }
+/* 展示台。標本是設計稿裁下來的點陣圖，不是去背的 PNG，
+ * 四個邊會留著設計稿那塊比卡片更亮的深藍底。用一個橢圓遮罩把邊緣
+ * 羽化掉，看起來才像是「長在卡片上」而不是「貼了一張照片」。 */
+.col-stage { position: relative; width: 100%; aspect-ratio: 13 / 8; margin-bottom: 8px; }
 .col-art {
-  position: absolute; left: 0; right: 0; top: 2px;
-  display: flex; justify-content: center;
+  position: absolute; inset: 0;
   transition: filter 0.35s, opacity 0.35s, transform 0.35s;
+  -webkit-mask-image: radial-gradient(ellipse 72% 70% at 50% 52%, #000 56%, transparent 100%);
+  mask-image: radial-gradient(ellipse 72% 70% at 50% 52%, #000 56%, transparent 100%);
 }
-.col-base {
-  position: absolute; left: 50%; bottom: 10px; width: 108px; height: 26px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  border: 1px solid rgba(132, 196, 240, 0.35);
-  background: radial-gradient(ellipse at 50% 50%, rgba(111, 227, 255, 0.22), transparent 70%);
-  transition: border-color 0.35s, box-shadow 0.35s;
-}
+.col-img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* ① 尚未解鎖：壓成暗色剪影，只留一圈冷光邊，保留神秘感 */
-.col-card.is-locked .col-art { filter: brightness(0.17) saturate(0.2) drop-shadow(0 0 7px rgba(111, 227, 255, 0.3)); }
+.col-card.is-locked .col-art { filter: brightness(0.26) saturate(0.25) contrast(1.15); }
 /* ② 即將解鎖：顏色慢慢回來，配下面那條晶片進度條 */
-.col-card.is-near .col-art { filter: grayscale(0.5) brightness(0.78); }
+.col-card.is-near .col-art { filter: grayscale(0.45) brightness(0.8); }
 .col-card.is-near { border-color: rgba(111, 227, 255, 0.34); }
-/* ③ 成功收藏：全彩、底座點亮、整張卡發光 */
+/* ③ 成功收藏：全彩、整張卡發光 */
 .col-card.is-owned {
   border-color: rgba(111, 227, 255, 0.6);
   box-shadow: 0 0 30px -14px rgba(111, 227, 255, 0.9), inset 0 0 36px -26px rgba(111, 227, 255, 0.8);
 }
-.col-card.is-owned .col-art { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55)); }
-.col-card.is-owned .col-base {
-  border-color: rgba(111, 227, 255, 0.75);
-  box-shadow: 0 0 22px -4px rgba(111, 227, 255, 0.55);
-}
+.col-card.is-owned .col-art { filter: saturate(1.08) brightness(1.06); }
 
 .col-name { margin: 0 0 6px; font-size: 16px; font-weight: 800; letter-spacing: 0.06em; color: var(--txt-hi); }
 .col-desc { margin: 0 0 10px; font-size: 12px; line-height: 1.7; color: var(--txt-dim); flex: 1; }
