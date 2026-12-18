@@ -194,12 +194,14 @@
      * 改成只把純裝飾的部分藏起來，動畫本身用 status 告知、SKIP 保持可用。 */
     el.setAttribute('role', 'status');
     el.setAttribute('aria-label', '正在接入地球軌道學習站');
+    /* 地球改用設計稿那張「地球與軌道衛星環」，整張鋪滿、由遠推近。
+     * 之前是 canvas 即時算圖，畫得出來但終究像示意圖；
+     * 既然有畫好的主視覺，就讓它自己進站。 */
     el.innerHTML = `
+      <img class="warp-art" src="assets/img/warp-earth.webp" alt="" aria-hidden="true"
+        width="1600" height="900" fetchpriority="high" decoding="async">
+      <div class="warp-veil" aria-hidden="true"></div>
       <div class="warp-burst" aria-hidden="true"></div>
-      <div class="warp-stage" aria-hidden="true">
-        <div class="warp-planet"></div>
-        <canvas class="warp-earth"></canvas>
-      </div>
       <div class="warp-txt" aria-hidden="true">
         <span class="wt1">COMMA MATH LAB</span>
         <span class="wt2">正在接入地球軌道學習站⋯</span>
@@ -208,10 +210,7 @@
       <button class="warp-skip" type="button" aria-label="跳過進站動畫">SKIP ▸</button>`;
     document.body.appendChild(el);
     if (global.MathLab.sfx) global.MathLab.sfx.play('warp');
-    const stopGlobe = global.MathLab.globe(el.querySelector('.warp-earth'), {
-      px: 1160, scale: 0.45, pods: 6, litPod: 0,
-    });
-    const close = () => { stopGlobe(); el.remove(); };
+    const close = () => { el.remove(); };
     el.querySelector('.warp-skip').addEventListener('click', close);
     el.addEventListener('animationend', (e) => { if (e.animationName === 'warpOut') close(); });
     /* 2.3 秒就讓路：進站動畫再漂亮，擋在選太空人前面久了就只是等待 */

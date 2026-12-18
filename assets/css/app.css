@@ -1364,25 +1364,18 @@ ruby rt {
   -webkit-mask-image: radial-gradient(closest-side, transparent 8%, #000 62%, transparent 86%);
   animation: burst 2s cubic-bezier(.3,.1,.2,1) forwards;
 }
-/* 地球 + 六座環繞的學習艙 */
-.warp-stage {
-  --pr: min(42vmin, 300px);
-  position: relative; width: var(--pr); height: var(--pr);
-  display: grid; place-items: center;
-  animation: warpPlanet 2s cubic-bezier(.45,.02,.2,1) forwards;
+/* 地球與軌道衛星環：整張鋪滿畫面，由遠推近當成「進站」 */
+.warp-art {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: 50% 45%;
+  animation: warpArt 2s cubic-bezier(.33,.02,.2,1) forwards;
 }
-/* 地球與軌道站由 earth.js 以正射投影即時算圖，CSS 只負責大氣外暈 */
-.warp-planet {
-  position: absolute; left: 50%; top: 50%; width: 90%; height: 90%;
-  transform: translate(-50%, -50%); border-radius: 50%;
-  box-shadow:
-    0 0 30px 1px rgba(120, 190, 255, 0.3),
-    0 0 90px rgba(60, 150, 230, 0.3),
-    0 0 200px rgba(40, 110, 200, 0.18);
-}
-.warp-earth {
-  position: absolute; left: 50%; top: 50%;
-  width: 200%; height: 200%; transform: translate(-50%, -50%);
+/* 四周壓暗一圈，中間留亮。沒有這層的話字壓在星雲上會糊掉 */
+.warp-veil {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(118% 92% at 50% 44%, transparent 38%, rgba(2, 4, 12, 0.55) 72%, rgba(2, 4, 12, 0.9) 100%),
+    linear-gradient(to top, rgba(2, 4, 12, 0.88) 0%, transparent 34%);
 }
 .warp-txt {
   position: absolute; left: 0; right: 0; bottom: 7vh; text-align: center;
@@ -1398,11 +1391,12 @@ ruby rt {
   padding: 6px 12px; background: transparent; cursor: pointer; border-radius: 2px;
 }
 .warp-skip:hover { color: var(--txt-hi); border-color: var(--line); }
-@keyframes warpPlanet {
-  0% { transform: scale(.42) translateY(26px); opacity: 0; filter: blur(10px); }
-  22% { transform: scale(1) translateY(0); opacity: 1; filter: blur(0); }
-  62% { transform: scale(1.06) translateY(0); opacity: 1; }
-  100% { transform: scale(.05) translateY(-4vh); opacity: 0; filter: blur(2px); }
+/* 先從遠處模糊淡入、停一下讓人看清楚地球，最後整個推過鏡頭 */
+@keyframes warpArt {
+  0% { transform: scale(1.02); opacity: 0; filter: blur(14px) brightness(.5); }
+  20% { transform: scale(1.1); opacity: 1; filter: blur(0) brightness(1); }
+  64% { transform: scale(1.19); opacity: 1; filter: blur(0) brightness(1); }
+  100% { transform: scale(1.62); opacity: 0; filter: blur(5px) brightness(1.5); }
 }
 @keyframes burst {
   0% { transform: scale(.25) rotate(0deg); opacity: 0; }

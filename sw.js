@@ -2,7 +2,7 @@
  * 策略一律是「先連網、連不到才用快取」。
  * 反過來做（cache-first）在 GitHub Pages 上會讓學生卡在舊版本，
  * 而這個站沒有後端，更新全靠重新抓檔。 */
-const CACHE = 'comma-math-lab-v8';
+const CACHE = 'comma-math-lab-v9';
 const SHELL = [
   './',
   './index.html',
@@ -16,7 +16,6 @@ const SHELL = [
   './assets/css/app.css',
   './assets/js/engine.js',
   './assets/js/progress.js',
-  './assets/js/earth.js',
   './assets/js/sfx.js',
   './assets/js/share.js',
   './assets/js/ui.js',
@@ -45,6 +44,7 @@ const SHELL = [
   './assets/img/ship-explorer.webp',
   './assets/img/scene-outpost.webp',
   /* 停泊圖（AI 核心＋六艙）和六個太空人是首頁一進來就看得到的東西，一起預抓 */
+  './assets/img/warp-earth.webp',
   './assets/img/ai-core.webp',
   './assets/img/pod-1.webp',
   './assets/img/pod-2.webp',
