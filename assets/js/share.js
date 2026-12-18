@@ -1,4 +1,4 @@
-/* 逗點 AI 數學實驗室 — 家長分享成績圖
+/* 逗點 AI 數學未來實驗室 — 家長分享成績圖
  * 在 canvas 上畫一張 1080×1350 的 PNG，手機用系統分享面板丟 LINE，
  * 電腦則下載圖檔。站是純靜態的，沒有後端可以存「家長點進來的頁面」，
  * 所以分享的是圖，不是連結。 */
@@ -146,7 +146,7 @@
     ctx.fillText('COMMA CLASSROOM', 84, 112);
     ctx.font = f(800, 58);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('逗點 AI 數學實驗室', 84, 196);
+    ctx.fillText('逗點 AI 數學未來實驗室', 84, 196);
     ctx.font = f(500, 26);
     ctx.fillStyle = DIM;
     ctx.fillText(pod ? `${pod.code} ${pod.name} · ${pod.grade} 年級學習艙` : '全部六艙 · 一到六年級', 84, 238);
@@ -273,7 +273,7 @@
      * 只看 navigator.share 存在就送，會丟 NotAllowedError。 */
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: '逗點 AI 數學實驗室 — 學習成績' });
+        await navigator.share({ files: [file], title: '逗點 AI 數學未來實驗室 — 學習成績' });
         return { ok: true, how: 'share' };
       } catch (e) {
         /* 使用者自己按取消也會走到這裡，不要再跳下載硬塞一張圖給他 */

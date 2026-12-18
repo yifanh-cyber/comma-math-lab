@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>標本艙 — 逗點 AI 數學實驗室</title>
+<title>標本艙 — 逗點 AI 數學未來實驗室</title>
 <meta name="description" content="用答題累積的運算晶片兌換太空標本，或換補簽卡把斷掉的連續練習天數接回來。">
 <meta name="theme-color" content="#070912">
 <link rel="icon" href="assets/img/favicon-32.png" sizes="32x32">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="逗點教室 COMMA CLASSROOM">
 <meta property="og:locale" content="zh_TW">
-<meta property="og:title" content="標本艙 — 逗點 AI 數學實驗室">
+<meta property="og:title" content="標本艙 — 逗點 AI 數學未來實驗室">
 <meta property="og:description" content="運算晶片換太空標本與補簽卡。">
 <meta property="og:url" content="https://yifanh-cyber.github.io/comma-math-lab/collect.html">
 <meta property="og:image" content="https://yifanh-cyber.github.io/comma-math-lab/assets/img/og.png">
@@ -34,9 +34,8 @@
   <section class="page-head">
     <p class="eyebrow">SPECIMEN BAY / 標本艙</p>
     <h1 class="page-title">標本艙</h1>
-    <p class="lede">每答對一題會得到一片運算晶片。晶片可以換標本放進這個艙，
-      也可以換補簽卡，在連續練習斷掉的時候把紀錄接回來。
-      標本純粹是收藏，不會讓題目變簡單，也不會多給分數。</p>
+    <p class="lede lede-wide">每答對一題得到一片運算晶片，可以換標本，也可以換補簽卡。</p>
+    <p class="lede lede-wide">標本純粹是收藏，不會讓題目變簡單，也不會多給分數。</p>
   </section>
 
   <div class="stat-row stat-row-4" id="colStats"></div>
@@ -44,7 +43,17 @@
   <section class="card bracket" id="streakCard" style="margin-top:22px;padding:20px"></section>
 
   <section style="margin-top:26px">
-    <p class="eyebrow">COLLECTION / 標本清單　<span class="mono" id="colCount"></span></p>
+    <div class="col-head">
+      <div>
+        <p class="eyebrow">COLLECTION</p>
+        <h2 class="col-title">探索標本清單<span class="col-title-en">SPECIMEN COLLECTION</span></h2>
+        <p class="col-sub">蒐集十六種標本 · 解鎖未知的科學世界</p>
+      </div>
+      <div class="col-meter">
+        <span class="mono cs-k">收集進度</span>
+        <b class="num" id="colCount"></b>
+      </div>
+    </div>
     <div class="col-grid" id="colGrid"></div>
   </section>
 </main>

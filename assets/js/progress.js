@@ -1,4 +1,4 @@
-/* 逗點 AI 數學實驗室 — 進度與精熟度 */
+/* 逗點 AI 數學未來實驗室 — 進度與精熟度 */
 (function (global) {
   'use strict';
   const KEY = 'commaMathLab.v1';
@@ -26,6 +26,16 @@
     { id: 'c-suit', name: '艙外服頭盔', cost: 260, zh: '鍍金面罩，擋得住紫外線。' },
     { id: 'c-tele', name: '折射望遠鏡', cost: 320, zh: '口徑不大，但看土星環剛好。' },
     { id: 'c-core', name: '曲速核心', cost: 340, zh: '實驗室裡最貴的一塊，會自己發光。' },
+    /* 第二批。門檻接在第一批後面繼續往上，
+     * 收滿前八件的人還有下一個目標可以追。 */
+    { id: 'c-jelly', name: '星海水母', cost: 400, zh: '漂浮在星際間的生物，自己會散出柔光。' },
+    { id: 'c-geode', name: '極光晶簇', cost: 440, zh: '在低溫中長出來的礦物，會折射出彩光。' },
+    { id: 'c-flower', name: '星語花', cost: 480, zh: '只在特定星球綻放的外星植物。' },
+    { id: 'c-probe', name: '探測浮球', cost: 520, zh: '用來掃描未知環境的自動探測器。' },
+    { id: 'c-gecko', name: '星砂守宮', cost: 560, zh: '能適應極端環境的迷你生物。' },
+    { id: 'c-gring', name: '重力環', cost: 600, zh: '可以改變局部重力的神秘裝置。' },
+    { id: 'c-iron', name: '星核隕鐵', cost: 650, zh: '來自古老星體的高密度礦石。' },
+    { id: 'c-terra', name: '微光生態瓶', cost: 700, zh: '封存外星微型生態的觀察裝置。' },
   ];
 
   const blank = () => ({

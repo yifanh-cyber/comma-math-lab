@@ -18,7 +18,7 @@
       <a class="btn btn-primary" href="index.html">回到實驗室大廳</a></div>`;
     return;
   }
-  document.title = `${topic.name} — 逗點 AI 數學實驗室`;
+  document.title = `${topic.name} — 逗點 AI 數學未來實驗室`;
 
   /* 低年級的兩個輔助：注音標示、視覺教具。都預設開在一二年級與初階資優，
    * 但按鈕每個年級都看得到 —— 設定是整站共用的，藏起來就再也關不回來。 */

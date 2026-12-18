@@ -1,4 +1,4 @@
-/* 逗點 AI 數學實驗室 — 題目生成引擎
+/* 逗點 AI 數學未來實驗室 — 題目生成引擎
  * 所有題目由演算法即時生成，無題庫檔案。
  * 題目物件格式：
  *   { type:'num'|'mc'|'frac', prompt, answer, choices?, unit?, hint, solution }

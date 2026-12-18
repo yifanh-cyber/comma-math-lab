@@ -1,4 +1,4 @@
-/* 逗點 AI 數學實驗室 — 共用介面元件 */
+/* 逗點 AI 數學未來實驗室 — 共用介面元件 */
 (function (global) {
   'use strict';
 
@@ -228,7 +228,7 @@
         <a class="brand" href="index.html">
           <span class="brand-mark">${mascot({ size: 26, flat: true })}</span>
           <span>
-            <span class="brand-name">AI 數學實驗室</span><br>
+            <span class="brand-name">AI 數學未來實驗室</span><br>
             <span class="brand-sub">Comma Math Lab</span>
           </span>
         </a>

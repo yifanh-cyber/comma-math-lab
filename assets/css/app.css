@@ -1,5 +1,5 @@
 /* =========================================================
-   逗點 AI 數學實驗室 — 星際視覺系統
+   逗點 AI 數學未來實驗室 — 星際視覺系統
    深空底 #04050c ／ 品牌紅 #E63946 ／ 離子藍 #6fe3ff
    ========================================================= */
 
@@ -600,19 +600,164 @@ hr.rule {
 .cs-num { font-size: 26px; font-weight: 800; color: var(--txt-hi); line-height: 1.2; }
 .cs-num small { font-size: 12px; font-weight: 600; color: var(--txt-dim); }
 .cs-k { font-size: 10.5px; letter-spacing: 0.14em; color: var(--txt-dim); text-transform: uppercase; }
-.col-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 14px; }
-.col-card {
-  display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: 18px 14px 16px; background: var(--void-2);
-  border: 1px solid var(--line); border-radius: var(--r);
+/* 標本清單抬頭 */
+.col-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 20px; flex-wrap: wrap; margin-bottom: 18px;
 }
-/* 還沒換到的先灰掉但保留輪廓：看得到形狀才會想換 */
-.col-card:not(.owned) .col-art { opacity: 0.28; filter: grayscale(1); }
-.col-card.owned { border-color: rgba(230, 57, 70, 0.45); box-shadow: 0 0 22px -12px var(--red-glow); }
-.col-art { height: 64px; margin-bottom: 10px; }
-.col-name { margin: 0 0 5px; font-size: 14.5px; font-weight: 700; color: var(--txt-hi); }
-.col-desc { margin: 0 0 12px; font-size: 12px; line-height: 1.65; color: var(--txt-dim); flex: 1; }
-.col-got { font-size: 10.5px; letter-spacing: 0.16em; color: var(--red); text-transform: uppercase; }
+.col-title {
+  display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
+  margin: 6px 0 4px; font-size: 30px; font-weight: 800; letter-spacing: 0.1em;
+  color: var(--txt-hi); line-height: 1.2;
+}
+.col-title-en {
+  font-family: var(--mono); font-size: 12px; font-weight: 500;
+  letter-spacing: 0.3em; color: var(--txt-dim);
+}
+.col-sub { margin: 0; font-size: 13.5px; letter-spacing: 0.14em; color: var(--txt-dim); }
+.col-meter {
+  display: flex; align-items: center; gap: 14px; padding: 12px 22px;
+  border: 1px solid rgba(111, 227, 255, 0.3); border-radius: 999px;
+  background: rgba(111, 227, 255, 0.05);
+}
+.col-meter b { font-size: 24px; font-weight: 800; color: var(--txt-hi); line-height: 1; }
+.col-meter b i { font-style: normal; font-size: 15px; color: var(--txt-dim); }
+
+/* 標本卡：切角＋冷光描邊，照概念稿的樣子 */
+/* minmax(0,…) 不能省：卡片裡「解鎖進度 60 / 60」那一列的 min-content
+ * 比欄寬還寬，用預設的 1fr（= minmax(auto,1fr)）欄位會被整個撐開，
+ * 手機上整頁就橫向溢出。 */
+.col-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.col-card {
+  position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 14px 16px 18px;
+  background: linear-gradient(170deg, rgba(23, 34, 58, 0.92), rgba(9, 13, 26, 0.95));
+  border: 1px solid rgba(132, 180, 230, 0.26);
+  /* 四角切掉一點，比圓角更像儀器面板 */
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+.col-card:hover { transform: translateY(-3px); border-color: rgba(132, 180, 230, 0.5); }
+
+.col-top { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 4px; }
+.col-no {
+  padding: 3px 9px; font-size: 10.5px; letter-spacing: 0.1em; color: var(--txt-dim);
+  border: 1px solid rgba(132, 180, 230, 0.3); border-radius: 999px;
+}
+.col-rare { display: flex; gap: 3px; margin-right: auto; }
+.col-rare i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.col-glyph { color: rgba(176, 208, 240, 0.5); flex: none; }
+.r-common .col-rare { color: #8a93a4; }
+.r-rare .col-rare { color: #6fe3ff; }
+.r-epic .col-rare { color: #b47bff; }
+.r-legend .col-rare { color: #f0b429; }
+
+/* 展示台：圖＋底下那圈光環 */
+.col-stage { position: relative; width: 100%; height: 118px; margin-bottom: 8px; }
+.col-art {
+  position: absolute; left: 0; right: 0; top: 2px;
+  display: flex; justify-content: center;
+  transition: filter 0.35s, opacity 0.35s, transform 0.35s;
+}
+.col-base {
+  position: absolute; left: 50%; bottom: 10px; width: 108px; height: 26px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 1px solid rgba(132, 196, 240, 0.35);
+  background: radial-gradient(ellipse at 50% 50%, rgba(111, 227, 255, 0.22), transparent 70%);
+  transition: border-color 0.35s, box-shadow 0.35s;
+}
+
+/* ① 尚未解鎖：壓成暗色剪影，只留一圈冷光邊，保留神秘感 */
+.col-card.is-locked .col-art { filter: brightness(0.17) saturate(0.2) drop-shadow(0 0 7px rgba(111, 227, 255, 0.3)); }
+/* ② 即將解鎖：顏色慢慢回來，配下面那條晶片進度條 */
+.col-card.is-near .col-art { filter: grayscale(0.5) brightness(0.78); }
+.col-card.is-near { border-color: rgba(111, 227, 255, 0.34); }
+/* ③ 成功收藏：全彩、底座點亮、整張卡發光 */
+.col-card.is-owned {
+  border-color: rgba(111, 227, 255, 0.6);
+  box-shadow: 0 0 30px -14px rgba(111, 227, 255, 0.9), inset 0 0 36px -26px rgba(111, 227, 255, 0.8);
+}
+.col-card.is-owned .col-art { filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55)); }
+.col-card.is-owned .col-base {
+  border-color: rgba(111, 227, 255, 0.75);
+  box-shadow: 0 0 22px -4px rgba(111, 227, 255, 0.55);
+}
+
+.col-name { margin: 0 0 6px; font-size: 16px; font-weight: 800; letter-spacing: 0.06em; color: var(--txt-hi); }
+.col-desc { margin: 0 0 10px; font-size: 12px; line-height: 1.7; color: var(--txt-dim); flex: 1; }
+.col-fact {
+  margin: 0 0 10px; padding: 8px 10px; font-size: 11.5px; line-height: 1.65;
+  color: #bfe6f5; border-left: 2px solid rgba(111, 227, 255, 0.55);
+  background: rgba(111, 227, 255, 0.07); text-align: left;
+}
+
+/* 解鎖進度那一列：左邊晶片數，右邊打勾或鎖頭 */
+.col-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 6px 10px; width: 100%; margin-bottom: 8px; flex-wrap: wrap;
+}
+.col-gauge { display: inline-flex; align-items: center; gap: 6px; }
+.col-chip { flex: none; }
+.cg-k { font-size: 11px; letter-spacing: 0.1em; color: var(--txt-dim); }
+.col-gauge b { font-size: 13px; font-weight: 800; color: var(--txt-hi); }
+.col-gauge b i { font-style: normal; font-weight: 500; color: var(--txt-dim); }
+.col-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; flex: none; border-radius: 50%;
+  color: var(--txt-dim); border: 1px solid rgba(132, 180, 230, 0.28);
+  background: rgba(10, 16, 32, 0.6);
+}
+/* 打勾不只是變色，形狀也換掉，這樣不靠顏色也分得出來 */
+.col-mark.is-got {
+  color: #9ff0ff; border-color: rgba(111, 227, 255, 0.7);
+  background: rgba(111, 227, 255, 0.14);
+  box-shadow: 0 0 14px -4px rgba(111, 227, 255, 0.8);
+}
+
+/* 進度條只在還沒換到時出現，用來撐住「快換到了」的感覺 */
+.col-track {
+  width: 100%; height: 3px; margin-bottom: 12px; border-radius: 999px;
+  background: rgba(132, 180, 230, 0.14); overflow: hidden;
+}
+.col-track i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #2a6ad0, #6fd0ff);
+  transition: width 0.4s;
+}
+
+.col-pill {
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 18px;
+  font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--txt);
+  background: rgba(10, 16, 32, 0.7); border: 1px solid rgba(132, 180, 230, 0.34);
+  border-radius: 999px; cursor: default; transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+.col-pill:disabled { opacity: 0.75; }
+.col-pill.can {
+  cursor: pointer; color: #eafbff;
+  border-color: rgba(111, 227, 255, 0.75); background: rgba(111, 227, 255, 0.14);
+}
+.col-pill.can:hover { background: rgba(111, 227, 255, 0.24); }
+.col-pill.is-got { color: #9ff0ff; border-color: rgba(111, 227, 255, 0.6); background: rgba(111, 227, 255, 0.1); }
+
+/* 解鎖動畫：卡片彈一下、光暈擴散一次，只在剛換到那一張上跑 */
+@keyframes col-unlock {
+  0% { transform: scale(0.94); box-shadow: 0 0 0 0 rgba(111, 227, 255, 0.55); }
+  45% { transform: scale(1.035); box-shadow: 0 0 46px 6px rgba(111, 227, 255, 0.45); }
+  100% { transform: scale(1); box-shadow: 0 0 30px -14px rgba(111, 227, 255, 0.9); }
+}
+@keyframes col-unlock-art {
+  0% { transform: scale(0.6) rotate(-14deg); opacity: 0; }
+  60% { transform: scale(1.12) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.col-card.just { animation: col-unlock 0.72s cubic-bezier(0.22, 1, 0.36, 1); }
+.col-card.just .col-art { animation: col-unlock-art 0.72s cubic-bezier(0.22, 1, 0.36, 1); }
+/* 會暈車的人要能關掉 */
+@media (prefers-reduced-motion: reduce) {
+  .col-card.just, .col-card.just .col-art { animation: none; }
+  .col-card:hover { transform: none; }
+}
 
 /* 能力特色列 */
 .feature-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line-2); border: 1px solid var(--line); }
@@ -1100,7 +1245,7 @@ ruby rt {
   .feature-grid { grid-template-columns: repeat(2, 1fr); }
   .radar-grid { grid-template-columns: repeat(2, 1fr); }
   .stat-row-5 { grid-template-columns: repeat(3, 1fr); }
-  .col-grid { grid-template-columns: repeat(3, 1fr); }
+  .col-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* 派作業頁改成上下排：QR Code 擠在窄欄裡會小到掃不動 */
   .hw-layout { grid-template-columns: 1fr; }
   .grade-head-grid { grid-template-columns: 1fr; gap: 20px; }
@@ -1120,7 +1265,7 @@ ruby rt {
   .feature-grid { grid-template-columns: 1fr; }
   .radar-grid { grid-template-columns: 1fr; }
   .stat-row-5, .stat-row-4 { grid-template-columns: repeat(2, 1fr); }
-  .col-grid { grid-template-columns: repeat(2, 1fr); }
+  .col-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-cell .v { font-size: 20px; }
   /* 手機上所有可點的東西至少 44px 高，手指按得到 */
   .btn, .btn-sm, .choice, .console-nav a, .sfx-btn, .zy-toggle, .warp-skip, .hw-chip, .say-btn {

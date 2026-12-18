@@ -18,7 +18,7 @@
   const st = P.gradeStat(pod.grade);
 
   const rk = U.crewRank(pod.grade);
-  document.title = `${pod.grade}年級 ${pod.name} — 逗點 AI 數學實驗室`;
+  document.title = `${pod.grade}年級 ${pod.name} — 逗點 AI 數學未來實驗室`;
   U.qs('#gradeEyebrow').textContent = `POD ${pod.code} / ${pod.en} · ${rk.en}`;
   U.qs('#gradeTitle').innerHTML = `${pod.grade}年級　${U.esc(pod.name)}`;
   U.qs('#gradeEyebrow').insertAdjacentHTML('beforebegin', `

@@ -137,7 +137,7 @@
       </style></head><body><div class="sheet">
       ${S.name.trim() ? `<div class="hwname">${U.esc(S.name.trim())}</div><br>` : ''}
       <h1>${U.esc(t ? t.name : '')}</h1>
-      <p class="sub">逗點 AI 數學實驗室　·　${U.esc(t && t.grade ? t.grade + '年級' : '資優挑戰')}　·　${S.n} 題${S.mode === 'timed' ? '　·　限時挑戰' : ''}</p>
+      <p class="sub">逗點 AI 數學未來實驗室　·　${U.esc(t && t.grade ? t.grade + '年級' : '資優挑戰')}　·　${S.n} 題${S.mode === 'timed' ? '　·　限時挑戰' : ''}</p>
       ${qrHtml}
       <div class="u">${U.esc(u)}</div>
       <div class="note">
