@@ -9,7 +9,10 @@
   U.renderFoot();
 
   /* ---- 規格條 ---- */
-  const topicCount = Object.keys(TOPIC_INDEX).length;
+  /* TOPIC_INDEX 裡還包著 3 關資優挑戰，直接數 key 會得到 52，
+   * 跟下面那句「49 個任務模組，外加 3 關資優挑戰」自己打自己。
+   * 規格條上的「任務模組」就是年級模組，資優另外算。 */
+  const topicCount = CURRICULUM.reduce((a, g) => a + g.topics.length, 0);
   U.qs('#heroSpecs').innerHTML = [
     ['學習艙', '6', 'PODS'],
     ['任務模組', String(topicCount), 'MODULES'],

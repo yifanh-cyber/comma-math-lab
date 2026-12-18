@@ -252,7 +252,13 @@
        * 注音開著時 DOM 裡每個字都包在 ruby 裡，取 textContent 會把
        * 注音符號一起唸出來，變成「七ㄑㄧ加ㄐㄧㄚ」。 */
       sayBtn.classList.add('on');
-      MathLab.speak.say(q.prompt, { onend: () => sayBtn.classList.remove('on') });
+      /* 選擇題只唸題幹是沒有用的：選項本身常常就是答案的內容
+       * （「下面哪一個圖形沒有角？」聽完還是不知道有哪些可以選）。
+       * 畫面上的選項標的是 1234，唸的時候也報同一組號碼，學生才對得起來。 */
+      const text = q.type === 'mc' && q.choices
+        ? `${q.prompt}，選項：${q.choices.map((c, i) => `${i + 1}、${c}`).join('，')}`
+        : q.prompt;
+      MathLab.speak.say(text, { onend: () => sayBtn.classList.remove('on') });
     });
 
     const signBtn = U.qs('#signBtn');

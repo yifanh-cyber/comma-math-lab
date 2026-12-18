@@ -132,6 +132,11 @@
    */
   const flag = (k) => (fn) => { fn[k] = true; return fn; };
   const cap = (n) => (fn) => { fn.cap = n; return fn; };
+  /* cap 看的是「學生會看到的最大數」（加乘看結果、減除看被減數），
+   * 管不到「一份有多少」。一瓶果汁 9.9 公升、一包糖 9.9 公斤、一包餅乾 893 元，
+   * 乘出來的結果都還在 cap 之內，但單份量本身就已經荒謬了。
+   * 每份(which, n)：which 指出哪一個數代表「一份」，n 是它的生活上限。 */
+  const 每份 = (which, n) => (fn) => { fn.perKey = which; fn.perCap = n; return fn; };
   const intB = flag('intB');
   const properB = flag('properB');
   const cash = flag('cash');
@@ -168,23 +173,23 @@
       () => ({ u: '', p: `{a} − {b} = ?` }),
     ],
     mul: [
-      cap(300)(() => { const { t, m } = 物(); return { u: m, p: `一盒有 {b} ${m}${t}，買了 {a} 盒。<br>一共有幾${m}${t}？` }; }),
-      () => ({ u: '元', p: `一包餅乾 {b} 元，${pick(名字)}買了 {a} 包。<br>一共要付多少錢？` }),
-      小場景(() => ({ u: '人', p: `每一排坐 {b} 人，教室裡排了 {a} 排。<br>一共可以坐幾人？` })),
-      () => ({ u: '頁', p: `${pick(名字)}每天讀 {b} 頁書，連讀 {a} 天。<br>總共讀了幾頁？` }),
-      () => ({ u: '瓶', p: `一箱飲料有 {b} 瓶，搬來 {a} 箱。<br>一共有幾瓶？` }),
-      () => ({ u: '顆', p: `每袋裝 {b} 顆水果，裝滿 {a} 袋。<br>一共裝了幾顆？` }),
-      () => ({ u: '公分', p: `一步跨 {b} 公分，連走 {a} 步。<br>一共走了幾公分？` }),
+      cap(300)(每份('b', 99)(() => { const { t, m } = 物(); return { u: m, p: `一盒有 {b} ${m}${t}，買了 {a} 盒。<br>一共有幾${m}${t}？` }; })),
+      每份('b', 99)(() => ({ u: '元', p: `一包餅乾 {b} 元，${pick(名字)}買了 {a} 包。<br>一共要付多少錢？` })),
+      小場景(每份('b', 40)(() => ({ u: '人', p: `每一排坐 {b} 人，教室裡排了 {a} 排。<br>一共可以坐幾人？` }))),
+      每份('b', 99)(() => ({ u: '頁', p: `${pick(名字)}每天讀 {b} 頁書，連讀 {a} 天。<br>總共讀了幾頁？` })),
+      每份('b', 99)(() => ({ u: '瓶', p: `一箱飲料有 {b} 瓶，搬來 {a} 箱。<br>一共有幾瓶？` })),
+      每份('b', 99)(() => ({ u: '顆', p: `每袋裝 {b} 顆水果，裝滿 {a} 袋。<br>一共裝了幾顆？` })),
+      每份('b', 99)(() => ({ u: '公分', p: `一步跨 {b} 公分，連走 {a} 步。<br>一共走了幾公分？` })),
       bigA(() => ({ u: '', p: `{a} 的 {b} 倍是多少？` })),
       () => ({ u: '', p: `{a} × {b} = ?` }),
     ],
     div: [
       cap(300)(() => { const { t, m } = 物(); return { u: m, p: `{a} ${m}${t}平分給 {b} 個人。<br>每人可以分到幾${m}？` }; }),
       () => ({ u: '元', p: `{a} 元要平分給 {b} 個小朋友。<br>每人可以拿到多少錢？` }),
-      () => ({ u: '袋', p: `有 {a} 顆糖果，每 {b} 顆裝成一袋。<br>可以裝成幾袋？` }),
-      () => ({ u: '人', p: `{a} 位同學平均分成 {b} 組。<br>每一組有幾人？` }),
-      () => ({ u: '公分', p: `一條 {a} 公分的緞帶剪成 {b} 段一樣長。<br>每段是幾公分？` }),
-      () => ({ u: '排', p: `{a} 張椅子排成每排 {b} 張。<br>一共可以排成幾排？` }),
+      cap(600)(每份('b', 99)(() => ({ u: '袋', p: `有 {a} 顆糖果，每 {b} 顆裝成一袋。<br>可以裝成幾袋？` }))),
+      cap(252)(() => ({ u: '人', p: `{a} 位同學平均分成 {b} 組。<br>每一組有幾人？` })),
+      cap(1000)(() => ({ u: '公分', p: `一條 {a} 公分的緞帶剪成 {b} 段一樣長。<br>每段是幾公分？` })),
+      cap(600)(每份('b', 99)(() => ({ u: '排', p: `{a} 張椅子排成每排 {b} 張。<br>一共可以排成幾排？` }))),
       () => ({ u: '', p: `{a} 是 {b} 的幾倍？` }),
       () => ({ u: '', p: `{b} × <u>？</u> = {a}` }),
       () => ({ u: '', p: `{a} ÷ {b} = ?` }),
@@ -210,19 +215,19 @@
       () => ({ u: '', p: `{a} − {b} = ?` }),
     ],
     qMul: [
-      intB(() => ({ u: '公斤', p: `一包糖重 {a} 公斤，買了 {b} 包。<br>一共重幾公斤？` })),
-      intB(() => ({ u: '公尺', p: `一段緞帶長 {a} 公尺，接了 {b} 段一樣長的。<br>全長是幾公尺？` })),
+      intB(每份('a', 5)(() => ({ u: '公斤', p: `一包糖重 {a} 公斤，買了 {b} 包。<br>一共重幾公斤？` }))),
+      intB(每份('a', 20)(() => ({ u: '公尺', p: `一段緞帶長 {a} 公尺，接了 {b} 段一樣長的。<br>全長是幾公尺？` }))),
       cash(() => ({ u: '元', p: `一公斤蘋果 {a} 元，買 {b} 公斤。<br>要付多少錢？` })),
-      intB(() => ({ u: '公升', p: `一瓶果汁 {a} 公升，共有 {b} 瓶。<br>一共是幾公升？` })),
+      intB(每份('a', 2)(() => ({ u: '公升', p: `一瓶果汁 {a} 公升，共有 {b} 瓶。<br>一共是幾公升？` }))),
       () => ({ u: '', p: `{a} 的 {b} 倍是多少？` }),
       intB(() => ({ u: '', p: `{b} 個 {a} 相加是多少？` })),
       () => ({ u: '', p: `{a} × {b} = ?` }),
     ],
     qDiv: [
-      intB(() => ({ u: '公斤', p: `{a} 公斤的米平分裝成 {b} 袋。<br>每袋是幾公斤？` })),
-      intB(() => ({ u: '公尺', p: `{a} 公尺的繩子剪成 {b} 段一樣長。<br>每段幾公尺？` })),
+      intB(cap(50)(() => ({ u: '公斤', p: `{a} 公斤的米平分裝成 {b} 袋。<br>每袋是幾公斤？` }))),
+      intB(cap(100)(() => ({ u: '公尺', p: `{a} 公尺的繩子剪成 {b} 段一樣長。<br>每段幾公尺？` }))),
       cash(intB(() => ({ u: '元', p: `{a} 元平分給 {b} 個人。<br>每人可以拿到多少錢？` }))),
-      intB(() => ({ u: '公升', p: `{a} 公升的水平分倒入 {b} 個瓶子。<br>每瓶是幾公升？` })),
+      intB(cap(40)(() => ({ u: '公升', p: `{a} 公升的水平分倒入 {b} 個瓶子。<br>每瓶是幾公升？` }))),
       intAns(() => ({ u: '', p: `{a} 裡面有幾個 {b}？` })),
       () => ({ u: '', p: `{b} × <u>？</u> = {a}` }),
       () => ({ u: '', p: `{a} ÷ {b} = ?` }),
@@ -264,6 +269,18 @@
     /* 數字放不進這個場景就換一個場景，不要硬塞出「小逗有 893 枝鉛筆」 */
     const peak = 情境峰值(op, a, b);
     if (peak !== null) list = list.filter((f) => !f.cap || peak <= f.cap);
+    /* 代進來的數可能是 F() 排版出來的分數 HTML（「一包糖重 2又1/4 公斤」），
+     * 那也要讀得出大小，不然分數模組就整個繞過了單份量的限制。 */
+    const 數值 = (v) => {
+      if (Number.isFinite(v)) return v;
+      const m = String(v).match(/^(?:<b class="mix">(-?\d+)<\/b>)?<span class="frac"><i>(-?\d+)<\/i><i>(\d+)<\/i><\/span>$/);
+      return m ? Number(m[1] || 0) + Number(m[2]) / Number(m[3]) : null;
+    };
+    list = list.filter((f) => {
+      if (!f.perCap) return true;
+      const v = 數值(f.perKey === 'a' ? a : f.perKey === 'b' ? b : null);
+      return v === null || Math.abs(v) <= f.perCap;
+    });
     if (!list.length) list = [bank[bank.length - 1]];
     const s = bare ? bank[bank.length - 1]() : pick(list)();
     return { p: s.p.replace(/\{a\}/g, a).replace(/\{b\}/g, b), u: s.u };
@@ -435,6 +452,35 @@
           hint: '想想看哪個圖形摸起來滑滑的、沒有尖尖的地方。',
           solution: '圓形的邊是彎的，沒有尖尖的角。',
         });
+      }
+      /* 只有「邊/角 × 3 種圖形」再加一題「誰沒有角」的話，整個模組的題幹只有 7 種，
+       * 派 10 題就得靠 buildMission 補重複題。下面幾種都還在一年級範圍內
+       * （只用三角形、正方形、長方形、圓形，不碰五邊形六邊形），湊到十幾種，
+       * 一般的 10 題任務就不會出現重複題幹了。 */
+      if (lv >= 2 && Math.random() < 0.3) {
+        const opts = shuffle(['三角形', '正方形', '長方形', '圓形']);
+        return mcQ('下面哪一個圖形的<b>4 條邊一樣長</b>？', opts, opts.indexOf('正方形'), {
+          hint: '正方形的四條邊長得一模一樣，長方形是長長扁扁的。',
+          solution: '正方形的 4 條邊一樣長。',
+        });
+      }
+      if (lv >= 2 && Math.random() < 0.3) {
+        const opts = shuffle(['三角形', '正方形', '長方形', '圓形']);
+        return mcQ('下面哪一個圖形有 <b>3 條邊</b>？', opts, opts.indexOf('三角形'), {
+          hint: '「三」角形的名字裡就藏著答案。',
+          solution: '三角形有 3 條邊、3 個角。',
+        });
+      }
+      if (lv >= 3 && Math.random() < 0.4) {
+        /* 同樣只問邊與角，但換成「幾個圖形一共有幾條邊」，數字會變，題幹也不同 */
+        const k = R(2, 4);
+        const t = pick(shapes);
+        return numQ(`${k} 個${t.n}一共有幾${askEdge ? '條邊' : '個角'}？`,
+          k * (askEdge ? t.edge : t.corner), {
+            unit: askEdge ? '條' : '個',
+            hint: `1 個${t.n}有 ${askEdge ? t.edge : t.corner} ${askEdge ? '條邊' : '個角'}，有 ${k} 個就數 ${k} 次。`,
+            solution: `${askEdge ? t.edge : t.corner} × ${k} = ${k * (askEdge ? t.edge : t.corner)}`,
+          });
       }
       /* 邊的量詞是「條」不是「個」 */
       return mcFromNumber(`${s.n}有幾${askEdge ? '條邊' : '個角'}？`, askEdge ? s.edge : s.corner, {
@@ -1958,8 +2004,15 @@
             solution: `${Math.max(...data)} − ${Math.min(...data)} = ${Math.max(...data) - Math.min(...data)}`,
           });
       }
-      return numQ(`下表是每月的借書數量（本）：${table}平均每月借幾本？`, round(sum / n, 2), {
-        unit: '本', hint: '總和 ÷ 月數。', solution: `${sum} ÷ ${n} = ${round(sum / n, 2)}`,
+      /* 除不盡時答案本來就是近似值。詳解寫「119 ÷ 6 = 19.83」是個錯的等式，
+       * 而且題幹沒說要四捨五入，學生算出 19.8333… 也不知道該填到第幾位。
+       * 比照 g5-average：題幹標明四捨五入，詳解用 ≈。 */
+      const avg = round(sum / n, 2);
+      const exact = Math.abs(avg - sum / n) < 1e-12;
+      return numQ(`下表是每月的借書數量（本）：${table}平均每月借幾本？`
+        + (exact ? '' : '<span class="note">（四捨五入到小數第二位）</span>'), avg, {
+        unit: '本', hint: '總和 ÷ 月數。',
+        solution: `${sum} ÷ ${n} ${exact ? '=' : '≈'} ${avg}`,
       });
     },
   };
@@ -2140,9 +2193,15 @@
     (lv) => {
       const a = pick([2, 3, 4, 5, 6]), b = pick([3, 4, 6, 8, 12].filter((x) => x !== a));
       const t = (a * b) / (a + b);
-      return numQ(`同一件工作，小安自己做要 <b>${a}</b> 天完成，阿哲自己做要 <b>${b}</b> 天完成。兩人一起做，幾天可以完成？`, round(t, 3), {
+      /* a*b 除以 a+b 大多除不盡（例如 3 天與 8 天合做是 24/11 = 2.1818…）。
+       * 詳解寫「24/11 = 2.182」是錯的等式，而且題幹沒講要填到第幾位。
+       * 比照 g5-average：除不盡就標明四捨五入，詳解改寫 ≈。 */
+      const ans = round(t, 3);
+      const exact = Math.abs(ans - t) < 1e-12;
+      return numQ(`同一件工作，小安自己做要 <b>${a}</b> 天完成，阿哲自己做要 <b>${b}</b> 天完成。兩人一起做，幾天可以完成？`
+        + (exact ? '' : '<span class="note">（四捨五入到小數第三位）</span>'), ans, {
         unit: '天', hint: '把整件工作看成 1。小安一天做 1/' + a + '，阿哲一天做 1/' + b + '。',
-        solution: `一天合做 1/${a} + 1/${b} = ${a + b}/${a * b}，所以需要 ${a * b}/${a + b} = ${round(t, 3)} 天。`,
+        solution: `一天合做 1/${a} + 1/${b} = ${a + b}/${a * b}，所以需要 ${a * b}/${a + b} ${exact ? '=' : '≈'} ${ans} 天。`,
       });
     },
     /* 數字謎：倒推（保證每一步都整除） */
@@ -2206,7 +2265,13 @@
   /* =========================================================
    *  課程結構
    * ========================================================= */
-  const GENERATORS = Object.assign({}, G1, G2, G3, G4, G5, G6, {
+  /* 查表物件一律用 null 原型。
+   * 以前是一般物件，play.html?t=__proto__ / constructor / toString / hasOwnProperty / valueOf
+   * 這五個 id 都能從 Object.prototype 上「查到東西」，於是 `if (!topic)` 的 404 檢查全通過，
+   * 接著 GENERATORS[id] 拿到的不是出題函式，產出 0 題，題目區整片空白。
+   * 改成 Object.create(null) 之後，繼承來的那些名字一律 undefined，
+   * 現有的 `if (!topic)`、`if (!gen)` 不必改寫就全部擋得住。 */
+  const GENERATORS = Object.assign(Object.create(null), G1, G2, G3, G4, G5, G6, {
     'x-genius-1': XGENIUS('x-genius-1'),
     'x-genius-2': XGENIUS('x-genius-2'),
     'x-genius-3': XGENIUS('x-genius-3'),
@@ -2282,7 +2347,7 @@
       grade: 4, code: 'L4', name: '結構艙', en: 'STRUCTURE',
       desc: '建立數的結構：大數、因數倍數、小數與面積',
       topics: [
-        { id: 'g4-bignum', name: '大數與位值', tag: '數感', desc: '萬、十萬到億的位值' },
+        { id: 'g4-bignum', name: '大數與位值', tag: '數感', desc: '萬、十萬到千萬的位值' },
         { id: 'g4-order', name: '四則運算律', tag: '運算', desc: '括號與先乘除後加減' },
         { id: 'g4-factor', name: '因數與倍數', tag: '數論', desc: '整除、因數個數、倍數' },
         { id: 'g4-frac2', name: '分數進階', tag: '分數', desc: '假分數、帶分數與同分母加減' },
@@ -2376,7 +2441,7 @@
     'g6-stats': { k: '10 圓形圖', h: '10 圓形圖', n: '' },
   };
 
-  const TOPIC_INDEX = {};
+  const TOPIC_INDEX = Object.create(null);
   CURRICULUM.forEach((g) => g.topics.forEach((t) => {
     TOPIC_INDEX[t.id] = Object.assign({}, t, {
       grade: g.grade, gradeName: g.name, code: g.code, book: BOOK_MAP[t.id] || null,
@@ -2410,6 +2475,28 @@
 
       seen.add(q.prompt);
       skelCount.set(sk, used + 1);
+      q.level = lv;
+      q.topicId = topicId;
+      out.push(q);
+    }
+
+    /* 題幹種類不夠的模組會走到這裡。
+     * g1-shape 全部只有 7 種題幹（3 種圖形 × 邊/角，再加一題「誰沒有角」），
+     * g2-shape2 只有 18 種。上面那圈堅持題幹不重複，所以派 10 題時
+     * 它就只回 7 題 —— 答到第 8 題 questions[7] 是 undefined，當場卡死進不了結算。
+     * 星等門檻、進度條分母、作業題數全都綁在 count 上，少回幾題不只是少幾題，
+     * 是整頁的分母跟實際題數對不起來。寧可讓題幹重複也要補滿：
+     * 數字與選項順序多半仍不同，而且只擋「跟前一題一模一樣」，不會連著出重複題。 */
+    let fill = 0;
+    while (out.length < count && fill++ < count * 120) {
+      const lv = out.length < count * 0.4 ? 1 : out.length < count * 0.8 ? 2 : 3;
+      let q;
+      try { q = gen(lv); } catch (e) { continue; }
+      if (!q || q.answer === undefined || q.answer === null) continue;
+      if (q.type === 'mc' && (q.answer < 0 || !q.choices || q.choices.length < 2)) continue;
+      const prev = out[out.length - 1];
+      /* 最後 1/3 的嘗試連這個都放掉，確保一定補得滿 */
+      if (prev && prev.prompt === q.prompt && fill < count * 80) continue;
       q.level = lv;
       q.topicId = topicId;
       out.push(q);

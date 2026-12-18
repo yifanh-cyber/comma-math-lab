@@ -66,6 +66,12 @@
   const num = (v, d) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : d);
   const arr = (v) => (Array.isArray(v) ? v : []);
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const 年級 = (v) => (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 6 ? Number(v) : null);
+  /* 主題 id 必須真的存在於 TOPIC_INDEX。只檢查「是字串」的話，
+   * 舊版改名或被塞進來的假 id 會一路帶到畫面端，TOPIC_INDEX[id].name 直接炸掉整頁；
+   * 存進 topics 的話還會把假模組的作答數算進全站正確率。
+   * TOPIC_INDEX 是 null 原型，所以 __proto__ 這類名字在這裡也是 undefined。 */
+  const 已知主題 = (x) => typeof x === 'string' && !!ML.TOPIC_INDEX[x];
 
   /** 把讀進來的資料修回正確的形狀。
    *  舊版只做 Object.assign，storage 被塞髒資料（例如 topics 變成字串）
@@ -75,16 +81,31 @@
     const o = obj(raw);
     const s = Object.assign(b, o);
     s.name = typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 12) : b.name;
-    s.grade = Number(o.grade) >= 1 && Number(o.grade) <= 6 ? Number(o.grade) : null;
+    /* 年級必須是 1–6 的整數。只比大小的話 grade=3.5 會通過，
+     * 之後每一處 CURRICULUM.find(c => c.grade === 3.5) 都找不到，
+     * 今日任務永遠抽出 0 題，而且學生怎麼重練都修不回來。 */
+    s.grade = 年級(o.grade);
     s.xp = num(o.xp, 0);
     s.chips = num(o.chips, 0);
     s.makeup = Math.min(5, num(o.makeup, 0));
     /* 收藏品只收認得的 id，舊版改名或被塞假 id 的話，收藏頁會畫出空白格子 */
     s.owned = [...new Set(arr(o.owned).filter((x) => typeof x === 'string' && COLLECT.some((c) => c.id === x)))];
-    s.log = arr(o.log).filter((x) => x && typeof x === 'object');
+    /* 紀錄只檢查「是物件」還不夠：能力分析頁拿 stars 去畫星星、拿 correct/total 畫長條，
+     * 存檔裡被塞 stars=99 或 total=0 的話，後半頁的圖表就整片畫不出來。
+     * 在這裡夾好範圍，畫面端就不必每一處都再防一次。 */
+    s.log = arr(o.log).filter((x) => x && typeof x === 'object' && 已知主題(x.topicId)).map((x) => {
+      const total = Math.max(1, num(x.total, 1));
+      return {
+        topicId: x.topicId,
+        total,
+        correct: Math.min(total, num(x.correct, 0)),
+        stars: Math.min(3, num(x.stars, 0)),
+        ts: num(x.ts, 0),
+      };
+    });
     s.wrong = arr(o.wrong).filter((x) => x && typeof x === 'object' && typeof x.prompt === 'string');
     s.topics = {};
-    Object.entries(obj(o.topics)).forEach(([id, t]) => {
+    Object.entries(obj(o.topics)).filter(([id]) => 已知主題(id)).forEach(([id, t]) => {
       const v = obj(t);
       s.topics[id] = {
         attempts: num(v.attempts, 0), correct: num(v.correct, 0),
@@ -105,16 +126,12 @@
     const st = obj(o.streak);
     s.streak = { last: typeof st.last === 'string' ? st.last : null, days: num(st.days, 0) };
     const dl = obj(o.daily);
-    /* 形狀對不代表內容對：主題 id 必須真的存在於 TOPIC_INDEX。
-     * 只檢查「是字串、長度 3」的話，舊版改名或被塞進假 id 的任務會原封不動回傳，
-     * 畫面端 TOPIC_INDEX[id].name 就直接炸掉整頁。
-     * 認不得的 id 一律丟掉，湊不滿 3 題 dailyMission() 會自己重抽。 */
-    const 已知 = (x) => typeof x === 'string' && !!ML.TOPIC_INDEX[x];
+    /* 認不得的 id 一律丟掉，湊不滿 3 題 dailyMission() 會自己重抽 */
     s.daily = {
       date: typeof dl.date === 'string' ? dl.date : null,
-      grade: Number(dl.grade) >= 1 && Number(dl.grade) <= 6 ? Number(dl.grade) : null,
-      topics: arr(dl.topics).filter(已知),
-      done: arr(dl.done).filter(已知),
+      grade: 年級(dl.grade),
+      topics: arr(dl.topics).filter(已知主題),
+      done: arr(dl.done).filter(已知主題),
       paid: Math.min(3, num(dl.paid, 0)),
     };
     return s;
@@ -394,7 +411,7 @@
 
   function setGrade(g) {
     const s = load();
-    s.grade = Number(g) >= 1 && Number(g) <= 6 ? Number(g) : null;
+    s.grade = 年級(g);
     save();
   }
 

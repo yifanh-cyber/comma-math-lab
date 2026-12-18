@@ -52,11 +52,24 @@
    *  直接丟原字串的話，「7 + 5 = ?」會被唸成「七 五」，運算符號整個消失。 */
   function plain(html) {
     let s = String(html == null ? '' : html)
+      /* 分數是排版出來的，不是寫成 2/6：
+       *   <b class="mix">1</b><span class="frac"><i>2</i><i>6</i></span>
+       * 剝完標籤只剩「1 2 6」，唸出來是「一二六」，整句話就毀了。
+       * 所以要在剝標籤之前先把它翻成「六分之二」「一又六分之二」。
+       * 帶分數的整數部分一定緊貼在分數前面，一起比對才不會唸成兩個數。 */
+      .replace(/<b class="mix">\s*(-?\d+)\s*<\/b>\s*<span class="frac">\s*<i>\s*(-?\d+)\s*<\/i>\s*<i>\s*(\d+)\s*<\/i>\s*<\/span>/gi,
+        (m, w, n, d) => ` ${w} 又 ${d} 分之 ${n} `)
+      .replace(/<span class="frac">\s*<i>\s*(-?\d+)\s*<\/i>\s*<i>\s*(\d+)\s*<\/i>\s*<\/span>/gi,
+        (m, n, d) => ` ${d} 分之 ${n} `)
       .replace(/<br\s*\/?>/gi, '，')
       .replace(/<\/(p|div|li)>/gi, '，')
       .replace(/<[^>]*>/g, ' ');
     s = 實體(s);
     return s
+      /* 時刻要比「比」早處理。3:30 是三點三十分，不是「三比三十」；
+       * 題目裡的比一律寫成「3 : 4」（兩邊有空白），用這個分得開。 */
+      .replace(/(\d{1,2}):(\d{2})(?::(\d{2}))?/g,
+        (m, h, mi, se) => `${Number(h)} 點 ${Number(mi) === 0 ? '整' : `${Number(mi)} 分`}${se ? ` ${Number(se)} 秒` : ''}`)
       /* 分數要先換，不然 3/4 的斜線會被當成別的東西 */
       .replace(/(\d+)\s*\/\s*(\d+)/g, '$2分之$1')
       .replace(/(\d+(?:\.\d+)?)\s*%/g, '百分之$1')
