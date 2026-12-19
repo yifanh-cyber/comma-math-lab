@@ -8,17 +8,20 @@
   U.renderConsole('home');
   U.renderFoot();
 
+  const specs = (rows) => rows.map(([k, v, en]) =>
+    `<div><div class="k">${en}</div><div class="v">${v}</div><div class="k" style="letter-spacing:0;text-transform:none">${k}</div></div>`).join('');
+
   /* ---- 規格條 ---- */
   /* TOPIC_INDEX 裡還包著 3 關資優挑戰，直接數 key 會得到 52，
    * 跟下面那句「49 個任務模組，外加 3 關資優挑戰」自己打自己。
    * 規格條上的「任務模組」就是年級模組，資優另外算。 */
   const topicCount = CURRICULUM.reduce((a, g) => a + g.topics.length, 0);
-  U.qs('#heroSpecs').innerHTML = [
+  U.qs('#heroSpecs').innerHTML = specs([
     ['學習艙', String(CURRICULUM.length), 'PODS'],
     ['任務模組', String(topicCount), 'MODULES'],
     ['題目數量', '∞', 'PROCEDURAL'],
     ['批改回饋', '即時', 'REALTIME'],
-  ].map(([k, v, en]) => `<div><div class="k">${en}</div><div class="v">${v}</div><div class="k" style="letter-spacing:0;text-transform:none">${k}</div></div>`).join('');
+  ]);
 
   /* ---- 學習星系圖 ----
    * 以前整張是一張 webp，星數畫死在圖裡，只能拿徽章去蓋。
@@ -148,8 +151,81 @@
   }
   renderCrew();
 
-  // 已選太空人：主要按鈕直接回到自己的學習艙
-  if (myGrade) {
+  /* ---- 回訪模式 ----
+   * 首頁原本只有一種樣子：介紹課程、請你選一個太空人。第一次來很合理，
+   * 第二十次來就不合理了 —— 已經在練的孩子每天打開看到的還是
+   * 「我是幾年級的太空人？」，等於每天重新自我介紹一次，
+   * 而他真正要做的那件事（今天的任務）藏在兩層之後的學習艙裡。
+   *
+   * 所以同一塊版位給兩種內容：
+   *   第一次來 → 這是什麼、怎麼玩、選一個太空人（HTML 裡原本那份）
+   *   練過的人 → 歡迎回來、今天還剩什麼、一顆鈕直接開始
+   *
+   * 判定不是只看 getGrade()：點進學習艙再跳出來也會寫入年級，
+   * 那種人其實連一題都還沒答過，給他看「歡迎回來」等於認錯人。
+   * 要同時有年級與作答紀錄才算回訪。 */
+  const ov = P.overall();
+  const 回訪 = !!myGrade && ov.attempts > 0;
+
+  function renderWelcome() {
+    const rk = U.crewRank(myGrade);
+    const daily = P.dailyMission();
+    /* 不能直接用 crewPod()：它回的是「5年級」和「菁英艙」，後面接「學習艙」
+     * 在菁英的情況會變成「進入菁英艙學習艙」。這裡自己組一次完整的艙名。 */
+    const 艙名 = myGrade === 7 ? '菁英艙' : `${myGrade} 年級學習艙`;
+    /* 今日任務的下一項：第一個還沒做完的。全部做完就沒有「下一項」，
+     * 那時候主按鈕改成帶他去學習艙挑別的，不要硬塞一個已完成的模組
+     * 讓他做第二次 —— 做完了還一直叫他做同一件事，是最快讓人關掉網頁的方法。 */
+    const 待辦 = daily.topics.filter((id) => TOPIC_INDEX[id] && !daily.done.includes(id));
+    const 下一項 = 待辦.length ? TOPIC_INDEX[待辦[0]] : null;
+    const 完成數 = daily.topics.length - 待辦.length;
+
+    /* 本週練習天數。跟能力分析那張表同一套算法：一週從星期一起算，
+     * 算的是不同日期的數量不是場次 —— 同一天連做五場就是一天。 */
+    const 週一 = new Date(); 週一.setHours(0, 0, 0, 0);
+    週一.setDate(週一.getDate() - ((週一.getDay() + 6) % 7));
+    const 本週 = new Set(P.log.filter((l) => l.ts >= +週一).map((l) => new Date(l.ts).toDateString())).size;
+
+    /* 斷了而且補得回來時要講。這是唯一有時效的提醒 —— 過了今天那一天就補不回來，
+     * 而補簽卡要去標本艙用，不講的話他根本不會知道有這個東西。 */
+    const 可補 = P.repairable();
+
+    U.qs('#heroMain').innerHTML = `
+      <p class="eyebrow">WELCOME BACK / 歡迎回來</p>
+      <h1 class="page-title">歡迎回來，<em>${U.esc(rk.name)}</em>。</h1>
+      <p class="lede hero-tagline">${下一項
+        ? `今天的任務已經排好了，還剩 ${待辦.length} 項。接下來練<strong>${U.esc(下一項.name)}</strong>，10 題大約 5 分鐘。`
+        : `今天三項任務都完成了，連續練習來到第 ${ov.streak} 天。想再練就往下挑一個模組。`}</p>
+      ${可補 && 可補.cards > 0
+        ? `<p class="lede home-fix">昨天漏掉一天了，你有 ${可補.cards} 張補簽卡，到<a href="collect.html">標本艙</a>可以把 ${可補.days} 天的紀錄接回來。</p>`
+        : 可補 ? `<p class="lede home-fix">昨天漏掉一天，連續紀錄停在 ${可補.days} 天。今天之內到<a href="collect.html">標本艙</a>換補簽卡還接得回來。</p>` : ''}
+      <div class="hero-cta">
+        ${下一項
+          ? `<a class="btn btn-primary btn-lg" href="play.html?t=${下一項.id}">繼續今日任務 · ${U.esc(下一項.name)} →</a>`
+          : `<a class="btn btn-primary btn-lg" href="grade.html?g=${myGrade}">進入${艙名} →</a>`}
+        ${/* 只放兩顆副按鈕。第三顆（回自己那一艙）會把這一列擠成兩行，
+             而「學習艙」上面的導覽列本來就有一個，少這一顆走得到同一個地方。 */ ''}
+        <a class="btn btn-ghost btn-lg" href="collect.html">晶片與收藏</a>
+        <a class="btn btn-ghost btn-lg" href="dashboard.html">本週學習進度</a>
+      </div>
+      <div class="hero-specs">${specs([
+        ['今日任務', `${完成數}<small> / ${daily.topics.length}</small>`, 'TODAY'],
+        ['連續練習', `${ov.streak}<small> 天</small>`, 'STREAK'],
+        ['本週練習', `${本週}<small> 天</small>`, 'THIS WEEK'],
+        ['運算晶片', String(ov.chips), 'CHIPS'],
+      ])}</div>`;
+
+    /* 太空人那一區留著，但它現在的功能是「換一個」不是「選一個」。
+     * 整區砍掉的話，一個不小心按錯年級的孩子就再也換不回來了。 */
+    U.qs('#crewEyebrow').textContent = 'CREW / 切換太空人';
+    U.qs('#crewTitle').textContent = '要換一個太空人嗎？';
+    U.qs('#crewLede').textContent = `你現在是${U.crewWho(myGrade)}。點別的太空人會把整站換成那個年級的任務，已經練的紀錄不會不見。`;
+  }
+
+  if (回訪) renderWelcome();
+  else if (myGrade) {
+    /* 選過太空人但還沒作答：不給回訪版（他還沒有進度可以回顧），
+     * 但主按鈕可以直接帶他回自己那一艙，不必再選一次。 */
     const cta = U.qs('.hero-cta .btn-primary');
     cta.href = `grade.html?g=${myGrade}`;
     cta.textContent = myGrade === 7 ? '啟航 · 進入菁英艙 →' : `啟航 · 進入 ${myGrade} 年級學習艙 →`;
