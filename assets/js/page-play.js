@@ -47,8 +47,12 @@
 
   /* ?n 讓老師指定題數（派作業用）。只收 5–20，其他一律回預設 10：
    * ?n=500 會讓學生永遠做不完，?n=1 則連星星的門檻都算不出來。 */
+  /* 錯題修復：?fix=<錯題的 ts>。從錯題本點進來，出同一個模組的新題目，
+   * 三題全對就把那一題從錯題本拿掉。題數寫死 3 不讓 ?n 改 ——
+   * 這一趟的用途是「確認他現在會了」，不是練習量，拉長只會讓人不想點。 */
+  const fixTs = Number(U.param('fix')) || 0;
   const nAsk = Number(U.param('n'));
-  const TOTAL = Number.isInteger(nAsk) && nAsk >= 5 && nAsk <= 20 ? nAsk : 10;
+  const TOTAL = fixTs ? 3 : (Number.isInteger(nAsk) && nAsk >= 5 && nAsk <= 20 ? nAsk : 10);
   /* 限時挑戰：題數不變，但有總時限，歸零就當場結算。
    * 每題 20 秒是從三年級以上實測抓的，低年級讀題慢，另外放寬。 */
   const timed = U.param('m') === 'timed';
@@ -281,6 +285,10 @@
       ${hw ? `<div class="hw-banner" role="note">
         <span class="hw-tag mono">HOMEWORK</span>
         <span>老師派的作業：<b>${U.esc(hw)}</b>　共 ${TOTAL} 題${timed ? '，限時' : ''}</span>
+      </div>` : ''}
+      ${fixTs ? `<div class="hw-banner is-fix" role="note">
+        <span class="hw-tag mono">REPAIR</span>
+        <span>錯題修復任務：同一個觀念的 <b>3 題</b>，全對就把那一題從錯題本移除。</span>
       </div>` : ''}
       <div class="play-bar">
         ${/* 這顆鈕回的是該模組所屬的學習艙，可是上面只寫「離開」。
@@ -648,6 +656,10 @@
     const 升級前 = P.overall().rank.name;
     const res = P.finishMission(topicId, correctCount, TOTAL, 晶片數);
     const rec = timed ? P.recordTimed(topicId, correctCount, 用時) : null;
+    /* 修復只在全對時成立。錯一題就不算修好 —— 這一趟唯一的意義是確認他現在真的會了，
+     * 放寬到「對兩題也算」的話，錯題本會被清掉但那個觀念還是沒補起來。
+     * 沒全對不扣任何東西，那一題留在錯題本，隨時可以再點一次。 */
+    const 修復 = fixTs && correctCount === TOTAL ? P.fixWrong(fixTs) : null;
     const ov = P.overall();
     const 升級了 = ov.rank.name !== 升級前;
     MathLab.sfx.play('done');
@@ -690,6 +702,9 @@
         ${rec && rec.破紀錄 ? `<p class="pb-flag">★ 破個人紀錄！上次是 ${rec.prev.hit} 題 · ${分秒(rec.prev.ms)}</p>`
           : rec && rec.首次 ? '<p class="pb-flag">★ 這是這個模組的第一筆限時紀錄</p>' : ''}
         ${升級了 ? `<p class="pb-flag">▲ 晉階 ${U.esc(ov.rank.name)}　${U.esc(ov.rank.en)}</p>` : ''}
+        ${修復 ? `<p class="pb-flag">✦ 錯題修復成功！已從錯題本移除，累計第 ${修復.medals} 枚修復獎章</p>`
+          : fixTs ? '<p class="pb-flag is-miss">這一趟沒有全對，那一題還留在錯題本 —— 看完下面的算式再修一次。</p>' : ''}
+        ${rec && rec.寶箱 ? '<p class="pb-flag">✦ 任務寶箱開啟！今日啟航的限時挑戰完成，+8 運算晶片</p>' : ''}
         <p class="lede" style="margin:0 auto">${verdict}</p>
         ${buddyHTML()}
 

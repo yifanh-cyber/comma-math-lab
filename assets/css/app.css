@@ -912,6 +912,12 @@ hr.rule {
   font-size: 10px; letter-spacing: 0.18em; color: var(--red);
   border: 1px solid var(--red); border-radius: 3px; padding: 2px 7px;
 }
+/* 錯題修復沿用同一條橫幅，但換成離子藍：紅色在這個站是「老師派的／警告」，
+ * 修復是自己主動點的，跟被指派的作業不該長得一樣。 */
+.hw-banner.is-fix { background: rgba(111, 227, 255, 0.08); border-color: rgba(111, 227, 255, 0.35); }
+.hw-banner.is-fix .hw-tag { color: var(--ion); border-color: var(--ion); }
+/* 沒修成功的那一句。pb-flag 本來是報喜的，這裡要降下來 —— 用亮藍講壞消息會很怪。 */
+.pb-flag.is-miss { color: var(--txt-dim); }
 
 /* ===== 派作業頁 ===== */
 .hw-layout { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: start; }

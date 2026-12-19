@@ -204,6 +204,58 @@
   /* ---- 今日任務 ---- */
   const TOPIC_INDEX = MathLab.TOPIC_INDEX;
   const daily = P.dailyMission();
+
+  /* ---- 每日啟航 ----
+   * 四件小事的勾選表。詳細的設計理由寫在 progress.js 的 LAUNCH 那一段。
+   * 這裡只負責：算出每一項該連去哪裡、畫出來。
+   *
+   * 連結要具體到「點了就開始」。寫「去做一場限時挑戰」然後丟回模組列表，
+   * 等於要他自己再選一次 —— 每多一個選擇就少一批人會走完。 */
+  {
+    const l = P.launchToday();
+    /* 這一艙精熟度最低的模組，拿來當暖身與限時的預設對象。
+     * 沒練過的（attempts 0）排最前面：那是他最需要碰、也最容易有進展的。 */
+    const 最弱 = pod.topics.slice().sort((a, b) => {
+      const sa = P.topicStat(a.id), sb = P.topicStat(b.id);
+      return (sa.attempts ? sa.mastery : -1) - (sb.attempts ? sb.mastery : -1);
+    })[0];
+    /* 修復要指定某一題錯題。優先挑這一艙的，這一艙沒有才用別艙的 ——
+     * 錯題本是跨艙共用的，為了「這一頁是 L3」就說沒有錯題可修並不誠實。 */
+    const 艙內錯題 = P.wrong.filter((w) => pod.topics.some((t) => t.id === w.topicId));
+    const 待修 = 艙內錯題[0] || P.wrong[0] || null;
+    const 剩下 = P.wrong.length;
+
+    const 去處 = {
+      warm: { href: `play.html?t=${最弱.id}&n=5`, cta: '開始', sub: `${最弱.name} · 5 題` },
+      weak: { href: `play.html?t=${daily.topics[0] || 最弱.id}`, cta: '前往', sub: '今日任務三選一 · 10 題' },
+      timed: { href: `play.html?t=${最弱.id}&m=timed`, cta: '挑戰', sub: `${最弱.name} · 限時` },
+      fix: 待修
+        ? { href: `play.html?t=${待修.topicId}&fix=${待修.ts}`, cta: '修復', sub: `錯題本還有 ${剩下} 題` }
+        : { href: '', cta: '', sub: '錯題本是空的，這一項直接算完成' },
+    };
+    /* 錯題本空的時候不要留一個永遠勾不掉的格子。沒有錯題本來就是好事，
+     * 把它畫成「未完成」會變成在懲罰全對的孩子。 */
+    const 完成 = (k) => l[k] || (k === 'fix' && !待修);
+    const 完成數 = P.LAUNCH.filter((x) => 完成(x.key)).length;
+
+    U.qs('#launchTag').textContent = `LAUNCH · ${完成數}/${P.LAUNCH.length}`;
+    U.qs('#launchList').innerHTML = P.LAUNCH.map((x) => {
+      const ok = 完成(x.key);
+      const to = 去處[x.key];
+      return `<div class="task-item ${ok ? 'done' : ''}">
+        <span class="task-no">${ok ? '✓' : '○'}</span>
+        ${/* 錯題本空的時候不要印獎勵 —— 這一項是自動算完成的，沒有人會拿到那 25 XP，
+              寫出來等於承諾一個不會發生的獎勵。 */ ''}
+        <span class="task-main"><b>${U.esc(x.name)}</b>
+          <span>${U.esc(to.sub)}${x.key === 'fix' && !待修 ? '' : `　·　${U.esc(x.prize)}`}</span></span>
+        ${ok || !to.href ? '' : `<a class="btn btn-sm btn-primary" href="${to.href}">${to.cta}</a>`}
+      </div>`;
+    }).join('') + `<div class="task-item" style="background:var(--surf)">
+      <span class="task-main"><b style="font-weight:600;font-size:13px">${完成數 === P.LAUNCH.length
+        ? '今天的啟航全部完成了 —— 明天見。'
+        : '每天做完這四件小事就好，不必一次練很久。'}</b>
+      <span>每日 00:00 重新開始${P.medals ? `　·　累計錯題修復獎章 ${P.medals} 枚` : ''}</span></span></div>`;
+  }
   U.qs('#dailyTag').textContent = `DAILY · ${daily.done.length}/${daily.topics.length} 完成`;
   U.qs('#dailyList').innerHTML = daily.topics.filter((id) => TOPIC_INDEX[id]).map((id, i) => {
     /* progress.js 已經會濾掉不存在的 id，這裡再擋一次：

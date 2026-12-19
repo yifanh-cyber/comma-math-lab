@@ -75,12 +75,24 @@
 
     <section>
       <div class="split">
-        <div class="panel">
-          <div class="panel-head">
-            <h3>今日任務</h3>
-            <span class="tag red" id="dailyTag">DAILY</span>
+        <div>
+          <!-- 每日啟航在今日任務上面：它是門檻更低的那一層（四件小事），
+               今日任務是其中「補一個弱項」那一項的細節。順序顛倒的話，
+               孩子先看到的會是三個模組三十題。 -->
+          <div class="panel" style="margin-bottom:16px">
+            <div class="panel-head">
+              <h3>每日啟航</h3>
+              <span class="tag red" id="launchTag">LAUNCH</span>
+            </div>
+            <div class="panel-body flush" id="launchList"></div>
           </div>
-          <div class="panel-body flush" id="dailyList"></div>
+          <div class="panel">
+            <div class="panel-head">
+              <h3>今日任務</h3>
+              <span class="tag red" id="dailyTag">DAILY</span>
+            </div>
+            <div class="panel-body flush" id="dailyList"></div>
+          </div>
         </div>
         <div>
           <div class="panel" style="margin-bottom:16px">

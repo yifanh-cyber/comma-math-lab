@@ -189,7 +189,10 @@
               ${w.solution ? `<div class="ra">${w.solution}</div>` : ''}
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
-              <a class="btn btn-sm btn-primary" href="play.html?t=${w.topicId}">重練</a>
+              ${/* 原本這裡是「重練」，點下去是整個模組 10 題 —— 錯一題要練十題，
+                    所以幾乎沒有人點，錯題本就只是一份看的清單。
+                    改成同觀念 3 題，全對才把這一題劃掉（見 progress.js 的每日啟航）。 */ ''}
+              <a class="btn btn-sm btn-primary" href="play.html?t=${w.topicId}&fix=${w.ts}">修復 · 3 題</a>
               <button class="btn btn-sm btn-ghost" data-del="${w.ts}">已學會</button>
             </div>
           </div>

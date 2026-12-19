@@ -80,6 +80,12 @@
      * 沒清掉就不准再補 —— 否則天天補一張，連續天數就只是晶片買來的數字。 */
     streak: { last: null, days: 0, fixed: null },
     daily: { date: null, grade: null, topics: [], done: [], paid: 0 },
+    /* 每日啟航：四件小事的當日完成狀態。跟 daily 分開存 ——
+     * daily 是「今天指派哪三個模組」，換年級會整組重抽；
+     * 啟航記的是「今天做了什麼」，換年級不該把已經做完的事清掉。
+     * medals 是累計的錯題修復獎章數，跨日累加，不歸零。 */
+    launch: { date: null, warm: false, weak: false, timed: false, fix: false },
+    medals: 0,
     log: [],
   });
 
@@ -197,6 +203,12 @@
       done: arr(dl.done).filter(已知主題),
       paid: Math.min(3, num(dl.paid, 0)),
     };
+    const lc = obj(o.launch);
+    s.launch = {
+      date: typeof lc.date === 'string' ? lc.date : null,
+      warm: !!lc.warm, weak: !!lc.weak, timed: !!lc.timed, fix: !!lc.fix,
+    };
+    s.medals = num(o.medals, 0);
     return s;
   }
 
@@ -357,12 +369,19 @@
     // 今日任務：一天最多領三次，避免切換年級重新指派後重複領獎
     if (s.daily.date === d && s.daily.topics.includes(topicId) && !s.daily.done.includes(topicId)) {
       s.daily.done.push(topicId);
+      markLaunch('weak');
       if ((s.daily.paid || 0) < 3) {
         s.daily.paid = (s.daily.paid || 0) + 1;
         s.xp += 30;
         bonus += 30;
       }
     }
+
+    /* 每日啟航的暖身那一項。認的是剛好 5 題，不是「5 題以下」：
+     * 錯題修復是 3 題，放寬的話一趟修復會同時勾掉修復和暖身兩格，
+     * 那張清單就變成做一件事勾兩格，四項的意思就沒了。
+     * 10 題也不算 —— 那是「補一個弱項」在記的事。 */
+    if (total === 5) markLaunch('warm');
 
     s.log.unshift({ topicId, correct, total, stars, ts: Date.now() });
     s.log = s.log.slice(0, 80);
@@ -448,6 +467,67 @@
     return s.daily;
   }
 
+  /* ---------- 每日啟航 ----------
+   * 今日任務是三個模組、一個模組十題 —— 認真做完要三十題。對高年級還好，
+   * 對一個剛上一年級、每天只肯坐五分鐘的孩子來說，那是一道他每天都達不到的門檻，
+   * 而達不到的任務跟沒有任務一樣，看久了就不看了。
+   *
+   * 所以在上面再鋪一層更小的：四件事，每一件都是「坐下來就做得完」的量。
+   * 目的不是讓他多練，是讓他每天都有一次「今天我有完成一件事」。
+   *
+   *   暖身 5 題   任何模組做 5 題 —— 進得去就出得來
+   *   補一個弱項  今日任務三選一，這一項才是真正的練習量
+   *   限時挑戰    一次就好，拿任務寶箱
+   *   修復一道錯題 從錯題本點進去，同觀念 3 題全對才算修好
+   *
+   * 四項分開記而不是算一個百分比：checkbox 勾掉的那一下才是回饋，
+   * 「今日進度 75%」沒有任何一刻會讓人覺得完成了什麼。 */
+  const LAUNCH = [
+    { key: 'warm', name: '暖身 5 題', desc: '任選一個模組做 5 題', prize: '運算晶片照常入帳', chips: 0, xp: 0 },
+    { key: 'weak', name: '補一個弱項', desc: '完成今日任務裡的任一個模組', prize: '額外 30 XP', chips: 0, xp: 0 },
+    { key: 'timed', name: '完成一次限時挑戰', desc: '任一模組的「⏱ 限時」', prize: '任務寶箱 +8 晶片', chips: 8, xp: 0 },
+    { key: 'fix', name: '修復一道錯題', desc: '從錯題本點「修復」，同觀念 3 題全對', prize: '錯題修復獎章 +25 XP', chips: 0, xp: 25 },
+  ];
+  /* 暖身與弱項的獎勵寫 0 不是忘了填：那兩件事本來就會透過 finishMission
+   * 發晶片和每日任務的 30 XP。在這裡再發一次等於同一件事付兩次錢，
+   * 孩子會發現「做 5 題拿的比做 10 題多」。prize 欄只是把本來就有的講出來。 */
+
+  /** 取得今天的啟航狀態，跨日自動歸零。 */
+  function launchToday() {
+    const s = load();
+    const d = today();
+    if (s.launch.date !== d) {
+      s.launch = { date: d, warm: false, weak: false, timed: false, fix: false };
+      save();
+    }
+    return s.launch;
+  }
+
+  /** 勾掉一項。已經勾過回 null —— 一天只付一次，不然限時挑戰可以連刷十次寶箱。 */
+  function markLaunch(key) {
+    const l = launchToday();
+    if (!LAUNCH.some((x) => x.key === key) || l[key]) return null;
+    const s = load();
+    const item = LAUNCH.find((x) => x.key === key);
+    l[key] = true;
+    s.chips += item.chips;
+    s.xp += item.xp;
+    save();
+    return item;
+  }
+
+  /** 錯題修復：同觀念重練全對之後，把那一題從錯題本拿掉並記一枚獎章。 */
+  function fixWrong(ts) {
+    const s = load();
+    const hit = s.wrong.some((w) => w.ts === ts);
+    if (!hit) return null;
+    s.wrong = s.wrong.filter((w) => w.ts !== ts);
+    s.medals += 1;
+    save();
+    /* 獎章先記，啟航那一項才勾 —— 勾過了就不再付 XP，但獎章每修一題都算一枚。 */
+    return { medals: s.medals, launch: markLaunch('fix') };
+  }
+
   /* ---- 晶片用途：收藏品與補簽卡 ---- */
   /* 補簽卡跟著標本一起降，這是第三次（150 → 60 → 35）。
    * 它得比中段標本貴一點，否則補一天比換一件標本還便宜，
@@ -521,8 +601,11 @@
     const 破紀錄 = hit > (t.bestHit || 0) || (hit === (t.bestHit || 0) && t.bestMs && ms < t.bestMs);
     const prev = { hit: t.bestHit || 0, ms: t.bestMs || 0 };
     if (破紀錄 || !t.bestMs) { t.bestHit = hit; t.bestMs = ms; }
+    /* 跑完就算，不看成績。限時挑戰的門檻已經夠高了，再要求答對幾題才給寶箱，
+     * 等於把這一項變成只有強的孩子拿得到。 */
+    const 寶箱 = markLaunch('timed');
     save();
-    return { 破紀錄: 破紀錄 && !!prev.ms, 首次: !prev.ms, prev };
+    return { 破紀錄: 破紀錄 && !!prev.ms, 首次: !prev.ms, prev, 寶箱 };
   }
 
   function setName(name) {
@@ -560,8 +643,10 @@
       dailyMission, setName, resetAll, removeWrong, formatAnswer, RANKS, streakDays,
       getGrade, setGrade,
       COLLECT, MAKEUP, buy, buyMakeup, repairable, useMakeup, recordTimed,
+      LAUNCH, launchToday, markLaunch, fixWrong,
       get wrong() { return load().wrong; },
       get log() { return load().log; },
+      get medals() { return load().medals; },
     },
   });
 })(window);
