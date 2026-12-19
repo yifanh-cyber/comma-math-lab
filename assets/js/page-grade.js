@@ -167,7 +167,12 @@
       return `<div class="topic-row">
         <span class="topic-idx">${String(i + 1).padStart(2, '0')}</span>
         <div>
-          <h3 class="topic-name">${U.esc(t.name)}　<span class="tag">${U.esc(t.tag)}</span></h3>
+          ${/* ahead：這一關的內容在課本裡其實排在更後面的年級。
+                標出來而不是搬走，是因為搬了會跟目的地的模組撞同一個概念。
+                title 寫完整句子，滑過去（或讀螢幕）就知道這個徽章在講什麼。 */ ''}
+          <h3 class="topic-name">${U.esc(t.name)}　<span class="tag">${U.esc(t.tag)}</span>${t.ahead
+            ? `<span class="tag tag-ahead" title="課本把這個單元排在${U.esc(t.ahead)}，這一關是超前練習">超前 · ${U.esc(t.ahead)}</span>`
+            : ''}</h3>
           <p class="topic-desc">${U.esc(t.desc)}</p>
           ${bookLine(MathLab.TOPIC_INDEX[t.id])}
         </div>

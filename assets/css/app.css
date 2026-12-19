@@ -278,6 +278,14 @@ hr.rule {
 }
 .tag.red { border-color: var(--red-line); color: var(--red-hi); background: var(--red-soft); }
 .tag.solid { background: var(--red); color: var(--white); border-color: var(--red); }
+/* 超前徽章：課本把這個單元排在更後面的年級。
+ * 用離子藍而不是紅 —— 紅色在這個站是「錯了／要注意」，
+ * 超前不是錯，只是比課本快一步，顏色不該讓人以為自己做錯了選擇。
+ * 接在 .tag 後面，所以留一點左間距，兩個徽章不會黏成一塊。 */
+.tag.tag-ahead {
+  margin-left: 6px; border-color: rgba(111, 227, 255, 0.4);
+  color: var(--ion); background: rgba(111, 227, 255, 0.08);
+}
 
 /* ---------- 區段式進度條 ---------- */
 .seg-bar { display: flex; gap: 2px; height: 6px; }
