@@ -137,7 +137,9 @@
       </style></head><body><div class="sheet">
       ${S.name.trim() ? `<div class="hwname">${U.esc(S.name.trim())}</div><br>` : ''}
       <h1>${U.esc(t ? t.name : '')}</h1>
-      <p class="sub">逗點 AI 數學未來實驗室　·　${U.esc(t && t.grade ? t.grade + '年級' : '資優挑戰')}　·　${S.n} 題${S.mode === 'timed' ? '　·　限時挑戰' : ''}</p>
+      ${/* 艙別一律走 U.crewPod()：菁英艙的 grade 是 7，直接印成「7年級」的話，
+           作業單發下去就變成學校裡不存在的年級，家長會以為拿錯別人的單子。 */ ''}
+      <p class="sub">逗點 AI 數學未來實驗室　·　${U.esc(t && t.grade ? U.crewPod(t.grade) : '資優挑戰')}　·　${S.n} 題${S.mode === 'timed' ? '　·　限時挑戰' : ''}</p>
       ${qrHtml}
       <div class="u">${U.esc(u)}</div>
       <div class="note">

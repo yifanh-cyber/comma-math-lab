@@ -12,12 +12,24 @@
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
+  <!-- 菁英艙要單獨列一條。grade.html 不帶參數時會導去使用者自己選的年級，
+       爬蟲沒有那份進度，一律落在預設艙，EX 的 9 個模組就永遠進不了索引。 -->
+  <url>
+    <loc>https://yifanh-cyber.github.io/comma-math-lab/grade.html?g=7</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
   <!-- play.html 一定要帶 ?t=，不帶參數進去是空的答題頁。
-       收錄一年級第一個模組當代表，其餘靠站內連結爬。 -->
+       收錄一年級與菁英艙各一個模組當代表，其餘靠站內連結爬。 -->
   <url>
     <loc>https://yifanh-cyber.github.io/comma-math-lab/play.html?t=g1-count</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://yifanh-cyber.github.io/comma-math-lab/play.html?t=ex-prime</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
   </url>
   <url>
     <loc>https://yifanh-cyber.github.io/comma-math-lab/dashboard.html</loc>

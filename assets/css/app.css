@@ -922,14 +922,23 @@ hr.rule {
 .r-legend .col-rare { color: #f0b429; }
 
 /* 展示台。標本是設計稿裁下來的點陣圖，不是去背的 PNG，
- * 四個邊會留著設計稿那塊比卡片更亮的深藍底。用一個橢圓遮罩把邊緣
- * 羽化掉，看起來才像是「長在卡片上」而不是「貼了一張照片」。 */
+ * 四個角會留著設計稿那塊比卡片更亮的深藍底。用一個橢圓遮罩把角落
+ * 羽化掉，看起來才像是「長在卡片上」而不是「貼了一張照片」。
+ *
+ * 半徑與實心停點是算出來的，不是調到順眼為止：
+ * 圖是 520×320，.col-stage 也剛好是 13/8，所以 object-fit:cover 其實沒裁掉東西，
+ * 標本「被切到」全是這層遮罩造成的 —— 56% 就開始淡出，四個邊的中點只剩
+ * 58%～71% 不透明度，主體靠邊的部分（彗尾、探測器的天線、望遠鏡腳架）
+ * 就這樣被吃掉一截。
+ * 改成水平／垂直半徑 74%／72%：邊中點的正規化距離是 0.68 與 0.72，
+ * 都還在 74% 的實心區裡，四個邊不再衰減；角落則是 0.95～0.99，
+ * 落在淡出段尾端只剩 4%～20%，原本要藏的那塊亮底照樣看不見。 */
 .col-stage { position: relative; width: 100%; aspect-ratio: 13 / 8; margin-bottom: 8px; }
 .col-art {
   position: absolute; inset: 0;
   transition: filter 0.35s, opacity 0.35s, transform 0.35s;
-  -webkit-mask-image: radial-gradient(ellipse 72% 70% at 50% 52%, #000 56%, transparent 100%);
-  mask-image: radial-gradient(ellipse 72% 70% at 50% 52%, #000 56%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 74% 72% at 50% 52%, #000 74%, transparent 100%);
+  mask-image: radial-gradient(ellipse 74% 72% at 50% 52%, #000 74%, transparent 100%);
 }
 .col-img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
