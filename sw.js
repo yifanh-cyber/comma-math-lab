@@ -2,7 +2,7 @@
  * 策略一律是「先連網、連不到才用快取」。
  * 反過來做（cache-first）在 GitHub Pages 上會讓學生卡在舊版本，
  * 而這個站沒有後端，更新全靠重新抓檔。 */
-const CACHE = 'comma-math-lab-v13';
+const CACHE = 'comma-math-lab-v14';
 const SHELL = [
   './',
   './index.html',
@@ -34,17 +34,18 @@ const SHELL = [
   './assets/img/favicon-space-v2.png',
   './assets/img/icon-180-v2.png',
   './assets/img/icon-512-v2.png',
+  /* maskable 版也要預抓。manifest 列了它，但 manifest 裡的圖不會自動進快取 ——
+   * 離線時從桌面啟動 PWA，Android 會拿不到圖示，裝起來的捷徑就變成一塊灰的。 */
+  './assets/img/icon-maskable-512.png',
   /* 場景圖一起預抓。它們合計約 780KB，裝一次而已，
-   * 換來的是離線時每一頁都還有背景跟主視覺，不會只剩白框。
-   * 標本艙那 16 張小圖沒放進來 —— 要進那一頁才用得到，
-   * 第一次開的時候 fetch handler 會順手收進同一個快取。 */
+   * 換來的是離線時每一頁都還有背景跟主視覺，不會只剩白框。 */
   './assets/img/bg-space.webp',
   './assets/img/hero-astronaut.webp',
   './assets/img/ship-research.webp',
   './assets/img/ship-explorer.webp',
   './assets/img/scene-outpost.webp',
-  /* 停泊圖（AI 核心＋六艙）和七個太空人是首頁一進來就看得到的東西，一起預抓。
-   * crew-ex 沒有對應的 pod-ex：停泊圖還是六艙，菁英艙只出現在太空人選擇區。 */
+  /* 停泊圖（AI 核心＋七艙）和七個太空人是首頁一進來就看得到的東西，一起預抓。
+   * pod-7 是 EX 菁英艙，排在環的正上方。 */
   './assets/img/warp-earth.webp',
   './assets/img/ai-core.webp',
   './assets/img/pod-1.webp',
@@ -53,6 +54,7 @@ const SHELL = [
   './assets/img/pod-4.webp',
   './assets/img/pod-5.webp',
   './assets/img/pod-6.webp',
+  './assets/img/pod-7.webp',
   './assets/img/crew-1.webp',
   './assets/img/crew-2.webp',
   './assets/img/crew-3.webp',
@@ -60,6 +62,25 @@ const SHELL = [
   './assets/img/crew-5.webp',
   './assets/img/crew-6.webp',
   './assets/img/crew-ex.webp',
+  /* 標本艙那 16 張小圖。以前刻意不預抓，理由是「要進那一頁才用得到」，
+   * 但那正好是最糟的時機：孩子是在沒網路的時候（車上、補習班電梯裡）
+   * 想打開收藏來看，結果整櫃標本全是破圖。合計約 200KB，收了划算。 */
+  './assets/img/specimen/c-comet.webp',
+  './assets/img/specimen/c-core.webp',
+  './assets/img/specimen/c-flower.webp',
+  './assets/img/specimen/c-gecko.webp',
+  './assets/img/specimen/c-geode.webp',
+  './assets/img/specimen/c-gring.webp',
+  './assets/img/specimen/c-iron.webp',
+  './assets/img/specimen/c-jelly.webp',
+  './assets/img/specimen/c-moon.webp',
+  './assets/img/specimen/c-probe.webp',
+  './assets/img/specimen/c-ring.webp',
+  './assets/img/specimen/c-rover.webp',
+  './assets/img/specimen/c-seed.webp',
+  './assets/img/specimen/c-suit.webp',
+  './assets/img/specimen/c-tele.webp',
+  './assets/img/specimen/c-terra.webp',
 ];
 
 self.addEventListener('install', (e) => {
@@ -86,8 +107,16 @@ self.addEventListener('fetch', (e) => {
      * no-cache 是「每次都跟伺服器對 ETag」，沒改就回 304，不會變慢。 */
     fetch(req, { cache: 'no-cache' })
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => { /* 容量滿了就算了 */ });
+        /* 只存成功的回應。沒有這道檢查的話，GitHub Pages 偶爾回的 404 頁、
+         * 部署到一半的 5xx，都會被當成正確內容蓋進快取 ——
+         * 之後就算網路好了，離線 fallback 拿到的仍是那份壞回應，
+         * 而且它永遠不會過期，等於把錯誤永久化。
+         * opaque 回應（type 'opaque'）的 ok 恆為 false，一併擋掉也是對的：
+         * 它的內容讀不到，存了也只是佔容量。 */
+        if (res.ok && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => { /* 容量滿了就算了 */ });
+        }
         return res;
       })
       .catch(async () => {

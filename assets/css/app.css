@@ -426,12 +426,18 @@ hr.rule {
 .pod.lit .pl-star { color: #fff; border-color: rgba(140, 200, 255, 0.9); }
 .pod.maxed .pl-star { color: var(--red-hi); border-color: var(--red); box-shadow: 0 0 16px -3px var(--red-glow); }
 /* 手機上艙體與字都卡在 px 下限、不再跟著縮，但軌道半徑還是跟著寬度縮，
- * 上下相鄰兩艙（如 L3 / L2）的名牌就會疊在一起。
- * 名牌改成一行、艙體再小一點，高度省下一半就夠讓開了。 */
+ * 相鄰兩艙的名牌就會疊在一起。
+ *
+ * 六艙時瓶頸在「上下」，所以當初把名牌排成一行來壓高度。補上 EX 之後
+ * 一圈從 60° 一格變成 51.43°，相鄰圓心距在 375px 寬下從 117px 掉到 101px，
+ * 瓶頸換到「左右」—— 一行式名牌量出來 105px，比 101px 還寬，必撞。
+ * 所以這裡改回兩行：寬度只剩最寬那一項（約 51px），再把字級與內距收緊，
+ * 高度壓到約 32px，上下也還有餘裕（320px 寬時相鄰距離 85px）。 */
 @container (max-width: 430px) {
-  .pod { width: 76px; }
-  .pod-lab { flex-direction: row; align-items: center; gap: 5px; }
+  .pod { width: 72px; }
+  .pod-lab { gap: 2px; }
   .pl-name { font-size: 9.5px; }
+  .pl-star { font-size: 10px; padding: 2px 5px; gap: 3px; }
 }
 @keyframes armSpin {
   from { transform: rotate(var(--a)); }

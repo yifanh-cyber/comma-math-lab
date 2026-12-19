@@ -65,7 +65,9 @@
       if (d <= 2) near += 1;
       else if (Number.isInteger(d) && d % 10 === 0) carry += 1;
     }
-    if (n < 3) return null;
+    /* 門檻從 3 提到 5。3 題裡有 2 題差一點就判「計算失誤」，但三題的 2/3
+     * 跟丟銅板差不多，家長照著去盯直式，盯的可能是個不存在的毛病。 */
+    if (n < 5) return null;
     if (near / n >= 0.5) return 'near';
     if (carry / n >= 0.4) return 'carry';
     if ((n - near - carry) / n >= 0.6) return 'concept';
@@ -84,18 +86,56 @@
    *    2 為什麼錯（錯題難度分布＋錯的樣子＋作答秒數）
    *    3 接下來做什麼（最快看得到成果的那一個動作）
    *  每一層都可能因為資料不足而空手，所以每層都備有退路。 */
+  /* 每題合理秒數，用來判斷「只花 3 秒＝沒讀題」還是「想了 40 秒＝真的卡住」。
+   * 依年級給，不是全站一個數字：一年級讀「小明有幾顆糖」要唸完整句話，
+   * 六年級看「3/4 ÷ 2/5」一眼就知道要做什麼，拿同一把尺量，
+   * 一年級會被整批判成「沒讀完題就按」。菁英艙題幹長又要列式，比照低年級放寬。
+   *
+   * 這裡只管成績圖的診斷基準，不動 page-play.js 的限時總時限 ——
+   * 限時時限改了會讓學生已經存下來的個人最佳沒得比。 */
+  const SEC_PER_Q = { 1: 35, 2: 30, 3: 26, 4: 23, 5: 20, 6: 20, 7: 30 };
+  const 每題秒 = (grade) => SEC_PER_Q[Number(grade)] || 22;
+
+  /** 最少要這麼多題才開始下診斷。低於這個數的樣本講什麼都是猜的 */
+  const 最低題數 = 10;
+
   function suggestions(ov, topics, acc, at, grade) {
     const P = ML.progress;
-    const name = new Map(topics.map((t) => [t.id, t.name]));
+    const IDX = ML.TOPIC_INDEX;
+    /* 只看一個艙時模組名直接寫；看全部的時候同一個名字會在好幾艙出現
+     * （「分數」三、四、五年級都有），不帶艙別，家長不知道要陪哪一本。 */
+    const 多艙 = !grade;
+    const 稱呼 = (id) => {
+      const t = IDX[id];
+      if (!t) return '';
+      return 多艙 && t.code ? `${t.code} ${t.name}` : t.name;
+    };
+    const ids = new Set(topics.map((t) => t.id));
     const ss = topics.map((t) => ({ t, s: P.topicStat(t.id) }));
     const 練過 = ss.filter((x) => x.s.attempts > 0);
     const 沒開 = ss.length - 練過.length;
 
-    /* 每題合理秒數，跟 page-play.js 的限時標準同一組數字（低年級 30、其餘 20）。
-     * 看全部六艙時沒有單一年級，用 20 秒當基準。 */
-    const 基準 = grade && grade <= 2 ? 30 : 20;
+    /* ── 證據門檻 ──────────────────────────────────────────
+     * 10 題以下不下任何診斷。五題錯兩題算出來的「正確率 60%」只是雜訊，
+     * 但家長看到的是一句斬釘截鐵的話，會真的照著去重教一個單元。 */
+    if (at < 最低題數) {
+      /* at 為 0 時不能寫「只作答 0 題」—— 那句話讀起來像有在練但練很爛，
+       * 實際上是還沒開始，兩件事對家長的意思完全不同。 */
+      return [
+        at ? `目前只作答 ${at} 題，資料還太少` : '這一艙還沒有作答紀錄',
+        '每個模組各做一輪，分析才看得準',
+      ];
+    }
 
-    const wrong = P.wrong.filter((w) => name.has(w.topicId));
+    const 基準 = 每題秒(grade);
+
+    /* 錯題加時間窗：只看近 14 天。
+     * 錯題本留 60 筆、不會自己過期，所以一個月前練壞的模組會永遠掛在榜首 ——
+     * 孩子早就練起來了，成績圖還在叫家長重教。
+     * 另外用精熟度把「已經克服」的濾掉：精熟度是近期加權，作答夠多又 ≥80，
+     * 代表現在穩了，那些舊錯題是歷史不是現況。 */
+    const 窗 = Date.now() - 14 * 864e5;
+    const wrong = P.wrong.filter((w) => ids.has(w.topicId) && (w.ts || 0) >= 窗);
     const byTopic = new Map();
     for (const w of wrong) {
       const a = byTopic.get(w.topicId) || { n: 0, 基礎: 0, 挑戰: 0, ws: [] };
@@ -105,19 +145,31 @@
       a.ws.push(w);
       byTopic.set(w.topicId, a);
     }
-    const 錯最多 = [...byTopic.entries()].sort((a, b) => b[1].n - a[1].n)[0];
+    /* 排序看錯誤率不看錯題數：做 100 題錯 5 題跟做 12 題錯 5 題，
+     * 原始筆數一樣，但前者根本沒問題。 */
+    const 候選 = [...byTopic.entries()]
+      .map(([id, a]) => {
+        const s = P.topicStat(id);
+        return { id, a, s, 錯率: s.attempts ? a.n / s.attempts : 1 };
+      })
+      .filter((x) => x.a.n >= 3)
+      .filter((x) => !(x.s.attempts >= 10 && x.s.mastery >= 80))
+      .sort((a, b) => b.錯率 - a.錯率 || b.a.n - a.a.n);
 
     const L1 = [], L2 = [], L3 = [];
+    const 弱項 = 練過.filter((x) => x.s.attempts >= 10 && x.s.mastery < 60)
+      .sort((a, b) => a.s.mastery - b.s.mastery);
 
     /* ── 第 1 句：哪一塊最該補 ───────────────────────────── */
     let 焦點 = null;
-    if (錯最多 && 錯最多[1].n >= 3) {
-      焦點 = { id: 錯最多[0], nm: name.get(錯最多[0]), a: 錯最多[1] };
-      L1.push(`錯最多的是「${焦點.nm}」，近期錯了 ${焦點.a.n} 題`);
-    } else {
-      const 弱 = 練過.filter((x) => x.s.attempts >= 5 && x.s.mastery < 60)
-        .sort((a, b) => a.s.mastery - b.s.mastery)[0];
-      if (弱) L1.push(`「${弱.t.name}」精熟度只有 ${弱.s.mastery}%，先補這一塊`);
+    if (候選[0]) {
+      const c = 候選[0];
+      焦點 = { id: c.id, nm: 稱呼(c.id), a: c.a, s: c.s };
+      L1.push(`近兩週「${焦點.nm}」錯最多：${c.a.n} 題（每 ${Math.max(2, Math.round(1 / c.錯率))} 題錯 1 題）`);
+    } else if (弱項[0]) {
+      L1.push(`「${稱呼(弱項[0].t.id)}」精熟度只有 ${弱項[0].s.mastery}%，先補這一塊`);
+    } else if (acc >= 90) {
+      L1.push(`正確率 ${acc}%，近兩週沒有明顯弱項`);
     }
 
     /* ── 第 2 句：為什麼錯 ──────────────────────────────── */
@@ -125,24 +177,28 @@
       const a = 焦點.a;
       const shape = errShape(a.ws);
       const secs = a.ws.map((w) => w.sec).filter((s) => s > 0);
-      const 錯平 = secs.length >= 4 ? secs.reduce((x, y) => x + y, 0) / secs.length : 0;
+      const 錯平 = secs.length >= 5 ? secs.reduce((x, y) => x + y, 0) / secs.length : 0;
       /* 秒數排在最前面。一題只花兩秒就按下去的孩子，他的錯誤長什麼樣子
        * 根本沒有意義 —— 那不是算錯，是沒看題目。這時候跟家長講「觀念要重教」
-       * 會害他花一晚上重教一個其實孩子會的單元。先把讀題這件事解決。 */
+       * 會害他花一晚上重教一個其實孩子會的單元。先把讀題這件事解決。
+       *
+       * 用字一律留餘地：這些全是從十幾筆紀錄推出來的傾向，不是驗過的事實。
+       * 「是沒讀完題就按」講死了，家長會直接拿這句去罵人；寫「可能還沒讀完」，
+       * 他會先去旁邊看孩子寫一輪 —— 那才是我們要的動作。 */
       if (錯平 && 錯平 <= 基準 * 0.25) {
-        L2.push(`錯的題平均只花 ${Math.round(錯平)} 秒，是沒讀完題就按`);
-      } else if (a.基礎 >= Math.ceil(a.n * 0.6)) {
-        L2.push(`錯的多是基礎題，觀念要從頭講一次，別急著加量`);
-      } else if (a.挑戰 >= Math.ceil(a.n * 0.5)) {
-        L2.push(`基礎題都對，卡在挑戰題：陪他把題目拆成小步驟`);
+        L2.push(`錯的題平均只花 ${Math.round(錯平)} 秒，可能還沒讀完題就按`);
+      } else if (a.n >= 5 && a.基礎 >= Math.ceil(a.n * 0.6)) {
+        L2.push(`錯的多半是基礎題，建議觀念從頭講一次，別急著加量`);
+      } else if (a.n >= 5 && a.挑戰 >= Math.ceil(a.n * 0.5)) {
+        L2.push(`基礎題多半答得出來，卡在挑戰題：陪他把題目拆成小步驟`);
       } else if (shape === 'near') {
-        L2.push(`答案常只差一點，是計算失誤：要求寫直式並驗算`);
+        L2.push(`答案常只差一點，多半是計算失誤：要求寫直式並驗算`);
       } else if (shape === 'carry') {
-        L2.push(`錯的差距都是整十整百，進退位沒對齊，練位值`);
+        L2.push(`錯的差距多半是整十整百，像是進退位沒對齊，可以練位值`);
       } else if (錯平 >= 基準 * 1.5) {
-        L2.push(`錯的題平均想 ${Math.round(錯平)} 秒才放棄，需要有人陪解`);
+        L2.push(`錯的題平均想 ${Math.round(錯平)} 秒才放棄，可能需要有人陪解`);
       } else if (shape === 'concept') {
-        L2.push(`答案偏離很多，不是粗心，這個觀念要重新教`);
+        L2.push(`答案偏離較多，不太像粗心，這個觀念建議重新教`);
       }
     }
     if (!L2.length) {
@@ -156,26 +212,40 @@
       const ngN = pool.reduce((v, x) => v + (x.s.ngN || 0), 0);
       const ok平 = okN ? ok秒 / okN : 0;
       const ng平 = ngN ? ng秒 / ngN : 0;
-      if (ngN >= 4 && ng平 <= 基準 * 0.25) {
-        L2.push(`錯的題平均只花 ${Math.round(ng平)} 秒，是沒讀完題就按`);
-      } else if (ngN >= 4 && okN >= 4 && ng平 >= ok平 * 2) {
-        L2.push(`錯的題平均想 ${Math.round(ng平)} 秒才放棄，需要有人陪解`);
+      if (ngN >= 5 && ng平 <= 基準 * 0.25) {
+        L2.push(`錯的題平均只花 ${Math.round(ng平)} 秒，可能還沒讀完題就按`);
+      } else if (ngN >= 5 && okN >= 5 && ng平 >= ok平 * 2) {
+        L2.push(`錯的題平均想 ${Math.round(ng平)} 秒才放棄，可能需要有人陪解`);
       } else if (okN >= 10 && ok平 >= 基準) {
         L2.push(`答對平均要 ${Math.round(ok平)} 秒，算得對但還不夠熟`);
       } else if (acc < 70 && at >= 20) {
         L2.push(`正確率 ${acc}%，先把題目做慢做對，再追求速度`);
+      } else if (acc >= 90 && okN >= 10 && ok平 <= 基準 * 0.6) {
+        L2.push(`答對平均只要 ${Math.round(ok平)} 秒，又快又穩`);
       }
     }
 
-    /* ── 第 3 句：接下來做什麼 ──────────────────────────── */
+    /* ── 第 3 句：接下來做什麼 ──────────────────────────────
+     * 「都在水準上」這句只有在真的都在水準上時才能出現。
+     * 以前它是最後的 else，所以正確率 50%、底下還掛著弱項的孩子，
+     * 也會拿到一句「各模組都在水準上，可以改用限時模式拉速度」——
+     * 跟上面兩句自己打自己，整張卡的可信度一次賠光。 */
+    const 一切正常 = acc >= 80 && !焦點 && !弱項.length;
     const 差一星 = 練過.filter((x) => x.s.stars === 2).sort((a, b) => b.s.mastery - a.s.mastery)[0];
-    if (差一星) L3.push(`「${差一星.t.name}」再全對一次就能拿到三星`);
+    if (焦點) L3.push(`今晚先從「${焦點.nm}」開始，一天一輪就好`);
+    else if (弱項[0]) L3.push(`「${稱呼(弱項[0].t.id)}」一天一輪，先把精熟度拉過 60%`);
+    else if (acc < 70) L3.push(`正確率 ${acc}%，先回到做得慢但做得對，別急著加題數`);
+    else if (差一星) L3.push(`「${稱呼(差一星.t.id)}」再全對一次就能拿到三星`);
     else if (沒開 >= 2) L3.push(`還有 ${沒開} 個模組沒開啟，各做一輪才看得出弱項`);
     else if (ov.streak < 3) L3.push(`每天固定 10 題，先連滿 3 天養成習慣`);
-    else if (焦點) L3.push(`先從「${焦點.nm}」開始，一天一輪就好`);
-    else L3.push(`各模組都在水準上，可以改用限時模式拉速度`);
+    else if (一切正常) L3.push(`各模組都在水準上，可以改用限時模式拉速度`);
+    else L3.push(`維持每天一輪，下一張卡就看得出進步`);
 
-    const list = [...L1, ...L2, ...L3].slice(0, 3);
+    /* 去重：第 2 句的退路和第 3 句都可能講到正確率，連著出現兩句會很蠢 */
+    const list = [];
+    for (const s of [...L1, ...L2, ...L3]) {
+      if (s && !list.includes(s) && list.length < 3) list.push(s);
+    }
     if (!list.length) list.push('資料還太少，先各做一輪再看分析');
     return list;
   }
@@ -283,13 +353,17 @@
     const pod = grade ? ML.CURRICULUM.find((x) => x.grade === grade) : null;
     const gst = pod ? P.gradeStat(pod.grade) : null;
 
-    let at = ov.attempts, co = ov.correct;
-    if (pod) {
-      const ss = pod.topics.map((t) => P.topicStat(t.id));
-      at = ss.reduce((a, b) => a + b.attempts, 0);
-      co = ss.reduce((a, b) => a + b.correct, 0);
-    }
-    const acc = at ? Math.round((co / at) * 100) : 0;
+    /* 卡上每一個數字都只算 scope 裡的模組，包含「看全部」那一張。
+     * 以前沒有 pod 時直接用 ov.attempts，那是全站累計、含課程表外的資優挑戰，
+     * 於是同一張卡的「作答題數」含資優、「成就：x 個模組滿星」不含資優，
+     * 家長自己加一加對不起來。 */
+    const scope = pod ? pod.topics : ML.CURRICULUM.flatMap((g) => g.topics);
+    const sst = scope.map((t) => P.topicStat(t.id));
+    const at = sst.reduce((a, b) => a + b.attempts, 0);
+    const co = sst.reduce((a, b) => a + b.correct, 0);
+    /* 一題都沒作答時正確率不是 0%，是「還沒有資料」。印 0% 會讓家長
+     * 以為孩子全錯 —— 全錯跟沒寫是兩件完全不同的事。 */
+    const acc = at ? Math.round((co / at) * 100) : null;
     const mastery = gst ? gst.mastery
       : Math.round(ML.CURRICULUM.reduce((a, g) => a + P.gradeStat(g.grade).mastery, 0) / ML.CURRICULUM.length);
 
@@ -359,7 +433,7 @@
     /* 四格數字 */
     const cells = [
       ['星星', gst ? `${gst.stars}/${gst.maxStars}` : `${ov.stars}/${ov.maxStars}`],
-      ['正確率', `${acc}%`],
+      ['正確率', acc === null ? '—' : `${acc}%`],
       ['作答題數', String(at)],
       ['連續天數', `${ov.streak} 天`],
     ];
@@ -391,7 +465,6 @@
      * 名詞，一行掃過去就夠；建議是三個句子，要講清楚「哪一塊、為什麼、做什麼」，
      * 擠在半欄裡只剩十幾個字，寫出來的都是「多加練習」這種廢話。
      * 全寬有 876px，一句排得下三十幾個字。 */
-    const scope = pod ? pod.topics : ML.CURRICULUM.flatMap((g) => g.topics);
     const ach = achievements(ov, scope, acc, at);
     const sug = suggestions(ov, scope, acc, at, pod ? pod.grade : null);
     const LX = 84, FULL = W - 168;
@@ -410,7 +483,9 @@
 
     ctx.font = f(700, 21, MONO);
     ctx.fillStyle = ION;
-    ctx.fillText('NEXT STEPS / 給家長的三個建議', LX, 1112);
+    /* 標題跟著實際條數走。寫死「三個建議」但底下只印兩句，
+     * 家長第一個反應是「第三條是不是被切掉了」，整張卡就不可信了。 */
+    ctx.fillText(`NEXT STEPS / 給家長的${'一二三'[sug.length - 1] || sug.length}個建議`, LX, 1112);
     /* 建議用三角形而不是圓點，跟上面成就的點分得開 ——
      * 縮圖掃過去就知道底下這一段是「要往前走」的事。 */
     sug.forEach((s, i) => {

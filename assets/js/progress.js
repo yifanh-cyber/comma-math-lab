@@ -63,6 +63,11 @@
 
   let state = null;
 
+  /* 單題作答秒數的硬上限。超過兩分鐘的那一題，記下來的已經不是「他想了多久」，
+   * 而是「這個分頁被丟在那裡多久」—— 去吃個飯、切去看 YouTube，
+   * 一筆就能把模組平均從 18 秒拉到 400 秒，成績圖就會開始胡說八道。 */
+  const SEC_CAP = 120;
+
   const num = (v, d) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : d);
   const arr = (v) => (Array.isArray(v) ? v : []);
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -108,7 +113,10 @@
     /* 錯題本。level 與 sec 是後來才加的，舊存檔一定沒有 ——
      * 在這裡一律補成數字，成績圖那邊就不用每次都再防一次 undefined。 */
     s.wrong = arr(o.wrong).filter((x) => x && typeof x === 'object' && typeof x.prompt === 'string')
-      .map((x) => Object.assign({}, x, { level: Math.min(3, num(x.level, 0)), sec: num(x.sec, 0) }));
+      .map((x) => Object.assign({}, x, {
+        level: Math.min(3, num(x.level, 0)),
+        sec: Math.min(SEC_CAP, num(x.sec, 0)),
+      }));
     s.topics = {};
     Object.entries(obj(o.topics)).filter(([id]) => 已知主題(id)).forEach(([id, t]) => {
       const v = obj(t);
@@ -131,6 +139,16 @@
       if (!s.topics[id].bestMs) s.topics[id].bestHit = 0;
       /* 答對數不可能大於作答數 */
       s.topics[id].correct = Math.min(s.topics[id].correct, s.topics[id].attempts);
+      /* 秒數帳本的兩道夾擠。
+       * 一是筆數不可能超過作答數 —— 超過就是壞檔，比例會整個歪掉。
+       * 二是總秒數不可能超過「筆數 × 單題上限」。舊版沒有上限，
+       * 在這之前存下來的紀錄裡就有一題 3000 秒的，不在這裡夾，
+       * 那些舊檔會一直被當成「這孩子每題想五十分鐘」。 */
+      const t2 = s.topics[id];
+      t2.okN = Math.min(t2.okN, t2.attempts);
+      t2.ngN = Math.min(t2.ngN, t2.attempts);
+      t2.okSec = Math.min(t2.okSec, t2.okN * SEC_CAP);
+      t2.ngSec = Math.min(t2.ngSec, t2.ngN * SEC_CAP);
     });
     const st = obj(o.streak);
     s.streak = { last: typeof st.last === 'string' ? st.last : null, days: num(st.days, 0) };
@@ -202,10 +220,14 @@
      * 「對的很快、錯的也很快」是在亂按，「對的很快、錯的拖很久」是遇到不會的題目
      * 真的在想。成績圖的建議要靠這個差別才講得出有用的話。
      * 秒數沒傳就不記，舊存檔與限時挑戰都走這條，不會汙染平均。 */
-    if (sec > 0) {
+    /* 再夾一次上限。頁面那邊已經夾過，但這是唯一的寫入口，
+     * 舊版存檔、老師派的連結、之後別的頁面要呼叫，都只會經過這裡 ——
+     * 一筆 9999 秒就能把整個模組的平均拉爛，防在源頭比較省事。 */
+    const 秒 = Math.min(SEC_CAP, Math.max(0, num(sec, 0)));
+    if (秒 > 0) {
       const k = correct ? 'okSec' : 'ngSec';
       const n = correct ? 'okN' : 'ngN';
-      t[k] = (t[k] || 0) + sec;
+      t[k] = (t[k] || 0) + 秒;
       t[n] = (t[n] || 0) + 1;
     }
     if (correct) {
@@ -223,7 +245,7 @@
         /* 題目難度（1 基礎／2 進階／3 挑戰）。錯在基礎題和錯在挑戰題
          * 是兩件事，建議要分得出來。 */
         level: num(q.level, 0),
-        sec: num(sec, 0),
+        sec: 秒,
         ts: Date.now(),
       });
       s.wrong = s.wrong.slice(0, 60);

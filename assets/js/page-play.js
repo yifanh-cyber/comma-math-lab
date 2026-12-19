@@ -57,11 +57,30 @@
    * 家長該做的事完全不一樣。qTimedIdx 用來擋重畫 —— 見 renderQuestion。 */
   let qShownAt = 0;
   let qTimedIdx = -1;
+  /* 切到別的分頁時把已經過的時間先存起來，回來再重新起算。
+   * 不扣掉的話，學生去看一下 YouTube 再回來答，那一題會被記成想了十分鐘，
+   * 成績圖就會跟家長說「他卡在這個觀念上」—— 他只是離開座位而已。 */
+  let q離開累計 = 0;
   let tick = null;
   let 時間到 = false;
   /* 切注音會重畫整題，提示開過就要跟著回來，不然學生會以為提示被吃掉了 */
   let hintShown = false;
   const wrongLog = [];
+
+  /* 分頁被切走／切回來時搬動單題碼錶的起點。
+   * 這裡只動「單題秒數」，不動限時挑戰的總碼錶（startedAt）——
+   * 總碼錶暫停的話，切一下分頁就能無限延長挑戰時間，個人最佳就不用比了。 */
+  document.addEventListener('visibilitychange', () => {
+    if (!qShownAt) return;
+    if (document.hidden) q離開累計 += Date.now() - qShownAt;
+    else qShownAt = Date.now();
+  });
+
+  /** 這一題實際看著畫面的秒數。上限 120 秒要跟 progress.js 的 SEC_CAP 一致。 */
+  function 單題秒數() {
+    const ms = q離開累計 + (document.hidden ? 0 : Date.now() - qShownAt);
+    return Math.min(120, Math.max(1, Math.round(ms / 1000)));
+  }
 
   /* ---------- 答案比對 ---------- */
   /** 把全形數字、全形負號、千分位逗號正規化成一般數字字串。
@@ -132,7 +151,7 @@
     /* 只有換題才重設碼錶。切注音、開教具、按提示都會整題重畫，
      * 每次重畫就歸零的話，讀了半分鐘題目再切注音，會被記成「兩秒答出來」，
      * 建議那一欄就會反過來叫家長提醒孩子讀題。 */
-    if (qTimedIdx !== idx) { qTimedIdx = idx; qShownAt = Date.now(); }
+    if (qTimedIdx !== idx) { qTimedIdx = idx; qShownAt = Date.now(); q離開累計 = 0; }
 
     const lvTag = ['', '基礎', '進階', '挑戰'][q.level] || '';
     let ansZone = '';
@@ -368,10 +387,12 @@
     if (ok) correctCount++;
     else wrongLog.push({ prompt: q.prompt, your: yours, right: answerText(q), solution: q.solution });
 
-    /* 上限 300 秒。分頁丟著不管、或中途去吃飯，一題就會累積成好幾千秒，
-     * 一筆就能把整個模組的平均秒數拉到離譜，後面算出來的建議全錯。 */
-    const 秒 = Math.min(300, Math.max(1, Math.round((Date.now() - qShownAt) / 1000)));
-    P.recordAnswer(topicId, ok, ok ? null : q, ok ? null : yours, 秒);
+    /* 限時挑戰的秒數不進帳本（傳 0，recordAnswer 就跳過）。
+     * 限時模式下學生本來就在趕，每題十秒是模式逼出來的，不是他的真實速度；
+     * 混進平均之後，成績圖會把「限時刷很多次」的孩子判成「沒讀題就亂按」，
+     * 建議那一欄反而叫家長去盯一個不存在的毛病。
+     * 限時的表現另外記在 recordTimed 的個人最佳裡，兩套帳不相混。 */
+    P.recordAnswer(topicId, ok, ok ? null : q, ok ? null : yours, timed ? 0 : 單題秒數());
 
     if (q.type === 'mc') {
       U.qsa('.choice').forEach((b, i) => {
@@ -393,8 +414,14 @@
         ${q.solution ? `<div class="sol">${q.solution}</div>` : ''}
       </div>`;
     zy(U.qs('#verdictSlot'));
-    const zyBtn2 = U.qs('#zyBtn');
-    if (zyBtn2) zyBtn2.disabled = true;   // 作答後再切換會把判定結果洗掉
+    /* 注音鈕和教具鈕作答後一律鎖掉。兩顆都會呼叫 重畫() → renderQuestion()，
+     * 而 renderQuestion 開頭就是 answered = false ——
+     * 也就是按一下教具，同一題就能再送出一次，attempts 加兩次、答對也算兩次。
+     * 以前只鎖了注音鈕，教具鈕是漏的。 */
+    ['#zyBtn', '#artBtn'].forEach((sel) => {
+      const b = U.qs(sel);
+      if (b) b.disabled = true;
+    });
 
     U.qs('#qFoot').innerHTML = `<button class="btn btn-primary btn-lg" id="nextBtn">${idx + 1 >= TOTAL ? '查看任務報告 →' : '下一題 →'}</button>`;
     U.qs('#nextBtn').focus();
@@ -498,8 +525,15 @@
       questions = buildMission(topicId, TOTAL);
       idx = 0; correctCount = 0; wrongLog.length = 0;
       /* 碼表也要歸零，不然第二輪一開始就顯示上一輪的剩餘時間、
-       * 甚至直接判時間到。 */
+       * 甚至直接判時間到。tick 要先停：逾時那一輪的 interval 還活著的話，
+       * 新的一輪會有兩支碼錶同時在跑，舊的那支一進來就再判一次時間到。 */
+      clearInterval(tick); tick = null;
       startedAt = 0; 時間到 = false;
+      /* qTimedIdx 回到 -1，單題碼錶才會在第一題重新起算。
+       * 停在 0 的話 idx 也是 0，renderQuestion 會以為沒換題而沿用上一輪的
+       * qShownAt，第一題就被記成想了好幾分鐘。 */
+      qTimedIdx = -1; qShownAt = 0; q離開累計 = 0;
+      hintShown = false; answered = false; selected = null;
       renderQuestion();
       window.scrollTo(0, 0);
     });

@@ -341,7 +341,12 @@
    * file:// 直接開檔沒有 serviceWorker，所以要先確認存在。 */
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     global.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => { /* 註冊失敗就走純線上 */ });
+      /* updateViaCache:'none' 是必要的。瀏覽器預設會讓 sw.js 自己走 HTTP 快取，
+       * 而 GitHub Pages 回 max-age=600 —— 也就是改完推上去之後，
+       * 已經裝過的裝置最久要十分鐘才會發現有新版 SW，期間拿到的全是舊檔。
+       * 設成 none 代表每次檢查更新都真的去問伺服器。 */
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+        .catch(() => { /* 註冊失敗就走純線上 */ });
     });
   }
 
