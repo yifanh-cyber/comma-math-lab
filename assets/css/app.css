@@ -36,7 +36,34 @@
 
   --r: 3px;
   --shell: 1180px;
+
+  /* 預設的艙色＝品牌紅。沒有標 data-pod 的地方（關於課程、標本艙…）
+   * 繼承這一組，所以整站不會因為引入艙色就變花。 */
+  --pod: #e63946;
+  --pod-rgb: 230, 57, 70;
 }
+
+/* ---------- 七艙代表色 ----------
+ * 以前七個艙從停泊圖到太空人卡到學習艙頁首全是同一個紅，
+ * 「我是三年級」和「我是五年級」在畫面上沒有任何差別 ——
+ * 小朋友認得出自己那一艙的顏色，比認得出 L3 這個代號快得多。
+ *
+ * 色相刻意繞一圈（紅→藍→青→橘→深藍→紫→金），相鄰兩艙絕不同色系，
+ * 因為最常被放在一起比的就是相鄰年級。L2 科技藍與 L5 深海藍同屬藍色，
+ * 但一個亮一個深（明度差 28%），而且在停泊圖上隔了兩個位置。
+ *
+ * --pod-rgb 是給 rgba() 用的三個數字。只存 --pod 的話，
+ * 每個需要半透明的地方都得再開一個變數，七艙就是七組。
+ *
+ * EX 沿用原本太空人身上那層金 #f5c242，不另外調 —— 金卡的樣式
+ * 本來就寫死這個值，換掉會和立繪對不起來。 */
+[data-pod="1"] { --pod: #e63946; --pod-rgb: 230, 57, 70; }   /* L1 能量紅 */
+[data-pod="2"] { --pod: #4d9fff; --pod-rgb: 77, 159, 255; }  /* L2 科技藍 */
+[data-pod="3"] { --pod: #19c9a0; --pod-rgb: 25, 201, 160; }  /* L3 翡翠青 */
+[data-pod="4"] { --pod: #f2993d; --pod-rgb: 242, 153, 61; }  /* L4 琥珀橘 */
+[data-pod="5"] { --pod: #5f7bff; --pod-rgb: 95, 123, 255; }  /* L5 深海藍 */
+[data-pod="6"] { --pod: #a371f7; --pod-rgb: 163, 113, 247; } /* L6 星雲紫 */
+[data-pod="7"] { --pod: #f5c242; --pod-rgb: 245, 194, 66; }  /* EX 尊爵金 */
 
 * { box-sizing: border-box; }
 
@@ -290,20 +317,22 @@ hr.rule {
 /* ---------- 區段式進度條 ---------- */
 .seg-bar { display: flex; gap: 2px; height: 6px; }
 .seg-bar i { flex: 1; background: rgba(255, 255, 255, 0.1); border-radius: 1px; }
-.seg-bar i.fill { background: var(--red); box-shadow: 0 0 10px -1px var(--red-glow); }
-.seg-bar i.half { background: linear-gradient(90deg, var(--red) 50%, rgba(255, 255, 255, 0.1) 50%); }
+/* 進度條走 --pod：在學習艙裡是那一艙的顏色，在沒有 data-pod 的頁面
+ * （標本艙、關於課程）照舊是品牌紅，因為 :root 的預設值就是紅。 */
+.seg-bar i.fill { background: var(--pod); box-shadow: 0 0 10px -1px rgba(var(--pod-rgb), 0.4); }
+.seg-bar i.half { background: linear-gradient(90deg, var(--pod) 50%, rgba(255, 255, 255, 0.1) 50%); }
 
 .meter { height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 1px; overflow: hidden; }
 .meter > span {
   display: block; height: 100%;
-  background: linear-gradient(90deg, var(--red), var(--red-hi));
-  box-shadow: 0 0 14px -2px var(--red-glow);
+  background: linear-gradient(90deg, var(--pod), rgba(var(--pod-rgb), 0.55));
+  box-shadow: 0 0 14px -2px rgba(var(--pod-rgb), 0.4);
   transition: width 0.5s cubic-bezier(.2,.8,.2,1);
 }
 
 /* ---------- 星等 ---------- */
 .stars { font-family: var(--mono); letter-spacing: 2px; color: rgba(255, 255, 255, 0.16); font-size: 13px; }
-.stars b { color: var(--red-hi); font-weight: 400; text-shadow: 0 0 10px var(--red-glow); }
+.stars b { color: var(--pod); font-weight: 400; text-shadow: 0 0 10px rgba(var(--pod-rgb), 0.45); }
 
 /* =========================================================
    首頁
@@ -340,6 +369,12 @@ hr.rule {
    * SVG 是 xMidYMid meet，容器變高時它仍貼齊寬度、垂直置中，
    * 所以環半徑依舊剛好是 34cqw、圓心依舊在 (50%, 50%)。 */
   aspect-ratio: 1000 / 960; margin: 0 auto; max-width: 1000px;
+}
+/* 名牌補上「幾年級」那一行之後變成三行。寬螢幕還有 60px 以上的餘裕，
+ * 但手機上字級全部卡在 px 下限、不再跟著縮，最下面那艙的名牌會掉出去
+ * 6px（量過 320px 寬）。窄螢幕再補一點高度，不動寬螢幕的比例。 */
+@media (max-width: 520px) {
+  .orbit-map { aspect-ratio: 1000 / 1045; }
 }
 /* 核心背後的一團光暈：讓去背後的 sprite 有東西坐著，不會浮在空中 */
 .orbit-map::before {
@@ -405,7 +440,7 @@ hr.rule {
 }
 .pod:focus-visible { outline: none; }
 .pod:hover img, .pod:focus-visible img {
-  transform: scale(1.08); filter: drop-shadow(0 0 18px var(--red-glow));
+  transform: scale(1.08); filter: drop-shadow(0 0 18px rgba(var(--pod-rgb), 0.55));
 }
 /* 滑到任何一艙就整個停下來，小朋友不必追著移動的目標按 */
 .orbit-map:has(.pod:hover) .pod-arm, .orbit-map:has(.pod:hover) .pod,
@@ -429,6 +464,14 @@ hr.rule {
   display: flex; flex-direction: column; align-items: center; gap: max(0.45cqw, 3px);
   font-family: var(--mono); line-height: 1; white-space: nowrap;
 }
+/* 年級那一行：整張停泊圖上字最大的東西，而且上艙色。
+ * 2cqw ≈ 1000px 寬時 20px，比原本那行艙名（1.25cqw）大六成。
+ * text-shadow 是深色描邊：艙體圖本身有亮面，淺色字直接壓上去會糊掉。 */
+.pl-g {
+  font-family: var(--sans); font-size: max(2cqw, 13px); font-weight: 800;
+  letter-spacing: 0.04em; color: var(--pod);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.8);
+}
 .pl-name { font-size: max(1.25cqw, 10px); letter-spacing: 0.1em; color: #bcd8f5; }
 .pl-star {
   display: inline-flex; align-items: center; gap: max(0.5cqw, 4px);
@@ -438,9 +481,9 @@ hr.rule {
   font-size: max(1.3cqw, 11px); font-weight: 700; color: #cfe6ff;
   font-variant-numeric: tabular-nums;
 }
-/* 練過的艙星數轉白、全滿的轉成品牌紅，一眼看得出哪幾艙已經收完 */
+/* 練過的艙星數轉白、全滿的轉成那一艙的代表色，一眼看得出哪幾艙已經收完 */
 .pod.lit .pl-star { color: #fff; border-color: rgba(140, 200, 255, 0.9); }
-.pod.maxed .pl-star { color: var(--red-hi); border-color: var(--red); box-shadow: 0 0 16px -3px var(--red-glow); }
+.pod.maxed .pl-star { color: var(--pod); border-color: var(--pod); box-shadow: 0 0 16px -3px rgba(var(--pod-rgb), 0.55); }
 /* 手機上艙體與字都卡在 px 下限、不再跟著縮，但軌道半徑還是跟著寬度縮，
  * 相鄰兩艙的名牌就會疊在一起。
  *
@@ -452,6 +495,7 @@ hr.rule {
 @container (max-width: 430px) {
   .pod { width: 72px; }
   .pod-lab { gap: 2px; }
+  .pl-g { font-size: 12px; }
   .pl-name { font-size: 9.5px; }
   .pl-star { font-size: 10px; padding: 2px 5px; gap: 3px; }
 }
@@ -514,39 +558,38 @@ hr.rule {
   color: inherit; font: inherit;
   transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s, background 0.18s;
 }
+/* 七張卡各走自己那一艙的顏色（--pod 由 data-pod 決定）。
+ * 以前七張全是紅的，只有菁英艙那張特別寫了一組金色規則；
+ * 現在金色只是七色之一，規則收成同一份，不必為了加一艙再複製一次。 */
 .crew-card:hover, .crew-card:focus-visible {
-  border-color: var(--red); transform: translateY(-4px);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--red-glow);
+  border-color: var(--pod); transform: translateY(-4px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(var(--pod-rgb), 0.4);
 }
 .crew-card.on {
-  border-color: var(--red);
-  background: linear-gradient(170deg, rgba(230, 57, 70, 0.16), rgba(230, 57, 70, 0.03));
+  border-color: var(--pod);
+  background: linear-gradient(170deg, rgba(var(--pod-rgb), 0.16), rgba(var(--pod-rgb), 0.03));
 }
-/* 菁英艙：全站只有這一張卡走金色。
- * 它不是第七個年級，是六艙之外的加練艙，所以不能跟旁邊六張長一樣 ——
+/* 菁英艙仍然要比其他六張再亮一階。它不是第七個年級，是六艙之外的加練艙 ——
  * 一眼看不出差別的話，家長會以為自己的孩子「還差一個年級沒上」。
- * 色票沿用太空人身上那層金（#f5c242 / #ffdf8a），不另開一組。 */
+ * 差別現在只剩「底色更實、再多一層內光」，顏色本身交給 --pod（EX 是尊爵金）。 */
 .crew-card.elite {
-  border-color: rgba(245, 194, 66, 0.55);
-  background: linear-gradient(170deg, rgba(245, 194, 66, 0.14), rgba(10, 8, 2, 0.5));
-  box-shadow: inset 0 0 28px rgba(245, 194, 66, 0.08);
+  border-color: rgba(var(--pod-rgb), 0.55);
+  background: linear-gradient(170deg, rgba(var(--pod-rgb), 0.14), rgba(10, 8, 2, 0.5));
+  box-shadow: inset 0 0 28px rgba(var(--pod-rgb), 0.08);
 }
 .crew-card.elite:hover, .crew-card.elite:focus-visible {
-  border-color: #ffdf8a;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(245, 194, 66, 0.5), inset 0 0 34px rgba(245, 194, 66, 0.14);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(var(--pod-rgb), 0.5), inset 0 0 34px rgba(var(--pod-rgb), 0.14);
 }
 .crew-card.elite.on {
-  border-color: #ffdf8a;
-  background: linear-gradient(170deg, rgba(245, 194, 66, 0.26), rgba(10, 8, 2, 0.5));
+  background: linear-gradient(170deg, rgba(var(--pod-rgb), 0.26), rgba(10, 8, 2, 0.5));
 }
-.crew-card.elite .crew-rank, .crew-card.elite .crew-go { color: #ffdf8a; }
-.crew-card.elite .crew-art { filter: drop-shadow(0 8px 18px rgba(245, 194, 66, 0.35)); }
 /* 只鎖高度、寬度讓它自己撐，七張原圖尺寸不一樣，鎖寬會有人被壓扁。
  * 但一排七張之後單欄變窄，最寬的那張（crew-ex 有光環）會頂破卡片，
  * 所以補一道 max-width 讓它在窄欄時改以寬度為準等比縮。 */
 .crew-art {
   display: block; height: 104px; width: auto; max-width: 100%; object-fit: contain;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+  /* 立繪腳下那層光暈走艙色。黑色陰影留著當底，少了它圖會像浮在空中。 */
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55)) drop-shadow(0 6px 16px rgba(var(--pod-rgb), 0.34));
   animation: crewFloat 4.6s ease-in-out infinite;
 }
 .crew-card:nth-child(2n) .crew-art { animation-delay: -1.4s; }
@@ -558,7 +601,7 @@ hr.rule {
 }
 .crew-name { font-weight: 700; font-size: 14px; color: var(--txt-hi); }
 .crew-rank {
-  font-size: 11.5px; font-weight: 600; color: var(--red);
+  font-size: 11.5px; font-weight: 600; color: var(--pod);
   letter-spacing: 0.04em; line-height: 1;
 }
 /* 學習艙頁首的太空人 */
@@ -566,15 +609,13 @@ hr.rule {
 /* 跟首頁選角卡同一組實體圖。六張原圖寬度不一樣，所以只鎖高度 */
 .gc-art {
   display: block; height: 88px; width: auto; max-width: 40vw; object-fit: contain; flex-shrink: 0;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55)) drop-shadow(0 6px 16px rgba(var(--pod-rgb), 0.38));
   animation: crewFloat 4.6s ease-in-out infinite;
 }
-.gc-rank { font-size: 15px; font-weight: 700; color: var(--red); margin-bottom: 4px; }
+/* 顏色走 --pod（由 page-grade.js 掛在 <body> 上）。
+ * 學生從首頁那張彩色卡點進來，頁首顏色要接得起來，不然會以為自己點錯艙。 */
+.gc-rank { font-size: 15px; font-weight: 700; color: var(--pod); margin-bottom: 4px; }
 .gc-sub { font-size: 10px; letter-spacing: 0.1em; color: var(--txt-dim); }
-/* 菁英艙頁首：跟首頁那張金卡同一組色票（#f5c242 / #ffdf8a），
- * 不然學生從金卡點進來，頁首又變回紅色，會以為自己點錯艙。 */
-.grade-crew.elite .gc-rank { color: #ffdf8a; }
-.grade-crew.elite .gc-art { filter: drop-shadow(0 8px 18px rgba(245, 194, 66, 0.4)); }
 /* 兩行：英文階級一行、艙別一行。
  * 原本是「SPECIALIST · L3 分解艙」擠一行，窄卡片上會從艙名中間斷成
  * 「分 / 解艙」，六張卡還會因為只有其中兩張折行而高度不齊。
@@ -583,7 +624,7 @@ hr.rule {
 .crew-sub b { display: block; font-weight: inherit; }
 .crew-go {
   font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em;
-  color: var(--red); margin-top: 2px;
+  color: var(--pod); margin-top: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .crew-art { animation: none; }
@@ -664,18 +705,19 @@ hr.rule {
 }
 .panel.hud > * { position: relative; z-index: 1; }
 .panel.hud .panel-head {
-  background: linear-gradient(90deg, rgba(230, 57, 70, 0.16), transparent 70%);
+  background: linear-gradient(90deg, rgba(var(--pod-rgb), 0.16), transparent 70%);
   border-bottom: 1px solid rgba(96, 172, 240, 0.22);
   padding: 12px 14px 12px 20px;
 }
-/* 標題左邊那道斜紅槓 —— HUD 面板的標準記號 */
+/* 標題左邊那道斜槓 —— HUD 面板的標準記號。
+ * 這塊面板的抬頭就是「本艙狀態」，整面板講的是這一艙，所以記號跟著艙色走。 */
 .panel.hud .panel-head h3 {
   position: relative; font-size: 13px; letter-spacing: 0.06em;
   display: flex; align-items: center; gap: 9px;
 }
 .panel.hud .panel-head h3::before {
   content: ''; position: absolute; left: -12px; top: -1px; bottom: -1px; width: 4px;
-  background: var(--red); transform: skewX(-14deg); box-shadow: 0 0 10px -1px var(--red-glow);
+  background: var(--pod); transform: skewX(-14deg); box-shadow: 0 0 10px -1px rgba(var(--pod-rgb), 0.55);
 }
 /* 中英並排。英文是副標不是標題，所以用 <i> 包在 h3 裡面 ——
  * 另起一行會變成兩個標題，讀螢幕的人會聽到兩次。
@@ -725,10 +767,10 @@ hr.rule {
   clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
 }
 .panel.hud .seg-bar { height: 13px; gap: 3px; }
-/* 只把「還沒拿到」的格子換色，拿到的那幾格要留著原本的紅 */
+/* 只把「還沒拿到」的格子換色，拿到的那幾格要留著艙色 */
 .panel.hud .seg-bar i:not(.fill):not(.half) { background: rgba(120, 170, 230, 0.14); }
 .panel.hud .seg-bar i.fill, .panel.hud .seg-bar i.half {
-  box-shadow: 0 0 9px -1px var(--red-glow);
+  box-shadow: 0 0 9px -1px rgba(var(--pod-rgb), 0.4);
 }
 .hud-foot {
   display: flex; justify-content: space-between; gap: 10px;
@@ -1224,19 +1266,21 @@ hr.rule {
   font-family: var(--mono); font-size: 12px; padding: 7px 13px;
   border: 1px solid var(--line-2); color: var(--txt-dim); letter-spacing: 0.08em; border-radius: 2px;
 }
-.grade-switch a:hover { border-color: var(--line); color: var(--txt-hi); background: var(--surf); }
+/* 切換列的每一顆都掛了自己的 data-pod，所以這裡的 var(--pod) 是「那一艙的色」，
+ * 不是當前頁面的色 —— 七顆並排就等於一排色票，點進去之前就看得出會變成什麼顏色。
+ * 平常維持灰字，只有 hover 跟選中才上色：七顆同時上色會比下面的任務清單還搶眼。 */
+.grade-switch a:hover { border-color: rgba(var(--pod-rgb), 0.55); color: var(--txt-hi); background: rgba(var(--pod-rgb), 0.08); }
 .grade-switch a.on {
-  background: var(--red-soft); border-color: var(--red-line); color: var(--white);
-  box-shadow: 0 0 20px -8px var(--red-glow);
+  background: rgba(var(--pod-rgb), 0.18); border-color: var(--pod); color: var(--white);
+  box-shadow: 0 0 20px -8px rgba(var(--pod-rgb), 0.6);
 }
-/* 菁英艙那一顆走金色。六顆紅色年級裡夾一顆金，學生才看得出來
- * 它不是第七個年級，是另一條路。選中時也維持金，不要被 .on 的紅蓋掉。 */
-.grade-switch a.elite { border-color: rgba(245, 194, 66, 0.45); color: #ffdf8a; }
-.grade-switch a.elite:hover { border-color: #ffdf8a; color: #ffdf8a; background: rgba(245, 194, 66, 0.1); }
-.grade-switch a.elite.on {
-  background: rgba(245, 194, 66, 0.18); border-color: #ffdf8a; color: #ffdf8a;
-  box-shadow: 0 0 20px -8px rgba(245, 194, 66, 0.6);
-}
+/* 菁英艙的金色以前寫死在這裡，因為那時六個年級都是同一種紅，只能靠寫死的金
+ * 把「它不是第七個年級」講出來。現在 EX 的金由 [data-pod="7"] 供應，
+ * 這裡只保留「未選中時就先上色」這個差別 —— 其它六顆是灰的，只有它一直發亮。 */
+.grade-switch a.elite { border-color: rgba(var(--pod-rgb), 0.45); color: var(--pod); }
+/* border-color 要重寫一次：.elite 跟 .on 的權重一樣，而 .elite 排在後面，
+ * 不重寫的話 EX 被選中時邊框會停在 0.45 的半透明，比其它六艙的實色邊暗一截。 */
+.grade-switch a.elite.on { color: var(--pod); border-color: var(--pod); }
 
 .topic-list {
   border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
@@ -1421,7 +1465,10 @@ ruby rt {
 }
 .report-score small { font-size: 24px; color: var(--txt-dim); font-weight: 600; }
 .report-stars { font-size: 34px; letter-spacing: 8px; margin: 14px 0; color: rgba(255, 255, 255, 0.16); font-family: var(--mono); }
-.report-stars b { color: var(--red-hi); font-weight: 400; text-shadow: 0 0 22px var(--red-glow); }
+/* 任務完成的那排星星走艙色（play.html 的 <body> 有 data-pod）。
+ * 這是整場任務最後一個畫面，顏色對得上他剛才進來的那一艙，
+ * 「我在三年級艙拿到三顆星」才會連成同一件事。 */
+.report-stars b { color: var(--pod); font-weight: 400; text-shadow: 0 0 22px rgba(var(--pod-rgb), 0.55); }
 .report-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line-2); border: 1px solid var(--line); margin: 26px 0; text-align: left; }
 .review-list { text-align: left; margin-top: 28px; }
 .review-item { border: 1px solid var(--line-2); border-left: 3px solid var(--red); padding: 12px 16px; margin-bottom: 8px; border-radius: var(--r); background: rgba(255, 255, 255, 0.025); }

@@ -47,13 +47,21 @@
       const g = CURRICULUM.find((c) => c.grade === n);
       const st = P.gradeStat(n);
       const maxed = st.stars === st.maxStars && st.maxStars > 0;
+      /* data-pod 決定這一艙的代表色（色票在 app.css 的 :root 下面）。
+       * 掛在 .pod 上而不是 .pod-arm，是因為名牌 .pod-lab 在 .pod 裡面。 */
       return `<div class="pod-arm" style="--a:${ANGLE[n]}deg">
         <button class="pod ${st.attempted ? 'lit' : ''} ${maxed ? 'maxed' : ''}" type="button"
-          data-grade="${n}"
+          data-grade="${n}" data-pod="${n}"
           aria-label="${g.code} ${g.name}，${st.stars} 顆星，共 ${st.maxStars} 顆">
           <img src="assets/img/pod-${n}.webp" alt="" width="278" height="161" decoding="async">
+          ${/* 年級獨立成一行、放大、上艙色。原本只有「L1 感知艙」一行小字，
+               小朋友要先知道 L1 等於一年級才找得到自己那一艙 ——
+               停泊圖是首頁最大的一張圖，卻沒有任何一個字寫著「年級」。
+               菁英艙沒有年級，印艙名；它的 g.name 就是「菁英艙」，
+               所以下面那行只留 code，不然會變成「菁英艙 EX 菁英艙」。 */ ''}
           <span class="pod-lab">
-            <span class="pl-name">${g.code} ${g.name}</span>
+            <span class="pl-g">${g.elite ? '菁英艙' : `${n}年級`}</span>
+            <span class="pl-name">${g.code}${g.elite ? '' : ` ${g.name}`}</span>
             <span class="pl-star">${st.stars}/${st.maxStars}★</span>
           </span>
         </button>
@@ -120,7 +128,8 @@
     U.qs('#crewGrid').innerHTML = CURRICULUM.map((g) => {
       const st = P.gradeStat(g.grade);
       const rk = U.crewRank(g.grade);
-      return `<button class="crew-card ${g.elite ? 'elite' : ''} ${myGrade === g.grade ? 'on' : ''}" type="button" data-pick="${g.grade}"
+      return `<button class="crew-card ${g.elite ? 'elite' : ''} ${myGrade === g.grade ? 'on' : ''}" type="button"
+          data-pick="${g.grade}" data-pod="${g.grade}"
           aria-label="${g.elite ? '菁英艙，私中挑戰' : `我是 ${g.grade} 年級的太空人`}，階級 ${rk.name}">
         ${/* 太空人改用艙別主視覺切下來的實體圖（已去背，腳下那圈發光平台一起留著）。
             七張尺寸不完全一樣，所以 CSS 只鎖高度、寬度讓它自己撐，

@@ -19,6 +19,9 @@
     return;
   }
   document.title = `${topic.name} — 逗點 AI 數學未來實驗室`;
+  /* 答題頁也套所屬艙的代表色，從學習艙點進來顏色才不會換掉。
+   * 資優挑戰沒有 grade（三關跨年級），不掛，維持預設的品牌紅。 */
+  if (topic.grade) document.body.dataset.pod = topic.grade;
 
   /* 低年級的兩個輔助：注音標示、視覺教具。兩個都預設開在一二年級與初階資優。
    *

@@ -18,6 +18,11 @@
   if (asked) P.setGrade(pod.grade);
   const st = P.gradeStat(pod.grade);
 
+  /* 整頁套這一艙的代表色（色票在 app.css 的 :root 下面）。
+   * 掛在 <body> 而不是逐個元素掛：這一頁從頭到尾都在同一艙裡，
+   * 星數條、按鈕、太空人光暈要一起換，一個一個掛會漏。 */
+  document.body.dataset.pod = pod.grade;
+
   const rk = U.crewRank(pod.grade);
   /* 菁英艙的 crewPod() 回傳就是「菁英艙」，跟 pod.name 同字，串起來會變「菁英艙 菁英艙」 */
   document.title = `${pod.elite ? pod.name : `${pod.grade}年級 ${pod.name}`} — 逗點 AI 數學未來實驗室`;
@@ -41,7 +46,7 @@
 
   /* 標籤走 U.crewPod()：菁英艙沒有年級，印成「EX 7年級」會被當成「還差一年沒上」 */
   U.qs('#gradeSwitch').innerHTML = CURRICULUM.map((x) =>
-    `<a href="grade.html?g=${x.grade}" class="${x.grade === pod.grade ? 'on' : ''}${x.elite ? ' elite' : ''}">${x.code} ${U.crewPod(x.grade)}</a>`).join('')
+    `<a href="grade.html?g=${x.grade}" data-pod="${x.grade}" class="${x.grade === pod.grade ? 'on' : ''}${x.elite ? ' elite' : ''}">${x.code} ${U.crewPod(x.grade)}</a>`).join('')
     // 資優挑戰依年級給對應難度，小一不會直接撞上工程問題和時鐘夾角
     + `<a href="play.html?t=${MathLab.challengeFor(pod.grade).id}" class="xc-chip">${MathLab.challengeFor(pod.grade).code} 資優挑戰</a>`;
 
