@@ -7,6 +7,64 @@
   const qsa = (sel, root = document) => [...root.querySelectorAll(sel)];
   const param = (k) => new URLSearchParams(location.search).get(k);
 
+  /* 圖片載入失敗的收尾。
+   *
+   * 全站的內容圖都是 WebP，而且沒有 PNG／JPEG 的備胎 —— 所以這裡不是在
+   * 處理「瀏覽器不支援 WebP」（Safari 14 之後都支援了），而是處理真正會
+   * 發生的那幾種：檔案沒推上去、路徑打錯、Service Worker 存到半截、
+   * 教室網路在載圖載到一半斷掉。
+   *
+   * 那幾種情況下瀏覽器會自己畫一個破掉的圖示，旁邊還露出 alt 文字。
+   * 學生讀到的是「這個網站壞了」，而不是「這張圖沒載到」—— 差別在於
+   * 前者會讓他直接關掉。
+   *
+   * 作法是把 src 換成一張內嵌的 SVG 佔位圖，元素本身還是 <img>：
+   * 這樣 .keyvis img、.col-img 這些既有的尺寸規則全部照舊生效，
+   * 版面不會塌也不會跳，alt 也還留在元素上給朗讀軟體用。 */
+  const DEAD_SVG = 'data:image/svg+xml,' + encodeURIComponent(
+    /* width／height 要寫死。佔位圖是用 object-fit:none 畫的（見 app.css 的
+     * .img-dead），那是「照原尺寸置中」—— SVG 沒有內稟尺寸的話，
+     * 瀏覽器會退回預設的 300×150，在 104px 高的橫幅裡就爆框了。 */
+    '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" '
+    + 'stroke="#6f8cab" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">'
+    + '<rect x="3" y="5" width="18" height="14" rx="2"/>'
+    + '<circle cx="8.6" cy="10" r="1.5"/>'
+    + '<path d="M3.6 16.6 9 11.6l3.4 3L15.8 11l4.6 4.6"/></svg>');
+
+  function imgFailed(img) {
+    /* 同一張只換一次。佔位圖是 data: URI 不會再失敗，但萬一哪天換成外部檔，
+     * 沒有這道鎖就會變成 error → 換 src → error 的無限迴圈。 */
+    if (img.dataset.imgDead) return;
+    img.dataset.imgDead = '1';
+    img.classList.add('img-dead');
+    img.removeAttribute('srcset');
+    /* 換圖之前先把原本的長寬比釘住。
+     * width／height 屬性給的比例只是「圖還沒載到時的暫定值」——
+     * 一旦有了真實的圖，瀏覽器就改用圖自己的比例。佔位圖是 44×44 的正方形，
+     * 於是只鎖寬度的格子（停泊圖那七艘艙門是 width:100%、height:auto）
+     * 會從 208×120 變成 208×208，整圈軌道被撐開。
+     * 明寫 aspect-ratio 就壓得住；寬高兩邊都由 CSS 決定的（主視覺、標本圖）
+     * 本來就用不到這個值，寫了也不影響。 */
+    const w = Number(img.getAttribute('width')), h = Number(img.getAttribute('height'));
+    if (w > 0 && h > 0) img.style.aspectRatio = `${w} / ${h}`;
+    img.src = DEAD_SVG;
+  }
+
+  /* error 事件不冒泡，但會在捕獲階段經過 document，所以掛一個就夠 ——
+   * 包含之後才用 innerHTML 塞進來的圖（標本卡、太空人立繪、停泊圖）。 */
+  document.addEventListener('error', (e) => {
+    if (e.target && e.target.tagName === 'IMG') imgFailed(e.target);
+  }, true);
+
+  /* HTML 裡寫死的那幾張（首頁太空人、學習艙探索艇、標本艙前哨站）可能在
+   * ui.js 執行之前就已經失敗，那一次的 error 事件沒有人接得到。
+   * complete 為真、naturalWidth 卻是 0，就是載失敗。 */
+  const sweepImages = () => qsa('img').forEach((img) => {
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) imgFailed(img);
+  });
+  sweepImages();
+  global.addEventListener('load', sweepImages);
+
   const NAV = [
     { href: 'index.html', label: '星港大廳', key: 'home' },
     { href: 'grade.html', label: '學習艙', key: 'grade' },

@@ -1600,6 +1600,24 @@ ruby rt {
   .hull-rail .rail-r { display: none; }
 }
 
+/* 載不到的圖。ui.js 會把 src 換成一張 44×44 的內嵌 SVG 圖示，
+ * 元素仍然是 <img>，所以 .keyvis img、.col-img 那些尺寸規則照常生效，
+ * 格子大小不變、版面不會跳。這裡只負責把那一格畫成一塊安靜的面板。
+ *
+ * object-fit 一定要從 cover 改掉：維持 cover 的話，44×44 的圖示會被
+ * 拉伸到填滿 900×136 的橫幅，變成一個糊掉的巨大方框。
+ * 用 none 而不是 contain —— contain 會讓圖示跟著格子長到 136px 高，
+ * none 是照原尺寸置中，不管格子多大都是同一顆小圖示。
+ *
+ * 選擇器寫成 img.img-dead 是為了湊到跟 .keyvis img 一樣的分數（0,1,1），
+ * 再靠「同分時後寫的贏」蓋過去；只寫 .img-dead 會輸給前面那些。 */
+img.img-dead {
+  object-fit: none;
+  background: rgba(8, 12, 24, 0.55);
+  border: 1px dashed rgba(132, 180, 230, 0.22);
+  box-sizing: border-box;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }

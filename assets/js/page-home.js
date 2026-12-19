@@ -96,9 +96,12 @@
       return `<button class="crew-card ${g.elite ? 'elite' : ''} ${myGrade === g.grade ? 'on' : ''}" type="button" data-pick="${g.grade}"
           aria-label="${g.elite ? '菁英艙，私中挑戰' : `我是 ${g.grade} 年級的太空人`}，階級 ${rk.name}">
         ${/* 太空人改用艙別主視覺切下來的實體圖（已去背，腳下那圈發光平台一起留著）。
-            七張尺寸不完全一樣，所以只鎖高度、寬度讓它自己撐，
-            不然有人會被壓扁。alt 留空是因為旁邊的文字已經把同一件事講完了。 */ ''}
-        <img class="crew-art" src="assets/img/crew-${U.crewFile(g.grade)}.webp" alt="" loading="lazy" height="104">
+            七張尺寸不完全一樣，所以 CSS 只鎖高度、寬度讓它自己撐，
+            不然有人會被壓扁。alt 留空是因為旁邊的文字已經把同一件事講完了。
+            width 仍然要寫：圖載到之前（以及萬一載不到、換成佔位圖之後）
+            瀏覽器就是照這個比例佔位，沒有它會先排成 104×104 的正方形再跳一下。
+            87 取七張的中位比例（約 185:220），跟實際算出來的 87～95 相差個位數。 */ ''}
+        <img class="crew-art" src="assets/img/crew-${U.crewFile(g.grade)}.webp" alt="" loading="lazy" width="87" height="104">
         <span class="crew-name">${U.crewWho(g.grade)}</span>
         <span class="crew-rank">${U.crewPips(g.grade)}　${rk.name}</span>
         <span class="crew-sub mono"><b>${rk.en}</b>${g.code} ${g.name}</span>

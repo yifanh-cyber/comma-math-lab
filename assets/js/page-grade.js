@@ -25,7 +25,10 @@
   U.qs('#gradeTitle').innerHTML = pod.elite ? U.esc(pod.name) : `${pod.grade}年級　${U.esc(pod.name)}`;
   U.qs('#gradeEyebrow').insertAdjacentHTML('beforebegin', `
     <div class="grade-crew${pod.elite ? ' elite' : ''}">
-      <img class="gc-art" src="assets/img/crew-${U.crewFile(pod.grade)}.webp" height="88"
+      ${/* width 只是佔位用的比例（CSS 鎖的是高度 88px，寬度交給圖自己）。
+           少了它，圖載到之前會先排成 88×88 的正方形，旁邊的階級文字跟著跳一下；
+           萬一整張載不到、被換成佔位圖，也會變成正方形。 */ ''}
+      <img class="gc-art" src="assets/img/crew-${U.crewFile(pod.grade)}.webp" width="74" height="88"
         alt="${U.crewWho(pod.grade)}" decoding="async">
 
       <div>

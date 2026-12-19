@@ -20,7 +20,9 @@
     U.qs('#dashLede').textContent = `這是${U.crewWho(pod.grade)}的能力報告 —— 只統計 ${pod.code} ${pod.name}的模組。紅色區塊越滿，代表那個主題越穩定。`;
     U.qs('#dashTitle').insertAdjacentHTML('beforebegin', `
       <div class="grade-crew${pod.elite ? ' elite' : ''}">
-        <img class="gc-art" src="assets/img/crew-${U.crewFile(pod.grade)}.webp" height="88"
+        ${/* width 同 page-grade.js：CSS 鎖高度 88px，寬度交給圖自己，
+             但佔位比例要先給，否則載圖前後、或載不到換成佔位圖時會變成正方形。 */ ''}
+        <img class="gc-art" src="assets/img/crew-${U.crewFile(pod.grade)}.webp" width="74" height="88"
           alt="${U.crewWho(pod.grade)}" decoding="async">
 
         <div>
