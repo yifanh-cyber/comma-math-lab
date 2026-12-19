@@ -341,12 +341,18 @@
       ctx.textAlign = Math.abs(dx) < r * 0.14 ? 'center' : dx > 0 ? 'left' : 'right';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = d.value > 0 ? '#ffffff' : DIM;
-      ctx.fillText(d.label, x + (ctx.textAlign === 'left' ? 10 : ctx.textAlign === 'right' ? -10 : 0), y);
+      const ox = x + (ctx.textAlign === 'left' ? 10 : ctx.textAlign === 'right' ? -10 : 0);
+      /* 跟網頁版同一套：超過 5 個字折兩行，不砍字。
+       * 這張圖是要傳給家長的，軸上寫「一元一次」家長根本不知道那是什麼單元。 */
+      const ls = String(d.label).length <= 5
+        ? [String(d.label)]
+        : [String(d.label).slice(0, Math.ceil(String(d.label).length / 2)), String(d.label).slice(Math.ceil(String(d.label).length / 2))];
+      ls.forEach((t, j) => ctx.fillText(t, ox, y + (j - (ls.length - 1) / 2) * 26));
     });
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
 
-  /** 畫一張成績卡。grade 為 null 代表全部六艙。 */
+  /** 畫一張成績卡。grade 為 null 代表全部七艙（含菁英艙）。 */
   function draw(grade) {
     const P = ML.progress;
     const ov = P.overall();
@@ -407,12 +413,12 @@
     ctx.fillText(ov.rank.name, 84 + nw + 24, 334);
 
     /* 雷達圖。看單一學習艙時一個模組一軸（8–9 軸）；
-     * 看全部六艙時改成一個艙一軸 —— 49 個模組攤平會變成 49 軸，
+     * 看全部七艙時改成一個艙一軸 —— 58 個模組攤平會變成 58 軸，
      * 標籤疊成一團，印出來誰也讀不出來。 */
     const data = pod
       ? pod.topics.map((t) => {
         const s = P.topicStat(t.id);
-        return { label: t.name.length > 5 ? t.name.slice(0, 4) : t.name, value: s.attempts ? s.mastery : 0 };
+        return { label: t.name, value: s.attempts ? s.mastery : 0 };
       })
       : ML.CURRICULUM.map((g) => ({ label: g.elite ? '菁英艙' : `${g.grade}年級`, value: P.gradeStat(g.grade).mastery }));
     /* 半徑從 170 縮到 140，為的是把底下讓出來的 100px 給建議欄。

@@ -89,7 +89,9 @@
       const st = P.gradeStat(g.grade);
       const data = g.topics.map((t) => {
         const s = P.topicStat(t.id);
-        return { label: t.name.length > 5 ? t.name.slice(0, 4) : t.name, value: s.attempts ? s.mastery : 0 };
+        /* 整個名字傳下去，U.radar() 自己會折行。這裡砍字的話，
+         * 「一元一次方程式」在圖上只會剩「一元一次」。 */
+        return { label: t.name, value: s.attempts ? s.mastery : 0 };
       });
       return `<div class="radar-card">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">

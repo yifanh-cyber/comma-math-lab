@@ -188,7 +188,12 @@
         <span>老師派的作業：<b>${U.esc(hw)}</b>　共 ${TOTAL} 題${timed ? '，限時' : ''}</span>
       </div>` : ''}
       <div class="play-bar">
-        <a class="btn btn-sm btn-ghost" href="${topic.grade ? `grade.html?g=${topic.grade}` : 'index.html'}">← 離開</a>
+        ${/* 這顆鈕回的是該模組所屬的學習艙，可是上面只寫「離開」。
+             答題中途最常問的就是「按了會不會把這幾題丟掉」，
+             寫清楚要去哪裡，猶豫就少一半。艙名放不進手機那一行，
+             只放艙代號（L1、EX），旁邊 play-meta 本來就有全名。 */ ''}
+        <a class="btn btn-sm btn-ghost" href="${topic.grade ? `grade.html?g=${topic.grade}` : 'index.html'}"
+          title="${topic.grade ? `回到 ${topic.code} ${U.esc(topic.gradeName || '')}` : '回星港大廳'}">${topic.grade ? `← 回 ${topic.code}` : '← 回大廳'}</a>
         ${U.segBar(idx, TOTAL)}
         <span class="mono num" style="font-size:13px;color:var(--txt-hi);font-weight:700"
           role="progressbar" aria-valuemin="1" aria-valuemax="${TOTAL}" aria-valuenow="${idx + 1}"

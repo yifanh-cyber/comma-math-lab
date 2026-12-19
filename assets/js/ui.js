@@ -158,7 +158,7 @@
       <div class="rl-row">${nodes}</div>
       <div class="rl-cap mono">${nx
         ? `目前 ${xp} XP ／ 再 <b>${nx.min - xp} XP</b> 點亮「${esc(nx.name)}」`
-        : `${xp} XP · 已點亮全部六階`}</div>
+        : `${xp} XP · 已點亮全部 ${R.length} 階`}</div>
     </div>`;
   }
 
@@ -328,12 +328,26 @@
     const pts = data.map((d, i) => pt(i, Math.max(0.03, d.value / 100)));
     const shape = `<polygon class="shape" points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`;
     const dots = pts.map((p) => `<circle class="pt" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.2"/>`).join('');
+    /* 模組名稱最長 8 個字（多邊形面積與性質），呼叫端以前一律砍成 4 個字再傳進來，
+     * 於是「一元一次方程式」在圖上寫著「一元一次」、「平方根與畢氏」變成「平方根與」。
+     * 雷達圖只有這一個地方告訴學生每個角是什麼，砍掉字等於把圖變成猜謎。
+     * 改成超過 5 個字就折成兩行，一個字都不丟。
+     * 折點取一半（向上取整），「多邊形面積與性質」會是「多邊形面」＋「積與性質」，
+     * 比固定砍前 4 個字好讀，而且兩行寬度差最小。 */
+    const 折 = (s) => (s.length <= 5 ? [s] : [s.slice(0, Math.ceil(s.length / 2)), s.slice(Math.ceil(s.length / 2))]);
     const labels = data.map((d, i) => {
       const [x, y] = pt(i, 1.34);
       const anchor = Math.abs(x - cx) < 6 ? 'middle' : x > cx ? 'start' : 'end';
-      return `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="${anchor}">${esc(d.label)}</text>`;
+      const ls = 折(String(d.label));
+      /* 兩行的時候整組往上提半行，讓文字塊的中心仍對齊那個角，
+       * 不然下半圈的標籤會往外掉、看起來不是掛在軸上 */
+      const y0 = y + 3 - (ls.length - 1) * 4.6;
+      return `<text x="${x.toFixed(1)}" y="${y0.toFixed(1)}" text-anchor="${anchor}">${ls
+        .map((t, j) => `<tspan x="${x.toFixed(1)}" dy="${j ? 9.2 : 0}">${esc(t)}</tspan>`).join('')}</text>`;
     }).join('');
-    return `<div class="radar"><svg viewBox="-30 0 ${size + 60} ${size}" role="img" aria-label="能力雷達圖">
+    /* 上下也要留白：標籤畫在半徑 1.34 倍處，折成兩行之後最底下那行會壓到
+     * size 的邊界外，被 SVG 裁掉半截字。 */
+    return `<div class="radar"><svg viewBox="-30 -8 ${size + 60} ${size + 22}" role="img" aria-label="能力雷達圖">
       ${rings}${axes}${shape}${dots}${labels}</svg></div>`;
   }
 

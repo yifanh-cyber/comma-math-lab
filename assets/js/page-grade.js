@@ -231,12 +231,17 @@
     if (n !== null) { P.setName(n); location.reload(); }
   });
 
+  /* 這四格算的是「這個人」，不是「這個艙」 —— 星數是全部 58 個模組的總和，
+   * 晶片和連續天數更是跨艙共用。但頁面抬頭寫著 L3 推進艙，格子又只寫
+   * 「累積星數」，看起來就像是這一艙的統計，數字對不起來（艙內 8 個模組
+   * 最多 24 顆，這裡卻寫 / 174）。同一頁的能力分析是照艙統計的，
+   * 兩邊用同一組字就會互相矛盾，所以這裡把範圍寫進標籤裡。 */
   U.qs('#statRow').innerHTML = [
-    ['TOTAL STARS', `${ov.stars}<small> / ${ov.maxStars}</small>`, '累積星數'],
+    ['TOTAL STARS', `${ov.stars}<small> / ${ov.maxStars}</small>`, '全艙累積星數'],
     /* 一題都還沒作答時印「0%」是錯的：0% 的意思是「答了一堆、全錯」，
      * 跟「還沒開始」是兩回事。新同學第一次進來就看到滿屏的 0%，
      * 等於開場先告訴他你什麼都不會。沒有分母就畫「—」。 */
-    ['ACCURACY', ov.attempts ? `${ov.accuracy}<small>%</small>` : '—', '總正確率'],
+    ['ACCURACY', ov.attempts ? `${ov.accuracy}<small>%</small>` : '—', '全艙總正確率'],
     ['CHIPS', String(ov.chips), '運算晶片'],
     ['STREAK', `${ov.streak}<small> 天</small>`, '連續練習'],
   ].map(([k, v, zh]) => `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div><div class="k" style="letter-spacing:0;text-transform:none">${zh}</div></div>`).join('');
