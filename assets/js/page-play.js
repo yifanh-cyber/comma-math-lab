@@ -74,6 +74,32 @@
   let hintShown = false;
   const wrongLog = [];
 
+  /* ---------- 答錯補救 ----------
+   * 以前答錯就當場公布答案、只剩「下一題」—— 畫面寫著「再想一次」卻不讓人再想。
+   * 孩子看過正確答案就走，沒有人知道他是學會了還是只是看過。
+   *
+   * 改成三階段：
+   *   第一次答錯 → 給觀念提示，答案不公布，可以重答
+   *   第二次答錯 → 公布答案、出解題步驟，並把教具強制打開（圖比字好懂）
+   *   任一種補救之後 → 再出一道同模組同難度的變化題，答對才算真的學會
+   *
+   * 計分（已與使用者確認）：
+   *   第一次就對 ＝ 精熟度算對 ＋ 1 片晶片
+   *   第二次才對 ＝ 精熟度算對 ＋ 0 片（不算錯，但也不能跟一次就對同價）
+   *   兩次都錯   ＝ 精熟度算錯 ＋ 進錯題本
+   *   變化題答對 ＝ 補 1 片晶片（把第二次才對那片賺回來）
+   * 晶片會因此比答對題數少，所以 finishMission 多收一個 chipBase 參數。
+   *
+   * 變化題不計入 attempts／精熟度：同一個觀念在同一場記兩筆，精熟度會被
+   * 補救題洗高，家長看到的數字就不是他真正的程度了。它只負責決定晶片。
+   *
+   * 限時挑戰不走這條（下面 補救開 的判斷）：限時模式連提示都沒有，
+   * 本來就是測一次就對的速度，給兩次機會的話個人最佳沒有意義。 */
+  const 補救開 = !timed;
+  let tries = 0;        // 這一題正式送出過幾次（變化題不算）
+  let rescue = null;    // 目前正在作答的變化題；null 代表在答原題
+  let 晶片數 = 0;        // 實際賺到的片數，上限是答對題數
+
   /* 分頁被切走／切回來時搬動單題碼錶的起點。
    * 這裡只動「單題秒數」，不動限時挑戰的總碼錶（startedAt）——
    * 總碼錶暫停的話，切一下分頁就能無限延長挑戰時間，個人最佳就不用比了。 */
@@ -149,16 +175,31 @@
     return String(q.answer) + (q.unit ? ` ${q.unit}` : '');
   }
 
+  /** 同模組、同難度的另一道題，給補救用。
+   *  抽不到不一樣的就回 null —— 有些模組的題型本來就少（g2-shape2 只有 18 種骨架），
+   *  硬要湊會卡在迴圈裡；補救題是加分項，沒有就跳過，不能讓整場停住。 */
+  function 變化題(q) {
+    try {
+      for (let i = 0; i < 4; i++) {
+        const pool = buildMission(topicId, 10)
+          .filter((x) => x.level === q.level && x.prompt !== q.prompt);
+        if (pool.length) return pool[Math.floor(Math.random() * pool.length)];
+      }
+    } catch (e) { /* 出題失敗就當作沒有補救題 */ }
+    return null;
+  }
+
   /* ---------- 繪製 ---------- */
   function renderQuestion() {
-    const q = questions[idx];
+    const q = rescue || questions[idx];
     answered = false;
     selected = null;
 
     /* 只有換題才重設碼錶。切注音、開教具、按提示都會整題重畫，
      * 每次重畫就歸零的話，讀了半分鐘題目再切注音，會被記成「兩秒答出來」，
-     * 建議那一欄就會反過來叫家長提醒孩子讀題。 */
-    if (qTimedIdx !== idx) { qTimedIdx = idx; qShownAt = Date.now(); q離開累計 = 0; }
+     * 建議那一欄就會反過來叫家長提醒孩子讀題。
+     * 變化題不記秒數也不記精熟度，所以碼錶直接不動它。 */
+    if (!rescue && qTimedIdx !== idx) { qTimedIdx = idx; qShownAt = Date.now(); q離開累計 = 0; }
 
     const lvTag = ['', '基礎', '進階', '挑戰'][q.level] || '';
     let ansZone = '';
@@ -219,9 +260,11 @@
 
       <div class="q-card">
         <div class="q-head">
-          <span class="tag red">${lvTag} LV.${q.level}</span>
+          ${/* 變化題要明講它是補救題、而且不列入成績 —— 不講的話學生會以為
+                自己多做了一題卻沒算進分數，當成系統壞掉。 */ ''}
+          <span class="tag ${rescue ? '' : 'red'}">${rescue ? '補救 · 變化題' : `${lvTag} LV.${q.level}`}</span>
           <span class="mono" style="font-size:11px;color:var(--txt-dim);letter-spacing:.14em">
-            GENERATED #${String(idx + 1).padStart(2, '0')}
+            ${rescue ? '同觀念再一題 · 不計入成績' : `GENERATED #${String(idx + 1).padStart(2, '0')}`}
           </span>
         </div>
         <div class="q-body">
@@ -379,9 +422,47 @@
     tick = setInterval(paint, 250);
   }
 
+  /** 鎖掉作答區與兩顆輔助鈕。答完一題（或補救題）之後都走這裡。 */
+  function 鎖住作答(q, ok) {
+    if (q.type === 'mc') {
+      U.qsa('.choice').forEach((b, i) => {
+        b.classList.remove('sel');
+        b.classList.add(i === q.answer ? 'right' : 'wrong');
+        b.disabled = true;
+      });
+    } else {
+      U.qsa('.ans-input').forEach((i) => { i.disabled = true; i.style.borderColor = ok ? 'var(--red)' : 'var(--line)'; });
+    }
+    /* 注音鈕和教具鈕作答後一律鎖掉。兩顆都會呼叫 重畫() → renderQuestion()，
+     * 而 renderQuestion 開頭就是 answered = false ——
+     * 也就是按一下教具，同一題就能再送出一次，attempts 加兩次、答對也算兩次。
+     * 以前只鎖了注音鈕，教具鈕是漏的。 */
+    ['#zyBtn', '#artBtn'].forEach((sel) => {
+      const b = U.qs(sel);
+      if (b) b.disabled = true;
+    });
+  }
+
+  /** 底下那排鈕換成單一顆往前走的鈕。 */
+  function 下一步鈕(label, fn) {
+    U.qs('#qFoot').innerHTML = `<button class="btn btn-primary btn-lg" id="nextBtn">${label}</button>`;
+    U.qs('#nextBtn').focus();
+    U.qs('#nextBtn').addEventListener('click', fn);
+  }
+
+  /** 開一道同觀念變化題。沒抽到題就直接往下一題走。 */
+  function 開補救題(src) {
+    const nq = 變化題(src);
+    if (!nq) { next(); return; }
+    rescue = nq;
+    hintShown = false;
+    MathLab.speak.stop();
+    renderQuestion();
+  }
+
   function submit() {
     if (answered) return;
-    const q = questions[idx];
+    const q = rescue || questions[idx];
     const got = readAnswer(q);
     if (got === null) { U.toast('請先填入答案'); return; }
     if (got === BAD) {
@@ -395,13 +476,59 @@
       return;
     }
 
-    answered = true;
     const ok = isCorrect(q, got);
+    const yours = q.type === 'mc' ? q.choices[got] : fmtGot(q, got);
+    const notReduced = ok && q.type === 'frac' && q.answer.d !== 1 && got && got.d !== q.answer.d;
+    const 正解 = ok && notReduced ? `答案正確，不過最簡分數是 <b>${answerText(q)}</b>。` : '';
     MathLab.sfx.play('send');
     setTimeout(() => MathLab.sfx.play(ok ? 'right' : 'wrong'), 180);
-    const yours = q.type === 'mc' ? q.choices[got] : fmtGot(q, got);
+
+    /* ---------- 變化題：只決定晶片，不碰 attempts／精熟度／錯題本 ---------- */
+    if (rescue) {
+      answered = true;
+      鎖住作答(q, ok);
+      if (ok) 晶片數 += 1;
+      U.qs('#verdictSlot').innerHTML = `
+        <div class="verdict ${ok ? 'ok' : 'ng'}">
+          <div class="vhead"><span class="badge">${ok ? 'PASS' : 'KEEP'}</span>${ok ? '這次自己答對了' : '這個觀念再練一下'}</div>
+          <p>${ok ? `${正解 || '剛剛那一題的方法你抓到了，補回 1 片晶片。'}`
+            : `正確答案是 <b style="color:var(--red)">${answerText(q)}</b>。這一題不會扣分，等一下的錯題本裡會留著同類型的題目。`}</p>
+          ${!ok && q.solution ? `<div class="sol">${q.solution}</div>` : ''}
+        </div>`;
+      zy(U.qs('#verdictSlot'));
+      下一步鈕(idx + 1 >= TOTAL ? '查看任務報告 →' : '下一題 →', next);
+      return;
+    }
+
+    tries += 1;
+
+    /* ---------- 第一次答錯：不公布答案，給提示再想一次 ---------- */
+    if (!ok && 補救開 && tries === 1) {
+      /* 刻意不設 answered，輸入框與選項保持可用 —— 這就是「再想一次」的字面意思。
+       * 選過的選項要清掉：留著的話他只會再按一次同一顆。 */
+      selected = null;
+      U.qsa('.choice').forEach((b) => { b.classList.remove('sel'); b.setAttribute('aria-pressed', 'false'); });
+      hintShown = true;
+      showHint(q);
+      U.qs('#verdictSlot').innerHTML = `
+        <div class="verdict ng">
+          <div class="vhead"><span class="badge">RETRY</span>再想一次</div>
+          <p>你填的是 <b>${U.esc(String(yours))}</b>，還不對。先看上面的提示，答案還沒公布 —— 這一題你還有一次機會。</p>
+        </div>`;
+      zy(U.qs('#verdictSlot'));
+      const el = U.qs('#ansNum') || U.qs('#ansN');
+      if (el) { el.value = ''; el.focus(); }
+      U.qsa('.ans-input').forEach((i) => { i.value = ''; });
+      return;
+    }
+
+    answered = true;
     if (ok) correctCount++;
     else wrongLog.push({ prompt: q.prompt, your: yours, right: answerText(q), solution: q.solution });
+    /* 第一次就答對才給晶片。看了提示第二次才對的算「對」但不給片，
+     * 等一下的變化題答對再補回來 —— 不這樣分的話，先亂按一次看提示
+     * 會比認真算一次還划算。 */
+    if (ok && tries === 1) 晶片數 += 1;
 
     /* 限時挑戰的秒數不進帳本（傳 0，recordAnswer 就跳過）。
      * 限時模式下學生本來就在趕，每題十秒是模式逼出來的，不是他的真實速度；
@@ -410,38 +537,29 @@
      * 限時的表現另外記在 recordTimed 的個人最佳裡，兩套帳不相混。 */
     P.recordAnswer(topicId, ok, ok ? null : q, ok ? null : yours, timed ? 0 : 單題秒數());
 
-    if (q.type === 'mc') {
-      U.qsa('.choice').forEach((b, i) => {
-        b.classList.remove('sel');
-        b.classList.add(i === q.answer ? 'right' : 'wrong');
-        b.disabled = true;
-      });
-    } else {
-      U.qsa('.ans-input').forEach((i) => { i.disabled = true; i.style.borderColor = ok ? 'var(--red)' : 'var(--line)'; });
-    }
+    鎖住作答(q, ok);
 
-    const notReduced = ok && q.type === 'frac' && q.answer.d !== 1 && got && got.d !== q.answer.d;
+    /* 兩次都錯時把教具一起放進解說裡。這時候缺的通常不是算式而是「這在講什麼」，
+     * 數線、積木、圖形比再寫一行文字有用；放在解說框內而不是重畫整題，
+     * 是為了讓圖和步驟在同一個視線範圍。 */
+    const 圖解 = !ok && tries === 2 && MathLab.visual && MathLab.visual.has(q.art)
+      ? MathLab.visual.render(q.art) : '';
+    const 補救後 = 補救開 && tries === 2;
     U.qs('#verdictSlot').innerHTML = `
       <div class="verdict ${ok ? 'ok' : 'ng'}">
-        <div class="vhead"><span class="badge">${ok ? 'PASS' : 'RETRY'}</span>${ok ? '答對了' : '再想一次'}</div>
+        <div class="vhead"><span class="badge">${ok ? 'PASS' : 'LEARN'}</span>${ok ? (補救後 ? '這次對了' : '答對了') : '我們一起看一次'}</div>
         ${ok
-          ? `<p>${notReduced ? `答案正確，不過最簡分數是 <b>${answerText(q)}</b>。` : '運算正確，繼續保持。'}</p>`
-          : `<p>正確答案是 <b style="color:var(--red)">${answerText(q)}</b>。</p>`}
+          ? `<p>${正解 || (補救後 ? '第二次想出來了。晶片留給等一下的變化題。' : '運算正確，繼續保持。')}</p>`
+          : `<p>正確答案是 <b style="color:var(--red)">${answerText(q)}</b>。下面是一步一步的算法，看懂了再往下走。</p>`}
         ${q.solution ? `<div class="sol">${q.solution}</div>` : ''}
+        ${圖解}
       </div>`;
     zy(U.qs('#verdictSlot'));
-    /* 注音鈕和教具鈕作答後一律鎖掉。兩顆都會呼叫 重畫() → renderQuestion()，
-     * 而 renderQuestion 開頭就是 answered = false ——
-     * 也就是按一下教具，同一題就能再送出一次，attempts 加兩次、答對也算兩次。
-     * 以前只鎖了注音鈕，教具鈕是漏的。 */
-    ['#zyBtn', '#artBtn'].forEach((sel) => {
-      const b = U.qs(sel);
-      if (b) b.disabled = true;
-    });
 
-    U.qs('#qFoot').innerHTML = `<button class="btn btn-primary btn-lg" id="nextBtn">${idx + 1 >= TOTAL ? '查看任務報告 →' : '下一題 →'}</button>`;
-    U.qs('#nextBtn').focus();
-    U.qs('#nextBtn').addEventListener('click', next);
+    /* 有補救過（第二次才對、或兩次都錯）就再出一道同觀念變化題。
+     * 一次就答對的不出 —— 他已經證明會了，再多一題只是拖長。 */
+    if (補救後) 下一步鈕('再來一題同觀念的 →', () => 開補救題(q));
+    else 下一步鈕(idx + 1 >= TOTAL ? '查看任務報告 →' : '下一題 →', next);
   }
 
   function fmtGot(q, got) {
@@ -452,6 +570,8 @@
   function next() {
     idx++;
     hintShown = false;
+    tries = 0;
+    rescue = null;
     /* 上一題還在唸就切下一題的話，兩句會疊在一起 */
     MathLab.speak.stop();
     if (idx >= TOTAL) renderReport();
@@ -467,7 +587,7 @@
     const 用時 = startedAt ? Math.min(LIMIT, Date.now() - startedAt) : 0;
     /* 階級要在結算前先記一份。finishMission 會加 XP，加完才讀就永遠比不出升級。 */
     const 升級前 = P.overall().rank.name;
-    const res = P.finishMission(topicId, correctCount, TOTAL);
+    const res = P.finishMission(topicId, correctCount, TOTAL, 晶片數);
     const rec = timed ? P.recordTimed(topicId, correctCount, 用時) : null;
     const ov = P.overall();
     const 升級了 = ov.rank.name !== 升級前;
@@ -523,6 +643,10 @@
           想繼續累積晶片的話換一個模組 —— 每個模組的額度是分開算的。</p>`
           : res.payLeft === 0 ? `<p class="mono muted" style="font-size:11px;letter-spacing:.1em;text-align:center;margin:0">
             這個模組今天的晶片與 XP 額度已經用完，再練仍然會記精熟度</p>` : ''}
+        ${/* 晶片比答對題數少，一定是補救來的。不講的話畫面會變成
+             「答對 8 題、獲得晶片 5」，看起來就像少給了。 */ ''}
+        ${res.paid && res.chips < correctCount ? `<p class="mono muted" style="font-size:11px;letter-spacing:.1em;text-align:center;margin:0">
+          其中 ${correctCount - res.chips} 題是看了提示第二次才答對 —— 算你對，但晶片留給變化題</p>` : ''}
 
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
           <button class="btn btn-primary btn-lg" id="againBtn">再來一組新題目</button>
@@ -561,6 +685,9 @@
        * qShownAt，第一題就被記成想了好幾分鐘。 */
       qTimedIdx = -1; qShownAt = 0; q離開累計 = 0;
       hintShown = false; answered = false; selected = null;
+      /* 補救狀態也要歸零。rescue 沒清的話，新的一輪第一題會直接畫成上一輪
+       * 那道變化題；晶片數沒清則是整個第二輪都在領第一輪的片。 */
+      tries = 0; rescue = null; 晶片數 = 0;
       renderQuestion();
       window.scrollTo(0, 0);
     });

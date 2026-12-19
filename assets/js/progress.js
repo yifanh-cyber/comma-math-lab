@@ -288,7 +288,11 @@
     return String(q.answer) + (q.unit ? ` ${q.unit}` : '');
   }
 
-  function finishMission(topicId, correct, total) {
+  /* chipBase：這一場要發幾片晶片。預設等於答對題數，但答錯補救上線之後
+   * 兩者會分開 —— 第一次就答對給 1 片，看了提示第二次才對的只算「對」不給片，
+   * 補救後的變化題再答對才補回 1 片。所以晶片數可能比 correct 少。
+   * 做成參數而不是在這裡重算，是因為「第幾次才對」只有答題頁知道。 */
+  function finishMission(topicId, correct, total, chipBase) {
     const s = load();
     const t = s.topics[topicId] || (s.topics[topicId] = topicStat(topicId));
     const rate = correct / total;
@@ -317,8 +321,11 @@
     const 給獎 = t.payRuns < PAY_RUNS;
     if (給獎) t.payRuns += 1;
 
+    /* 沒傳就照舊等於答對題數；夾在 0～correct 之間，呼叫端算錯也不會發出
+     * 比答對題數還多的晶片。 */
+    const 片 = Math.max(0, Math.min(correct, num(chipBase, correct)));
     let bonus = 給獎 ? correct * 10 : 0;
-    if (給獎) s.chips += correct;
+    if (給獎) s.chips += 片;
     /* 全對獎勵只給第一次，否則同一個模組可以重複刷 */
     if (rate === 1 && !t.perfect) { bonus += 60; t.perfect = true; }
     /* 升星獎勵不受每日上限管。它本來就封頂（一個模組最多三顆星、拿過不再給），
@@ -353,7 +360,7 @@
     /* paid / payLeft 是給任務報告用的。被上限擋掉卻不講，學生只會以為
      * 晶片數字壞掉了；講清楚「今天這個模組的獎勵領完了，換一個模組還有」，
      * 他下一步才會走對地方。 */
-    return { stars, prevStars, bonus, rate, paid: 給獎, chips: 給獎 ? correct : 0, payLeft: Math.max(0, PAY_RUNS - t.payRuns) };
+    return { stars, prevStars, bonus, rate, paid: 給獎, chips: 給獎 ? 片 : 0, payLeft: Math.max(0, PAY_RUNS - t.payRuns) };
   }
 
   function gradeStat(grade) {
