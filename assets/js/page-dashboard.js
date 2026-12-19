@@ -206,6 +206,124 @@
     }));
   }
 
+  /* ---- 本週學習報告 ----
+   * 家長問的永遠是「這禮拜到底有沒有在練」，可是這一頁原本只給得出累積總量：
+   * 精熟度、總星數、全部錯題 —— 那些數字三個月前練出來的跟昨天練出來的長得一樣，
+   * 回答不了「最近」。這張表只看最近兩週，而且一律跟上週對照，因為家長真正在
+   * 判斷的是趨勢不是絕對值：正確率 72% 本身沒有好壞，從 61% 變成 72% 才有。
+   *
+   * 範圍刻意不跟著上面的學習艙切換走，一律統計全部學習艙：孩子在 L5 練了三天、
+   * 在資優挑戰練了兩天，家長要的答案是「五天」。切到 L5 看到「三天」會被當成偷懶。
+   *
+   * 一週從星期一算起（跟分校日會那邊的週期一致），星期日是一週的最後一天。 */
+  function 本週一(ts) {
+    const x = new Date(ts); x.setHours(0, 0, 0, 0);
+    /* getDay() 的星期日是 0。(d + 6) % 7 把它挪成「距離本週一幾天」：
+     * 週一 → 0、週二 → 1 …… 週日 → 6。直接用 getDay() 的話，
+     * 星期日會被算成下一週的開頭，禮拜天練的題目就跑到下週去了。 */
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return x;
+  }
+  const 週起 = 本週一(Date.now());
+  const 週末 = new Date(+週起 + 7 * 864e5);
+  const 前週起 = new Date(+週起 - 7 * 864e5);
+
+  function 區間統計(from, to) {
+    const rows = P.log.filter((l) => l.ts >= +from && l.ts < +to);
+    const total = rows.reduce((a, b) => a + b.total, 0);
+    const correct = rows.reduce((a, b) => a + b.correct, 0);
+    return {
+      rows,
+      /* 「練習天數」算的是不同日期的數量，不是任務場次。
+       * 同一天連做五場是一天，這才是家長問的那個「練了幾天」。 */
+      days: new Set(rows.map((l) => new Date(l.ts).toDateString())).size,
+      total,
+      correct,
+      acc: total ? Math.round((correct / total) * 100) : null,
+    };
+  }
+
+  function 畫本週報告() {
+    const 本 = 區間統計(週起, 週末);
+    const 前 = 區間統計(前週起, 週起);
+    const md = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+    const 期間 = `${md(週起)} – ${md(new Date(+週末 - 864e5))}`;
+
+    /* 任務紀錄只留最近 80 場（progress.js）。一週練超過 40 場的話，
+     * 上週的紀錄會被本週擠掉，這時「上週 0 題」是假的，不能拿來算進步。
+     * 用最舊那筆的時間判斷：它如果晚於上週一，表示上週已經被截掉了。 */
+    const 最舊 = P.log.length ? P.log[P.log.length - 1].ts : 0;
+    const 上週被截掉 = P.log.length >= 80 && 最舊 > +前週起;
+
+    /* 變化欄。沒有上週資料就印「—」，不要印「+100%」——
+     * 那會被讀成「進步一倍」，實際上只是上週沒資料。 */
+    function 變化(now, prev, unit) {
+      if (prev === null || prev === undefined || 上週被截掉) return '<span class="wk-flat">—</span>';
+      const d = now - prev;
+      if (d === 0) return '<span class="wk-flat">持平</span>';
+      return `<span class="${d > 0 ? 'wk-up' : 'wk-down'}">${d > 0 ? '▲ +' : '▼ '}${d}${unit}</span>`;
+    }
+
+    /* 優勢／待加強只看這一週練過的模組，而且至少 10 題才排。
+     * 題數太少時正確率跳動極大：練 3 題錯 1 題就是 67%，會被寫成「待加強」，
+     * 但那其實什麼都沒說。門檻跟上面「最需要加強的模組」同一個，不要兩套。 */
+    const 分組 = {};
+    本.rows.forEach((l) => {
+      const o = 分組[l.topicId] || (分組[l.topicId] = { t: 0, c: 0 });
+      o.t += l.total; o.c += l.correct;
+    });
+    const 排 = Object.keys(分組).filter((id) => 分組[id].t >= 10).map((id) => {
+      const t = TOPIC_INDEX[id];
+      return { id, name: t ? t.name : id, acc: Math.round((分組[id].c / 分組[id].t) * 100), t: 分組[id].t };
+    });
+    const 優勢 = 排.filter((x) => x.acc >= 80).sort((a, b) => b.acc - a.acc).slice(0, 2);
+    const 待加強 = 排.filter((x) => x.acc < 70).sort((a, b) => a.acc - b.acc).slice(0, 2);
+    /* 練了但不到 10 題的也要交代，不然家長看到兩欄都空白會以為系統壞了 */
+    const 題數不足 = Object.keys(分組).length - 排.length;
+
+    const 名單 = (list) => list.map((x) =>
+      `<a href="play.html?t=${x.id}">${U.esc(x.name)} <b>${x.acc}%</b></a>`).join('');
+
+    /* 建議只給一句，而且必須是「下週可以做的一件事」。
+     * 列三點等於沒有重點，家長看完不會知道先做哪一個。 */
+    const 建議 = (() => {
+      if (待加強.length) return `下週先把「${U.esc(待加強[0].name)}」再練 2 到 3 組，目標拉到 8 成。這一週它只有 ${待加強[0].acc}%。`;
+      if (本.days < 2) return '下週試著練到 2 天。一次 10 題大約 5 分鐘，分兩天做比一次做完有效。';
+      if (優勢.length) return `「${U.esc(優勢[0].name)}」已經穩了，下週可以往同一艙還沒開的模組走，或者挑戰資優題。`;
+      return '保持現在的節奏，每週練 2 到 3 天，數字會自己往上走。';
+    })();
+
+    const 空 = `<div class="panel">
+      <div class="panel-head"><h3>本週學習報告</h3><span class="tag red">${期間}</span></div>
+      <div class="panel-body">
+        <div class="empty"><span class="mono">NO DATA</span>這一週（${md(週起)} 起）還沒有任何練習紀錄。${前.days ? `上週練了 ${前.days} 天、${前.total} 題。` : ''}
+          <div style="margin-top:14px"><a class="btn btn-primary btn-sm" href="grade.html?g=${pod ? pod.grade : (P.getGrade() || 1)}">現在去練一組</a></div>
+        </div>
+      </div>
+    </div>`;
+
+    U.qs('#weekReport').innerHTML = 本.rows.length ? `<div class="panel">
+      <div class="panel-head"><h3>本週學習報告</h3><span class="tag red">${期間}</span></div>
+      <div class="panel-body flush">
+        <table class="wk-table">
+          <thead><tr><th>項目</th><th>本週</th><th>上週</th><th>變化</th></tr></thead>
+          <tbody>
+            <tr><th>練習天數</th><td class="num">${本.days}<small> 天</small></td><td class="num dim">${前.days}<small> 天</small></td><td>${變化(本.days, 前.days, ' 天')}</td></tr>
+            <tr><th>完成題數</th><td class="num">${本.total}<small> 題</small></td><td class="num dim">${前.total}<small> 題</small></td><td>${變化(本.total, 前.total, ' 題')}</td></tr>
+            <tr><th>正確率</th><td class="num">${本.acc}<small>%</small></td><td class="num dim">${前.acc === null ? '—' : `${前.acc}<small>%</small>`}</td><td>${變化(本.acc, 前.acc, '%')}</td></tr>
+          </tbody>
+        </table>
+        <div class="wk-cols">
+          <div><div class="wk-k">本週優勢</div>${優勢.length ? `<div class="wk-list is-good">${名單(優勢)}</div>` : '<p class="wk-none">這一週還沒有練滿 10 題又達到 8 成的模組。</p>'}</div>
+          <div><div class="wk-k">待加強</div>${待加強.length ? `<div class="wk-list is-bad">${名單(待加強)}</div>` : '<p class="wk-none">這一週練滿 10 題的模組都在 7 成以上，沒有明顯弱項。</p>'}</div>
+        </div>
+        <p class="wk-advice"><b>下週建議</b>${建議}</p>
+        <p class="wk-note mono">統計全部學習艙，一週從星期一算起${題數不足 > 0 ? `　·　另有 ${題數不足} 個模組本週未滿 10 題，題數太少排不出高低` : ''}${上週被截掉 ? '　·　紀錄只保留最近 80 場任務，上週的已被擠掉，所以不列變化' : ''}</p>
+      </div>
+    </div>` : 空;
+  }
+  畫本週報告();
+
   /* 成績圖。先讓學生看過再送出 —— 這張是要傳給家長的，
    * 直接跳系統分享面板的話，誰也不知道圖上寫了什麼。 */
   U.qs('#shareBtn').addEventListener('click', () => {

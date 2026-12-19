@@ -1535,6 +1535,48 @@ ruby rt {
 .rl-cap { margin-top: 14px; font-size: 11px; letter-spacing: 0.08em; color: var(--txt-dim); text-align: center; }
 .rl-cap b { color: var(--red-hi); }
 
+/* ---------- 本週學習報告 ----------
+ * 真的用 <table>，不是用 grid 排出來的假表格：這一塊要讀出來給家長聽，
+ * 螢幕閱讀器需要知道「正確率」那一格對應的是「本週」還是「上週」。 */
+.wk-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.wk-table th, .wk-table td { padding: 12px 16px; text-align: right; border-bottom: 1px solid var(--line-2); }
+.wk-table thead th {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+  color: var(--txt-dim); font-weight: 600; background: var(--surf);
+}
+/* 每一列最左邊那格是項目名稱，靠左；其餘數字靠右對齊才比得出長短 */
+.wk-table th:first-child, .wk-table td:first-child { text-align: left; }
+.wk-table tbody th { font-weight: 650; color: var(--txt-hi); }
+.wk-table tbody tr:last-child th, .wk-table tbody tr:last-child td { border-bottom: 0; }
+.wk-table .num { font-family: var(--mono); font-size: 19px; font-weight: 700; color: var(--txt-hi); }
+.wk-table .num small { font-size: 11px; font-weight: 600; color: var(--txt-dim); margin-left: 1px; }
+/* 上週那欄壓暗：它是對照組，不是答案。兩欄一樣亮的話讀表要多花一次比對。 */
+.wk-table .num.dim { font-size: 15px; font-weight: 600; color: var(--txt-dim); }
+.wk-up, .wk-down, .wk-flat { font-family: var(--mono); font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; }
+.wk-up { color: #4ade80; }
+.wk-down { color: #ff8a8a; }
+.wk-flat { color: var(--txt-dim); font-weight: 500; }
+
+.wk-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 16px; border-bottom: 1px solid var(--line-2); }
+.wk-k { font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--txt-dim); margin-bottom: 8px; }
+.wk-list { display: flex; flex-direction: column; gap: 6px; }
+.wk-list a { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--txt-hi); padding: 7px 10px; border: 1px solid var(--line-2); border-radius: var(--r); }
+.wk-list a b { font-family: var(--mono); font-weight: 700; }
+.wk-list.is-good a { border-color: rgba(74, 222, 128, 0.3); background: rgba(74, 222, 128, 0.06); }
+.wk-list.is-good a b { color: #4ade80; }
+.wk-list.is-bad a { border-color: rgba(255, 138, 138, 0.3); background: rgba(255, 138, 138, 0.06); }
+.wk-list.is-bad a b { color: #ff8a8a; }
+.wk-list a:hover { border-color: var(--line); background: var(--surf); }
+.wk-none { margin: 0; font-size: 13px; line-height: 1.7; color: var(--txt-dim); }
+.wk-advice { margin: 0; padding: 16px; font-size: 14px; line-height: 1.8; color: var(--txt-hi); }
+.wk-advice b { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--red-hi); margin-bottom: 4px; }
+.wk-note { padding: 0 16px 16px; margin: 0; font-size: 11px; letter-spacing: 0.06em; line-height: 1.7; color: var(--txt-dim); }
+@media (max-width: 640px) {
+  .wk-cols { grid-template-columns: 1fr; }
+  .wk-table th, .wk-table td { padding: 10px 12px; }
+  .wk-table .num { font-size: 17px; }
+}
+
 .radar-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .radar-grid.solo { grid-template-columns: minmax(0, 520px); justify-content: center; }
 .radar-grid.solo .radar-card { padding: 22px; }
