@@ -20,8 +20,15 @@
   }
   document.title = `${topic.name} — 逗點 AI 數學未來實驗室`;
 
-  /* 低年級的兩個輔助：注音標示、視覺教具。都預設開在一二年級與初階資優，
-   * 但按鈕每個年級都看得到 —— 設定是整站共用的，藏起來就再也關不回來。 */
+  /* 低年級的兩個輔助：注音標示、視覺教具。兩個都預設開在一二年級與初階資優。
+   *
+   * 注音只給低年級，三年級以上連按鈕都不出現。原因有兩個：
+   * 一是三年級開始本來就該自己讀題，注音反而讓他盯著注音不看國字；
+   * 二是注音表只收到低年級題庫會用到的字 —— 高年級題幹有兩百多個字不在表裡，
+   * 開起來是「讀 44 頁書」這種一句話一半有注音一半沒有的樣子，比沒有還糟。
+   * 設定是整站共用的，所以這裡不是只把按鈕藏起來，是直接讓 ZY 永遠是關的：
+   * 小二打開過注音，到了小五也不會跟著一起亮。
+   * 教具鈕維持每個年級都在 —— 數線跟積木到高年級還是看得懂，沒有覆蓋率問題。 */
   const 低年級 = topic.grade ? topic.grade <= 2 : topic.band === 1;
   const pref = (key, def) => {
     let on = def;
@@ -31,7 +38,7 @@
       set(v) { on = v; try { localStorage.setItem(key, v ? '1' : '0'); } catch (e) { /* 無痕 */ } },
     };
   };
-  const ZY = pref('commaMathLab.zhuyin', 低年級);
+  const ZY = 低年級 ? pref('commaMathLab.zhuyin', true) : { on: false, set() {} };
   const ART = pref('commaMathLab.art', 低年級);
   const zy = (el) => { if (ZY.on && MathLab.zhuyin && el) MathLab.zhuyin.annotate(el); };
 
@@ -202,11 +209,10 @@
       </div>
       <div class="play-meta">
         <span>${topic.code} · ${topic.grade ? U.crewPod(topic.grade) : U.esc(topic.gradeName || '資優挑戰')} · ${U.esc(topic.name)}</span>
-        ${/* 注音／教具鈕每個年級都要在。設定是全站共用的，小一打開之後到了五年級還跟著，
-              原本只有一二年級看得到按鈕，高年級就關不掉；只在開著時顯示也不行，
-              關掉之後按鈕跟著消失就再也開不回來。 */ ''}
+        ${/* 注音鈕只在低年級出現（見檔案開頭 ZY 的說明）。教具鈕每個年級都在 ——
+              設定是全站共用的，只在開著時才顯示按鈕的話，關掉之後就再也開不回來。 */ ''}
         <span>答對 ${correctCount} 題
-          <button class="zy-toggle" id="zyBtn" type="button" aria-pressed="${ZY.on}" aria-label="開啟或關閉注音標示">注音 ${ZY.on ? 'ON' : 'OFF'}</button>
+          ${低年級 ? `<button class="zy-toggle" id="zyBtn" type="button" aria-pressed="${ZY.on}" aria-label="開啟或關閉注音標示">注音 ${ZY.on ? 'ON' : 'OFF'}</button>` : ''}
           <button class="zy-toggle" id="artBtn" type="button" aria-pressed="${ART.on}" aria-label="開啟或關閉數線、積木與圖形教具">教具 ${ART.on ? 'ON' : 'OFF'}</button>
         </span>
       </div>
@@ -267,7 +273,8 @@
       }
     };
 
-    U.qs('#zyBtn').addEventListener('click', () => {
+    const zyBtn = U.qs('#zyBtn'); // 三年級以上沒有這顆鈕
+    if (zyBtn) zyBtn.addEventListener('click', () => {
       ZY.set(!ZY.on);
       重畫();
       const back = U.qs('#zyBtn');
