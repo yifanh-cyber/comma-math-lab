@@ -233,7 +233,10 @@
 
   U.qs('#statRow').innerHTML = [
     ['TOTAL STARS', `${ov.stars}<small> / ${ov.maxStars}</small>`, '累積星數'],
-    ['ACCURACY', `${ov.accuracy}<small>%</small>`, '總正確率'],
+    /* 一題都還沒作答時印「0%」是錯的：0% 的意思是「答了一堆、全錯」，
+     * 跟「還沒開始」是兩回事。新同學第一次進來就看到滿屏的 0%，
+     * 等於開場先告訴他你什麼都不會。沒有分母就畫「—」。 */
+    ['ACCURACY', ov.attempts ? `${ov.accuracy}<small>%</small>` : '—', '總正確率'],
     ['CHIPS', String(ov.chips), '運算晶片'],
     ['STREAK', `${ov.streak}<small> 天</small>`, '連續練習'],
   ].map(([k, v, zh]) => `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div><div class="k" style="letter-spacing:0;text-transform:none">${zh}</div></div>`).join('');

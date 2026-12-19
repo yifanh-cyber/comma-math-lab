@@ -48,17 +48,34 @@
       co = ss.reduce((a, b) => a + b.correct, 0);
       scope = `${pod.code} ${pod.name}`;
     }
-    const acc = at ? Math.round((co / at) * 100) : 0;
+    /* 沒有分母就沒有正確率。印 0% 會被讀成「全錯」，
+     * 但實際上是一題都還沒作答 —— 兩種狀況的下一步完全相反。 */
+    const acc = at ? Math.round((co / at) * 100) : null;
     /* 這一頁預設只看一個學習艙。艙內還沒作答時整排會是 0，
      * 但學生可能在別的年級練了一堆題，看到「正確率 0%」會以為紀錄不見了。
      * 把別艙的題數一起寫在副標，數字才對得起來。 */
     const 別艙題數 = ov.attempts - at;
+    /* 全部學習艙的平均精熟要照模組數加權。原本把七艙的 mastery 直接平均，
+     * 可是各艙模組數不一樣（7、8、9 個都有），EX 的 9 個模組被當成
+     * 跟 L1 的 7 個一樣重 —— 只練 EX 的人，數字會被灌水約 1.3 倍。
+     * 攤平成模組清單再平均，一個模組就是一票。 */
+    const 全艙精熟 = (() => {
+      const all = CURRICULUM.reduce((a, g) => a.concat(g.topics), []);
+      if (!all.length) return 0;
+      /* 權重跟 gradeStat() 同一套：未滿 5 題打六折，沒作答算 0。
+       * 兩邊算法不一致的話，單艙頁跟全部頁會給出兜不起來的兩個數字。 */
+      const sum = all.reduce((a, t) => {
+        const s = P.topicStat(t.id);
+        return a + (s.attempts >= 5 ? s.mastery : s.attempts ? s.mastery * 0.6 : 0);
+      }, 0);
+      return Math.round(sum / all.length);
+    })();
 
     U.qs('#topStats').innerHTML = [
       ['RANK', ov.rank.name, `XP ${ov.xp}`],
       ['STARS', gst ? `${gst.stars}<small> / ${gst.maxStars}</small>` : `${ov.stars}<small> / ${ov.maxStars}</small>`, `${scope}星數`],
-      ['ACCURACY', `${acc}<small>%</small>`, `作答 ${at} 題${pod && 別艙題數 > 0 ? `（其他艙另有 ${別艙題數} 題）` : ''}`],
-      ['MASTERY', `${gst ? gst.mastery : Math.round(CURRICULUM.reduce((a, g) => a + P.gradeStat(g.grade).mastery, 0) / CURRICULUM.length)}<small>%</small>`, '平均精熟'],
+      ['ACCURACY', acc === null ? '—' : `${acc}<small>%</small>`, `作答 ${at} 題${pod && 別艙題數 > 0 ? `（其他艙另有 ${別艙題數} 題）` : ''}`],
+      ['MASTERY', `${gst ? gst.mastery : 全艙精熟}<small>%</small>`, '平均精熟'],
       ['STREAK', `${ov.streak}<small> 天</small>`, '連續練習'],
     ].map(([k, v, zh]) =>
       `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div>
@@ -89,12 +106,21 @@
 
     /* 弱項排序 */
     const ids = pod ? pod.topics.map((t) => t.id) : Object.keys(TOPIC_INDEX);
-    const ranked = ids.map((id) => {
-      const s = P.topicStat(id);
-      const t = TOPIC_INDEX[id];
-      return { id, t, s, score: s.attempts === 0 ? -1 : s.mastery };
-    });
-    const played = ranked.filter((x) => x.s.attempts > 0).sort((a, b) => a.s.mastery - b.s.mastery).slice(0, 10);
+    const ranked = ids.map((id) => ({ id, t: TOPIC_INDEX[id], s: P.topicStat(id) }));
+    const 門檻 = 10;
+    /* 上榜要有證據，兩道關卡缺一不可。
+     * 一、至少 10 題。精熟度是 EWMA（權重 0.22），答錯第一題就掉到 0、
+     *     答對一題也才 22 —— 題數還是個位數時，這個數字幾乎只反映最後一兩題的
+     *     手氣。拿它排名，榜首會變成「點進去錯一題就離開」的模組，
+     *     真正練了三十題卡在 50% 的那個反而被擠出前十。
+     * 二、全對的要排除。全對還掛在「待加強」底下，學生只會以為自己哪裡做錯了。
+     *     光靠精熟度擋不住：連對 10 題的 EWMA 也才 91%，照樣排得進榜。 */
+    const played = ranked
+      .filter((x) => x.s.attempts >= 門檻 && x.s.correct < x.s.attempts)
+      .sort((a, b) => a.s.mastery - b.s.mastery).slice(0, 10);
+    /* 被兩道關卡擋下來的要各自講清楚，否則榜單空白會被讀成「紀錄不見了」 */
+    const 題數不足 = ranked.filter((x) => x.s.attempts > 0 && x.s.attempts < 門檻).length;
+    const 全對數 = ranked.filter((x) => x.s.attempts >= 門檻 && x.s.correct === x.s.attempts).length;
     const inScope = (id) => !pod || ids.includes(id);
     /* 空狀態只說「還沒有作答紀錄」會誤導：資料可能只是在別的艙。
      * 有別艙紀錄就要講出來，並給一個切到全部學習艙的入口，
@@ -109,10 +135,19 @@
             <div class="meter"><span style="width:${x.s.mastery}%"></span></div>
             <span class="pct">${x.s.mastery}%</span>
           </div>`).join('')}</div>
-        <p class="mono muted" style="font-size:11px;letter-spacing:.1em;margin:16px 0 0">點模組名稱可直接開始練習</p>`
-      : `<div class="empty"><span class="mono">NO DATA</span>${pod ? `${pod.code} ${pod.name}還沒有作答紀錄，先完成一組任務。` : '還沒有作答紀錄，先去任一個學習艙完成一組任務。'}
-         <div style="margin-top:14px"><a class="btn btn-primary btn-sm" href="grade.html?g=${pod ? pod.grade : 1}">前往 ${pod ? pod.code + ' ' + pod.name : 'L1 啟航艙'}</a></div>
-         ${別艙有紀錄 ? `<p class="mono" style="font-size:11px;margin:14px 0 0">其他學習艙有紀錄。</p>${看全部}` : ''}</div>`;
+        <p class="mono muted" style="font-size:11px;letter-spacing:.1em;margin:16px 0 0">點模組名稱可直接開始練習${題數不足 > 0 ? `　·　另有 ${題數不足} 個模組未滿 ${門檻} 題，還排不出名次` : ''}</p>`
+      /* 榜單空白有三種原因，講錯一種就等於叫學生做錯事：
+       * 全對的那種要叫他往前走，題數不足的要叫他多練幾題，
+       * 真的沒紀錄的才是「先完成一組任務」。 */
+      : 全對數 > 0 && 題數不足 === 0
+        ? `<div class="empty"><span class="mono">ALL CLEAR</span>${pod ? `${pod.code} ${pod.name}` : '目前'}練滿 ${門檻} 題的模組全部都是滿分，沒有待加強的項目。
+           <div style="margin-top:14px"><a class="btn btn-primary btn-sm" href="grade.html?g=${pod ? pod.grade : 1}">挑新的模組</a></div></div>`
+        : 題數不足 > 0
+          ? `<div class="empty"><span class="mono">NOT ENOUGH</span>有 ${題數不足} 個模組練過，但都還沒滿 ${門檻} 題 —— 題數太少時精熟度只反映最後一兩題的手氣，排出來的名次沒有參考價值。每個模組再多做幾題就會出現。
+             <div style="margin-top:14px"><a class="btn btn-primary btn-sm" href="grade.html?g=${pod ? pod.grade : 1}">繼續練習</a></div></div>`
+          : `<div class="empty"><span class="mono">NO DATA</span>${pod ? `${pod.code} ${pod.name}還沒有作答紀錄，先完成一組任務。` : '還沒有作答紀錄，先去任一個學習艙完成一組任務。'}
+             <div style="margin-top:14px"><a class="btn btn-primary btn-sm" href="grade.html?g=${pod ? pod.grade : 1}">前往 ${pod ? pod.code + ' ' + pod.name : 'L1 啟航艙'}</a></div>
+             ${別艙有紀錄 ? `<p class="mono" style="font-size:11px;margin:14px 0 0">其他學習艙有紀錄。</p>${看全部}` : ''}</div>`;
 
     /* 最近紀錄 */
     const log = P.log.filter((l) => inScope(l.topicId));
