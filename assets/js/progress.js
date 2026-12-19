@@ -69,6 +69,10 @@
     chips: 0,
     /* 收藏品 id、補簽卡張數。晶片本來只會累積沒有用途，這兩個是它的出口。 */
     owned: [],
+    /* id → 收藏那天的日期字串。標本卡上要寫「2026-12-19 收藏」——
+     * 博物館的標籤都有採集日期，少了這行那排標本就只是一堆圖。
+     * 舊存檔沒有這個欄位，查不到就不印日期，不要補一個假的。 */
+    ownedAt: {},
     makeup: 0,
     topics: {},
     wrong: [],
@@ -115,6 +119,12 @@
     s.makeup = Math.min(5, num(o.makeup, 0));
     /* 收藏品只收認得的 id，舊版改名或被塞假 id 的話，收藏頁會畫出空白格子 */
     s.owned = [...new Set(arr(o.owned).filter((x) => typeof x === 'string' && COLLECT.some((c) => c.id === x)))];
+    /* 收藏日期只留「真的收藏了的那幾件」，而且必須是 YYYY-MM-DD。
+     * 不檢查格式的話，存檔被塞一段字串就會直接印在標本卡的標籤上。 */
+    s.ownedAt = {};
+    Object.entries(obj(o.ownedAt)).forEach(([k, v]) => {
+      if (s.owned.includes(k) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) s.ownedAt[k] = v;
+    });
     /* 紀錄只檢查「是物件」還不夠：能力分析頁拿 stars 去畫星星、拿 correct/total 畫長條，
      * 存檔裡被塞 stars=99 或 total=0 的話，後半頁的圖表就整片畫不出來。
      * 在這裡夾好範圍，畫面端就不必每一處都再防一次。 */
@@ -386,7 +396,7 @@
     RANKS.forEach((r, i) => { if (s.xp >= r.min) { rank = r; next = RANKS[i + 1] || null; } });
     return {
       xp: s.xp, chips: s.chips, stars, maxStars, attempts, correct,
-      owned: s.owned.slice(), makeup: s.makeup,
+      owned: s.owned.slice(), ownedAt: Object.assign({}, s.ownedAt), makeup: s.makeup,
       /* 補過還沒練 —— 標本艙要靠它分辨「真的沒斷點」跟「補過了，先去練一場」 */
       justFixed: !!s.streak.fixed,
       accuracy: attempts ? Math.round((correct / attempts) * 100) : 0,
@@ -454,6 +464,7 @@
     if (s.chips < item.cost) return { ok: false, why: `還差 ${item.cost - s.chips} 片晶片` };
     s.chips -= item.cost;
     s.owned.push(id);
+    s.ownedAt[id] = today();
     save();
     return { ok: true, item };
   }

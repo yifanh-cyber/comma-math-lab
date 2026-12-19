@@ -102,6 +102,17 @@
     'c-terra': '密封的生態瓶只要有光就能自己循環，不用再加水。',
   };
 
+  /* 這件東西真的存在，還是編出來的？
+   * 十六件裡有五件是科幻設定（曲速核心、星海水母、星語花、星砂守宮、重力環），
+   * 其餘十一件都查得到實物或實驗。不標的話孩子會把「曲速引擎」跟
+   * 「土星環是冰塊」記成同一種知識 —— 那就不是在學科學了。
+   * 上面那句 FACT 本身一律是真的事實：科幻件的事實講的是它背後那條真科學
+   * （曲速核心配光速、星海水母配地球水母），所以標示是在講「標本」不是講「那句話」。 */
+  const 科幻 = ['c-core', 'c-jelly', 'c-flower', 'c-gecko', 'c-gring'];
+  const kindTag = (id) => (科幻.includes(id)
+    ? '<span class="col-kind is-fic" title="這件標本是科幻設定">科幻想像</span>'
+    : '<span class="col-kind is-real" title="這件標本有真實的實物或實驗">真實科學</span>');
+
   function render() {
     const ov = P.overall();
     const owned = ov.owned;
@@ -122,9 +133,15 @@
       ${/* 規則要在按鈕旁邊講完，不要等學生按了才發現補不了。
            三條限制都寫出來：補哪一天、空兩天就來不及、補完還要自己練一場。
            最後兩條以前只寫在紅字裡，而紅字只有「正好有斷點」時才出現 ——
-           也就是最需要先知道的人反而看不到。 */ ''}
-      <p class="col-say">連續練習斷掉就要從 1 重新算。<b>補簽卡只能補「昨天漏掉的那一天」</b>，空兩天就接不回來了。</p>
-      <p class="col-say">補完要<b>今天真的練一場</b>才算接上；還沒練之前不能再補第二張。</p>
+           也就是最需要先知道的人反而看不到。
+
+           現在收進 <details>：規則還是在同一個地方，但預設只佔一行。
+           真的有斷點時（fix）才自動展開 —— 那時候他一定要讀完才知道能不能補。 */ ''}
+      <details class="col-rules"${fix ? ' open' : ''}>
+        <summary>補簽卡怎麼用？（三個限制）</summary>
+        <p class="col-say">連續練習斷掉就要從 1 重新算。<b>補簽卡只能補「昨天漏掉的那一天」</b>，空兩天就接不回來了。</p>
+        <p class="col-say">補完要<b>今天真的練一場</b>才算接上；還沒練之前不能再補第二張。</p>
+      </details>
       <div class="col-shield">
         <div>
           <div class="cs-num num">${ov.makeup}<small> / ${P.MAKEUP.max} 張</small></div>
@@ -185,6 +202,10 @@
         </div>
         <h3 class="col-name">${U.esc(c.name)}</h3>
         <p class="col-desc">${U.esc(c.zh)}</p>
+        ${/* 真實／科幻的標示每張卡都有，不等解鎖 —— 它是看圖時就該知道的事。
+             收藏日期只有換到的那幾張才有，而且舊存檔沒記到的就不印。 */ ''}
+        <div class="col-tagrow">${kindTag(c.id)}${有 && ov.ownedAt[c.id]
+          ? `<span class="col-date mono">${ov.ownedAt[c.id]} 收藏</span>` : ''}</div>
         ${有 ? `<p class="col-fact">${U.esc(FACT[c.id] || '')}</p>` : ''}
         <div class="col-foot">
           <span class="col-gauge">${chipIcon}<span class="cg-k">${有 ? '已解鎖' : '解鎖進度'}</span>

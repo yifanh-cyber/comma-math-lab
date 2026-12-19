@@ -43,8 +43,6 @@
 
   <div class="stat-row stat-row-4" id="colStats"></div>
 
-  <section class="card bracket" id="streakCard" style="margin-top:22px;padding:20px"></section>
-
   <section style="margin-top:26px">
     <div class="col-head">
       <div>
@@ -59,6 +57,11 @@
     </div>
     <div class="col-grid" id="colGrid"></div>
   </section>
+
+  <!-- 補簽卡擺在標本清單後面。它本來在最上面，整整一屏都還沒看到任何一件標本 ——
+       但這裡是「標本艙」，孩子進來是要看標本的，補簽卡是順便才處理的事。
+       規則三行收進 <details>，要用的時候才展開。 -->
+  <section class="card bracket card-tight" id="streakCard" style="margin-top:26px"></section>
 </main>
 
 <footer class="foot" id="foot"></footer>
