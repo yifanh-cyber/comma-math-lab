@@ -404,6 +404,14 @@ hr.rule {
 .orbit-map:has(.pod:focus-visible) .pod-arm, .orbit-map:has(.pod:focus-visible) .pod {
   animation-play-state: paused;
 }
+/* 捲出畫面就全部停掉（class 由 page-home.js 的 IntersectionObserver 掛上）。
+ * 這張圖一共 15 個無限迴圈的 transform 動畫，捲到看不見時仍然每一幀都在算。
+ * paused 不是 none：捲回來時會從停住的角度接著轉，不會跳回起點。 */
+.orbit-map.off-screen .ring-dash, .orbit-map.off-screen .ring-out,
+.orbit-map.off-screen .orbit-core, .orbit-map.off-screen .orbit-spark,
+.orbit-map.off-screen .pod-arm, .orbit-map.off-screen .pod {
+  animation-play-state: paused;
+}
 /* 名牌一律掛在機身下面。艙體會繞，上下沒有固定的「朝核心那側」可言，
  * 統一向下才不會轉到一半名牌突然換邊。
  * 容器 960 高容得下：最下面那艙中心在 y=820，+61 半機身 +7 間距 +30 名牌 = 918。 */
@@ -778,7 +786,7 @@ hr.rule {
 .share-act { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .share-act .mono { font-size: 10.5px; letter-spacing: 0.06em; color: var(--txt-dim); line-height: 1.6; }
 
-/* ===== 視覺教具（數線、積木圖） ===== */
+/* ===== 視覺教具（數線、積木圖、平面圖形） ===== */
 .art-box {
   margin: 14px 0 18px; padding: 10px 12px;
   background: rgba(111, 227, 255, 0.04);
@@ -789,6 +797,17 @@ hr.rule {
 .art-svg { display: block; width: 100%; height: auto; }
 /* 積木圖不要被拉寬：方塊變成長方形就看不出「一個一個」 */
 .art-blocks { width: auto; max-width: 100%; margin: 0 auto; }
+/* 圖形教具。每個圖是一個固定尺寸的 svg（尺寸由 visual.js 寫在 style 上），
+ * 這一層只負責並排、置中、排不下就折行 —— 手機上四個會變成兩行兩個，
+ * 不必橫捲，而且圖下面的名字是一般文字，字級不會跟著縮。 */
+.art-shape { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 10px 20px; }
+.art-shape .sh-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.art-shape .sh-cell svg { display: block; }
+.art-shape .sh-cell i {
+  font-style: normal; font-size: 14px; font-weight: 700; color: var(--txt-hi);
+  /* 注音打開時 ruby 會把這一行撐高，line-height 留足，名字才不會貼到上面的圖 */
+  line-height: 1.9;
+}
 
 /* 題目列：朗讀鈕貼在題目右邊 */
 .q-prompt-row { display: flex; align-items: flex-start; gap: 12px; }

@@ -278,10 +278,19 @@
         <span class="wt2">正在接入地球軌道學習站⋯</span>
         <div class="warp-bar"><i></i></div>
       </div>
-      <button class="warp-skip" type="button" aria-label="跳過進站動畫">SKIP ▸</button>`;
+      <button class="warp-skip" type="button" aria-label="跳過進站動畫，也可以按 Esc" title="跳過（Esc）">SKIP ▸</button>`;
     document.body.appendChild(el);
     if (global.MathLab.sfx) global.MathLab.sfx.play('warp');
-    const close = () => { el.remove(); };
+    /* Esc 要能跳。滿版遮罩蓋在畫面上時，Esc 是多數人的第一反應，
+     * 按了沒反應就只能瞪著它跑完 —— 而這頁的 SKIP 鈕在手機上還得先找。
+     *
+     * 監聽掛在 document 而不是 el：遮罩沒有自動聚焦（刻意不搶，
+     * 搶了反而會把原本的焦點弄丟），鍵盤事件根本不會經過它。
+     * close 時一定要解掉，否則每重播一次就多留一個監聽器，
+     * 而且 el 已經移除，之後按 Esc 等於在對一個不存在的東西做事。 */
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    const close = () => { document.removeEventListener('keydown', esc); el.remove(); };
+    document.addEventListener('keydown', esc);
     el.querySelector('.warp-skip').addEventListener('click', close);
     el.addEventListener('animationend', (e) => { if (e.animationName === 'warpOut') close(); });
     /* 2.3 秒就讓路：進站動畫再漂亮，擋在選太空人前面久了就只是等待 */

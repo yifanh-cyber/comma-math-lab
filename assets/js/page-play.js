@@ -207,7 +207,7 @@
               關掉之後按鈕跟著消失就再也開不回來。 */ ''}
         <span>答對 ${correctCount} 題
           <button class="zy-toggle" id="zyBtn" type="button" aria-pressed="${ZY.on}" aria-label="開啟或關閉注音標示">注音 ${ZY.on ? 'ON' : 'OFF'}</button>
-          <button class="zy-toggle" id="artBtn" type="button" aria-pressed="${ART.on}" aria-label="開啟或關閉數線與積木教具">教具 ${ART.on ? 'ON' : 'OFF'}</button>
+          <button class="zy-toggle" id="artBtn" type="button" aria-pressed="${ART.on}" aria-label="開啟或關閉數線、積木與圖形教具">教具 ${ART.on ? 'ON' : 'OFF'}</button>
         </span>
       </div>
 
@@ -240,8 +240,12 @@
         </div>
       </div>`;
 
-    /* 注音只標題目與文字區，不要標進 SVG 教具：ruby 標籤塞進 <text> 會整塊消失 */
+    /* 注音只標題目與文字區，不要標進 SVG 教具：ruby 標籤塞進 <text> 會整塊消失。
+     * 圖形教具的名字是例外 —— 它是圖外面的一般 HTML 文字，所以標得上去。
+     * 而且非標不可：整件事的前提就是「這個孩子還讀不出三角形三個字」，
+     * 圖下面擺一個他讀不出來的詞，等於把問題原封不動搬了個位置。 */
     zy(U.qs('.q-prompt'));
+    U.qsa('.art-shape .sh-cell i').forEach(zy);
 
     const 重畫 = () => {
       /* 切注音／教具一定要重畫整題（ruby 無法原地還原），
@@ -566,6 +570,16 @@
     if (e.key === 'Enter') {
       /* 焦點已經在按鈕上時，瀏覽器自己會觸發 click，這裡再補一次會變兩次 */
       if (el && (el.tagName === 'BUTTON' || el.tagName === 'A')) return;
+      /* 分數題有兩格。在分子按 Enter 的直覺是「換下一格」，但這裡會直接送出 ——
+       * 分母還空著，於是變成答錯，而且學生不會知道自己是被鍵盤坑的。
+       * 分子填好、分母還沒填時，Enter 改成跳到分母；兩格都有字才送出。
+       * 不無條件跳，否則在分母按 Enter 想送出的人會被彈回分子。 */
+      const nn = U.qs('#ansN'), dd = U.qs('#ansD');
+      if (el === nn && dd && nn.value.trim() && !dd.value.trim()) {
+        e.preventDefault();
+        dd.focus();
+        return;
+      }
       const nextBtn = U.qs('#nextBtn');
       if (nextBtn) { e.preventDefault(); nextBtn.click(); }
       else if (U.qs('#submitBtn')) { e.preventDefault(); submit(); }

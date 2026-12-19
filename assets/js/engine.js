@@ -451,6 +451,9 @@
         return mcQ('下面哪一個圖形<b>沒有角</b>？', opts, opts.indexOf(ans), {
           hint: '想想看哪個圖形摸起來滑滑的、沒有尖尖的地方。',
           solution: '圓形的邊是彎的，沒有尖尖的角。',
+          /* 題幹寫「下面哪一個圖形」，那就真的要有圖。順序跟選項一樣，
+           * 圖與名字對得起來，他才知道自己要點的是哪一個。 */
+          art: { kind: 'shape', list: opts, label: true },
         });
       }
       /* 只有「邊/角 × 3 種圖形」再加一題「誰沒有角」的話，整個模組的題幹只有 7 種，
@@ -462,6 +465,7 @@
         return mcQ('下面哪一個圖形的<b>4 條邊一樣長</b>？', opts, opts.indexOf('正方形'), {
           hint: '正方形的四條邊長得一模一樣，長方形是長長扁扁的。',
           solution: '正方形的 4 條邊一樣長。',
+          art: { kind: 'shape', list: opts, label: true },
         });
       }
       if (lv >= 2 && Math.random() < 0.3) {
@@ -469,6 +473,7 @@
         return mcQ('下面哪一個圖形有 <b>3 條邊</b>？', opts, opts.indexOf('三角形'), {
           hint: '「三」角形的名字裡就藏著答案。',
           solution: '三角形有 3 條邊、3 個角。',
+          art: { kind: 'shape', list: opts, label: true },
         });
       }
       if (lv >= 3 && Math.random() < 0.4) {
@@ -480,6 +485,9 @@
             unit: askEdge ? '條' : '個',
             hint: `1 個${t.n}有 ${askEdge ? t.edge : t.corner} ${askEdge ? '條邊' : '個角'}，有 ${k} 個就數 ${k} 次。`,
             solution: `${askEdge ? t.edge : t.corner} × ${k} = ${k * (askEdge ? t.edge : t.corner)}`,
+            /* k 個就畫 k 個。這題本來就是乘法的前身「同樣的數加幾次」，
+             * 看得到三個三角形排在一起，才數得出來。 */
+            art: { kind: 'shape', list: Array(k).fill(t.n), dots: !askEdge },
           });
       }
       /* 邊的量詞是「條」不是「個」 */
@@ -487,6 +495,9 @@
         span: 3, min: 1,
         hint: '數數看圖形的邊線（或尖角）。',
         solution: `${s.n}有 ${s.edge} 條邊、${s.corner} 個角。`,
+        /* 提示寫「數數看圖形的邊線」—— 以前畫面上根本沒有圖形可以數。
+         * 問角的時候才點紅點，問邊的時候點了會把視線拉到角上。 */
+        art: { kind: 'shape', list: [s.n], dots: !askEdge },
       });
     },
 
@@ -920,6 +931,7 @@
           span: 3, min: 3,
           hint: '圖形的名字裡就藏著答案。',
           solution: `${s.n}有 ${s.e} 條邊。`,
+          art: { kind: 'shape', list: [s.n] },
         });
       }
       if (mode === 2) {
@@ -927,6 +939,8 @@
           span: 3, min: 3,
           hint: '多邊形的頂點數和邊數一樣多。',
           solution: `${s.n}有 ${s.e} 個頂點，和邊數一樣多。`,
+          /* 「頂點」是這個單元的新詞。把點標出來，這個詞指的是哪裡就不必用講的。 */
+          art: { kind: 'shape', list: [s.n], dots: true },
         });
       }
       if (mode === 3) {
@@ -942,6 +956,8 @@
       return numQ(`${大.n}比${小.n}多幾條邊？`, 大.e - 小.e, {
         unit: '條', hint: '先數出兩個圖形各有幾條邊，再相減。',
         solution: `${大.e} − ${小.e} = ${大.e - 小.e}`,
+        /* 兩個並排，順序跟題幹一樣（大的在左）。標上名字，才知道哪個是哪個。 */
+        art: { kind: 'shape', list: [大.n, 小.n], label: true },
       });
     },
   };

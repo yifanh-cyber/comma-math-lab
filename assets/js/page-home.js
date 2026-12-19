@@ -86,6 +86,33 @@
     if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); location.href = `grade.html?g=${g.dataset.grade}`; }
   });
 
+  /* 停泊圖捲出畫面就把動畫停掉。
+   *
+   * 這張圖同時在跑十幾個 CSS 動畫：兩圈虛線環、三顆沿軌道跑的光點、
+   * 核心的呼吸、七組公轉支點各配一個反轉抵銷 —— 合計 15 個無限迴圈的
+   * transform。瀏覽器不會因為它捲到畫面外就自己停，每一幀照樣重算、
+   * 照樣合成。首頁往下還有太空人、每日任務、課程表，學生停在下面看的時間
+   * 其實比看停泊圖還久，那段時間整張圖是在空轉。
+   *
+   * 代價是看不到的時候風扇照轉、手機電池照掉；在教室那批舊 Chromebook 上
+   * 更直接 —— 往下捲會卡。用 IntersectionObserver 在離屏時加一個 class，
+   * CSS 那邊只是把 animation-play-state 設成 paused：
+   * 暫停不是重設，捲回來時環會從剛才停住的角度接著轉，看不出斷過。
+   *
+   * 沒有 IntersectionObserver 的瀏覽器就維持原本一直轉的行為，不做降級處理 ——
+   * 這是省電最佳化，不是功能。 */
+  const map = fac.querySelector('.orbit-map');
+  if (map && 'IntersectionObserver' in window) {
+    /* rootMargin 用預設的 0：量過首頁最底部時停泊圖的下緣只在視窗上方 21px，
+     * 放一圈 120px 的緩衝會讓它在整個下半頁都判定成「還看得到」，
+     * 等於這個最佳化在最需要的地方失效。
+     * 邊緣來回切 class 不會有視覺跳動（paused 與 running 在剛好露出一條邊時
+     * 看起來一樣），所以不需要遲滯。 */
+    new IntersectionObserver((rows) => {
+      rows.forEach((r) => map.classList.toggle('off-screen', !r.isIntersecting));
+    }).observe(map);
+  }
+
   /* ---- 選擇你的太空人 ---- */
   const myGrade = P.getGrade();
 
