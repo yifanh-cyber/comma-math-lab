@@ -672,6 +672,10 @@ hr.rule {
 
 /* 今日任務 / 側欄 */
 .split { display: grid; grid-template-columns: 1fr 340px; gap: 28px; align-items: start; }
+/* 兩邊一樣重的時候用這個。.split 本體是「主內容＋340px 側欄」，
+ * 拿來排「會做的／不會做的」會讓右邊那欄每一句都多折一行，
+ * 看起來像右邊比較不重要 —— 但那欄才是要澄清的重點。 */
+.split.even { grid-template-columns: 1fr 1fr; }
 .panel {
   border: 1px solid var(--line); border-radius: var(--r);
   background: rgba(8, 11, 24, 0.6);
@@ -1535,6 +1539,14 @@ ruby rt {
 .rl-cap { margin-top: 14px; font-size: 11px; letter-spacing: 0.08em; color: var(--txt-dim); text-align: center; }
 .rl-cap b { color: var(--red-hi); }
 
+/* 「這裡的 AI 指的是什麼」兩欄清單。每一項的 <b> 是小標，獨立成一行，
+ * 家長掃過去只讀粗體那四個小標就能知道大概，要細節再讀下面那句。 */
+.ai-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.ai-list li { font-size: 13.5px; line-height: 1.85; color: var(--txt-dim); padding-left: 22px; position: relative; }
+.ai-list li b { display: block; font-size: 14.5px; font-weight: 700; color: var(--txt-hi); margin-bottom: 1px; }
+.ai-list li::before { content: '✓'; position: absolute; left: 0; top: 0; font-size: 14px; font-weight: 700; color: #4ade80; }
+.ai-list.is-no li::before { content: '✕'; color: #ff8a8a; }
+
 /* ---------- 本週學習報告 ----------
  * 真的用 <table>，不是用 grid 排出來的假表格：這一塊要讀出來給家長聽，
  * 螢幕閱讀器需要知道「正確率」那一格對應的是「本週」還是「上週」。 */
@@ -1693,7 +1705,9 @@ ruby rt {
 /* ---------- 響應式 ---------- */
 @media (max-width: 960px) {
   .hero-grid { grid-template-columns: 1fr; gap: 28px; }
-  .split { grid-template-columns: 1fr; }
+  /* .even 也要寫出來：它是 .split.even（兩個 class），權重比單獨的 .split 高，
+   * 只寫 .split 的話窄螢幕上 even 版還是會硬排成兩欄，640px 時每欄只剩 272px。 */
+  .split, .split.even { grid-template-columns: 1fr; }
   .module-grid { grid-template-columns: repeat(2, 1fr); }
   .crew-grid { grid-template-columns: repeat(3, 1fr); }
   .feature-grid { grid-template-columns: repeat(2, 1fr); }

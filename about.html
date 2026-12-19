@@ -39,7 +39,7 @@
           <h1 class="page-title">這座實驗室怎麼運作</h1>
           <p class="lede">
             逗點 AI 數學未來實驗室把國小一到六年級的數學課綱，拆成 6 個學習艙、49 個任務模組，再加一座銜接私中的菁英艙 9 個模組，合計 58 個。
-            所有題目在你按下開始的那一刻才由演算法生成，所以每一次練習的數字都不一樣。
+            所有題目在你按下開始的那一刻才由演算法生成，每個模組都能變出大量不同的題型與數字組合。
           </p>
         </div>
         <figure class="keyvis">
@@ -55,7 +55,7 @@
         <div class="feature">
           <div class="fi">01</div>
           <h4>即時生成</h4>
-          <p>每個模組都有專屬的出題規則，依難度 LV.1–3 遞增取數，無限題量、無法背答案。</p>
+          <p>每個模組都有專屬的出題規則，依難度 LV.1–3 遞增取數，題型與數字大量變化，無法背答案。</p>
         </div>
         <div class="feature">
           <div class="fi">02</div>
@@ -88,6 +88,41 @@
         <p class="lede">答對一題 +10 XP，全對 +60 XP，升星 +40 XP，完成每日任務 +30 XP。</p></div>
       </div>
       <div class="panel"><div class="panel-body flush" id="rankList"></div></div>
+    </section>
+
+    <!-- 課程叫「AI 數學未來實驗室」，網站上又有「AI 推薦下一個模組」的按鈕，
+         家長很容易以為裡面有一個會對話、會看懂孩子哪裡不懂的生成式 AI 家教。
+         事實上這裡全部是寫死的規則：取數、加權、排序。先把話講清楚比較好 ——
+         家長發現名實不符的那一刻，連真正做得到的那幾件事也會一起不被相信。 -->
+    <section>
+      <div class="sec-head">
+        <div><p class="eyebrow">WHAT THE AI DOES / 名詞說明</p><h2 class="sec-title">這裡的「AI」指的是什麼</h2>
+        <p class="lede lede-wide">課程名稱裡有 AI，但不是會對話的 AI 家教。以下是它實際做與不做的事。</p></div>
+      </div>
+      <div class="split even">
+        <div class="panel">
+          <div class="panel-head"><h3>它會做的</h3><span class="tag red">YES</span></div>
+          <div class="panel-body">
+            <ul class="ai-list">
+              <li><b>規則式出題</b>每個模組有自己的出題程式，依 LV.1–3 抽數字與題型，在你的瀏覽器裡算出來。</li>
+              <li><b>近期加權精熟度</b>用 EWMA 計算，最近幾題的影響最大，三個月前的舊成績不會一直撐著數字。</li>
+              <li><b>弱項排序與推薦</b>依精熟度、練過沒有、多久沒碰排序，就是「AI 推薦」那顆按鈕在做的事。</li>
+              <li><b>答錯後的補救流程</b>提示重答 → 圖解 → 同觀念變化題。流程是固定的，不是臨場判斷。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>它不會做的</h3><span class="tag">NO</span></div>
+          <div class="panel-body">
+            <ul class="ai-list is-no">
+              <li><b>不會用生成式 AI 寫題目</b>題目來自寫好的出題規則，不是語言模型臨時產生的。</li>
+              <li><b>不會看懂孩子的錯誤原因</b>系統只知道答案對不對，不知道他是觀念錯還是計算錯。</li>
+              <li><b>不會跟孩子對話</b>沒有聊天框，不能問「這題為什麼這樣算」。</li>
+              <li><b>不會把資料送到任何地方</b>作答紀錄只存在這台裝置的瀏覽器，沒有帳號、沒有伺服器。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section>
