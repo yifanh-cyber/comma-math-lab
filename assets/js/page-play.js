@@ -103,6 +103,50 @@
   let rescue = null;    // 目前正在作答的變化題；null 代表在答原題
   let 晶片數 = 0;        // 實際賺到的片數，上限是答對題數
 
+  /* ---------- 太空人陪伴 ----------
+   * 首頁選了太空人，然後整個答題過程他就消失了 —— 選角色變成只是選年級。
+   * 這裡讓同一個太空人固定待在題目上方，每答完一題換一句話。
+   *
+   * 刻意只有一行字加一張小立繪，沒有大動畫：答題頁上會動的東西越多，
+   * 孩子的眼睛就越不在題目上。只有三個里程碑會閃一下（連擊、完成、破紀錄），
+   * 其餘都只是換字，連位置都不動 —— 版面跳一下比不閃更干擾。
+   *
+   * 這一行不上注音。注音表只收低年級題庫用得到的字，「晶片」「連擊」「紀錄」
+   * 多半不在裡面，標起來會變成一句話一半有注音一半沒有，比完全不標還糟。
+   * 所以台詞一律挑低年級讀得出來的字，不靠注音撐。
+   *
+   * 每一句都壓在 15 個字以內：360px 的手機扣掉立繪和留白只剩約 15 個字的寬度，
+   * 超過就折成兩行，而這一條的高度是固定的 —— 折行會把題目卡往下推一下。 */
+  const 太空人 = topic.grade || P.getGrade() || 7;
+  /* 連續「第一次就答對」的題數。看了提示第二次才對的不算 ——
+   * 連擊要代表的是「這一段他是真的會」，不然每題都靠提示也能一路連擊。 */
+  let 連對 = 0;
+  const 開場白 = '任務開始，我在旁邊陪你一起算。';
+  let 台詞 = 開場白;
+
+  function buddyHTML() {
+    return `<div class="buddy" id="buddy">
+      <img class="buddy-art" src="assets/img/crew-${U.crewFile(太空人)}.webp"
+        width="48" height="57" alt="" aria-hidden="true" decoding="async">
+      ${/* aria-live 用 polite：答對答錯的正式判定在 #verdictSlot（assertive），
+            太空人只是陪襯，兩個都搶著唸的話螢幕閱讀器會先報陪襯那句。 */ ''}
+      <p class="buddy-say" id="buddySay" aria-live="polite">${U.esc(台詞)}</p>
+    </div>`;
+  }
+
+  /** 換一句台詞。hit 為真時閃一下，只留給里程碑。 */
+  function 說(text, hit) {
+    台詞 = text;
+    const el = U.qs('#buddy');
+    if (!el) return;
+    U.qs('#buddySay').textContent = text;
+    /* 先移除再加：同一個 class 連加兩次不會重播動畫，
+     * 連擊 3 題之後再連擊 6 題就不會閃了。讀一次 offsetWidth 強制重排，
+     * 瀏覽器才會把「移除」和「加回」當成兩次狀態變化。 */
+    el.classList.remove('hit');
+    if (hit) { void el.offsetWidth; el.classList.add('hit'); }
+  }
+
   /* 分頁被切走／切回來時搬動單題碼錶的起點。
    * 這裡只動「單題秒數」，不動限時挑戰的總碼錶（startedAt）——
    * 總碼錶暫停的話，切一下分頁就能無限延長挑戰時間，個人最佳就不用比了。 */
@@ -260,6 +304,8 @@
           <button class="zy-toggle" id="artBtn" type="button" aria-pressed="${ART.on}" aria-label="開啟或關閉數線、積木與圖形教具">教具 ${ART.on ? 'ON' : 'OFF'}</button>
         </span>
       </div>
+
+      ${buddyHTML()}
 
       <div class="q-card">
         <div class="q-head">
@@ -491,6 +537,7 @@
       answered = true;
       鎖住作答(q, ok);
       if (ok) 晶片數 += 1;
+      說(ok ? '補回一片晶片，你抓到了！' : '這題先放著，之後再一起練。', ok);
       U.qs('#verdictSlot').innerHTML = `
         <div class="verdict ${ok ? 'ok' : 'ng'}">
           <div class="vhead"><span class="badge">${ok ? 'PASS' : 'KEEP'}</span>${ok ? '這次自己答對了' : '這個觀念再練一下'}</div>
@@ -511,6 +558,8 @@
        * 選過的選項要清掉：留著的話他只會再按一次同一顆。 */
       selected = null;
       U.qsa('.choice').forEach((b) => { b.classList.remove('sel'); b.setAttribute('aria-pressed', 'false'); });
+      連對 = 0;
+      說('別急，我們換個方法試試看！');
       hintShown = true;
       showHint(q);
       U.qs('#verdictSlot').innerHTML = `
@@ -532,6 +581,13 @@
      * 等一下的變化題答對再補回來 —— 不這樣分的話，先亂按一次看提示
      * 會比認真算一次還划算。 */
     if (ok && tries === 1) 晶片數 += 1;
+
+    /* 太空人的那一句。連擊只在 3 的倍數報一次 —— 每題都喊「連擊」就不是里程碑了。 */
+    if (ok && tries === 1) 連對 += 1; else 連對 = 0;
+    if (!ok) 說('沒關係，看懂算式就是學會。');
+    else if (tries > 1) 說('這次對了！晶片留給變化題。');
+    else if (連對 % 3 === 0) 說(`能量連擊！連續答對 ${連對} 題！`, true);
+    else 說('太棒了！獲得一片運算晶片！');
 
     /* 限時挑戰的秒數不進帳本（傳 0，recordAnswer 就跳過）。
      * 限時模式下學生本來就在趕，每題十秒是模式逼出來的，不是他的真實速度；
@@ -611,6 +667,15 @@
       : res.stars === 1 ? '基本通過，建議看過錯題後再練一次。'
       : '這個模組還需要再練習，先看懂錯題的算式。';
 
+    /* 報告頁的太空人只講一句，而且挑最值得講的那一件事：
+     * 破紀錄 > 全對 > 完成。三句都印等於沒有重點。
+     * 這裡先寫進 台詞 再讓下面的 buildHTML 印出來 —— 這時候 DOM 還沒生出來，
+     * 直接呼叫 說() 會找不到 #buddy，閃光那一下就會掉。 */
+    台詞 = rec && rec.破紀錄 ? '恭喜刷新你的星際紀錄！'
+      : 時間到 ? '時間到了，下次再快一點。'
+      : correctCount === TOTAL ? '全部答對！準備返回基地！'
+      : '任務完成，準備返回基地！';
+
     const best = P.topicStat(topicId);
     const 計時格 = timed
       ? [['本次用時', 分秒(用時)], ['個人最佳', best.bestMs ? `${best.bestHit} 題 · ${分秒(best.bestMs)}` : '—']]
@@ -626,6 +691,7 @@
           : rec && rec.首次 ? '<p class="pb-flag">★ 這是這個模組的第一筆限時紀錄</p>' : ''}
         ${升級了 ? `<p class="pb-flag">▲ 晉階 ${U.esc(ov.rank.name)}　${U.esc(ov.rank.en)}</p>` : ''}
         <p class="lede" style="margin:0 auto">${verdict}</p>
+        ${buddyHTML()}
 
         <div class="report-grid">
           ${/* res.bonus 已經含了「答對題數×10」，再加一次會變成畫面顯示兩倍 */ ''}
@@ -675,6 +741,10 @@
         </p>
       </div>`;
 
+    /* 報告頁一律閃一下：整場任務就這一個收尾，是不折不扣的重要時刻。
+     * innerHTML 寫完才呼叫，這時 #buddy 已經在畫面上了。 */
+    說(台詞, true);
+
     U.qs('#againBtn').addEventListener('click', () => {
       questions = buildMission(topicId, TOTAL);
       idx = 0; correctCount = 0; wrongLog.length = 0;
@@ -691,6 +761,9 @@
       /* 補救狀態也要歸零。rescue 沒清的話，新的一輪第一題會直接畫成上一輪
        * 那道變化題；晶片數沒清則是整個第二輪都在領第一輪的片。 */
       tries = 0; rescue = null; 晶片數 = 0;
+      /* 連擊也要歸零：上一輪連對 2 題，新的一輪第一題答對就會喊「連擊 3 題」。
+       * 台詞回到開場白，不然新的一輪第一題上面還掛著「任務完成，準備返回基地」。 */
+      連對 = 0; 台詞 = 開場白;
       renderQuestion();
       window.scrollTo(0, 0);
     });

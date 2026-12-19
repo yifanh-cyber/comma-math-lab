@@ -1341,6 +1341,43 @@ hr.rule {
 .play-bar .seg-bar { flex: 1; }
 .play-meta { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--txt-dim); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 22px; }
 
+/* ---------- 答題頁的陪伴太空人 ----------
+ * 擺在題目卡上面、整列靠左，高度固定 —— 台詞長短不一，
+ * 不固定高度的話每換一句整張題目卡就往上下跳一次。
+ * 顏色吃 var(--pod)，跟著所屬學習艙走（<body data-pod> 在 page-play.js 掛上）。 */
+.buddy {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 12px; padding: 8px 18px 8px 8px;
+  border: 1px solid var(--line-2); border-radius: 999px;
+  background: rgba(8, 11, 24, 0.5);
+  min-height: 58px; box-sizing: border-box;
+  /* 跟著字收寬，不要整列拉滿。拉滿的話一句十二個字旁邊會拖著五百多 px 的空白，
+   * 看起來像某個區塊沒載入完。高度另外用 min-height 釘死 —— 寬度變沒關係，
+   * 高度一變整張題目卡就會上下跳。 */
+  width: fit-content; max-width: 100%;
+}
+.buddy-art { width: 40px; height: 48px; object-fit: contain; flex: none; filter: drop-shadow(0 0 10px rgba(var(--pod-rgb), 0.35)); }
+.buddy-say {
+  margin: 0; font-size: 14px; line-height: 1.5; font-weight: 600;
+  color: var(--txt-hi);
+}
+/* 里程碑才閃這一下：邊框亮成艙色、立繪輕輕放大一次，0.9 秒內結束。
+ * 不做位移也不做彈跳 —— 答題中的畫面只要有東西在移動，視線就會離開題目。 */
+.buddy.hit { animation: buddyHit 0.9s ease-out; }
+.buddy.hit .buddy-art { animation: buddyPop 0.9s ease-out; }
+@keyframes buddyHit {
+  0% { border-color: var(--pod); background: rgba(var(--pod-rgb), 0.16); }
+  100% { border-color: var(--line-2); background: rgba(8, 11, 24, 0.5); }
+}
+@keyframes buddyPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+/* 報告頁置中版。.report 整塊是 text-align:center，這一條要自己回到靠左 ——
+ * 一行台詞置中之後，立繪和文字之間的距離會跟著字數變，看起來像沒對齊。 */
+.report .buddy { max-width: 400px; margin: 18px auto 0; text-align: left; }
+
 .q-card {
   border: 1px solid var(--line); border-radius: var(--r);
   background: rgba(8, 11, 24, 0.68);
