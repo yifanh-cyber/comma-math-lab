@@ -466,7 +466,7 @@
     else if (rec && rec.破紀錄) setTimeout(() => MathLab.sfx.play('star'), 620);
     /* 晶片音：等上面兩顆響完再進來，疊在一起會糊掉。
      * 一次結算只響一聲，不是一片晶片一聲 —— 全對會有十片，十聲連響就只是噪音了。 */
-    if (correctCount > 0) setTimeout(() => MathLab.sfx.play('chip'), 1250);
+    if (res.chips > 0) setTimeout(() => MathLab.sfx.play('chip'), 1250);
     /* 升階是全站最罕見的里程碑，給那段 5 秒的躍遷音。
      * 等前面全部收乾淨（1.25 + 0.5）再進，而且它自己會把配樂壓下去。 */
     if (升級了) setTimeout(() => MathLab.sfx.play('planet'), 1900);
@@ -496,11 +496,22 @@
         <div class="report-grid">
           ${/* res.bonus 已經含了「答對題數×10」，再加一次會變成畫面顯示兩倍 */ ''}
           ${/* 晶片這一格是配合結算音加的：聽到晶片聲卻找不到數字會讓人以為自己聽錯 */ ''}
+          ${/* 晶片要讀 res.chips 不是 correctCount。同一個模組一天只結算兩場獎勵，
+                第三場起答對幾題都不發 —— 這裡照 correctCount 印的話，
+                畫面會寫「獲得晶片 10」但標本艙的數字一片都沒動。 */ ''}
           ${[['正確率', pct + '%'], ['本次獲得 XP', String(res.bonus)],
-            ['獲得晶片', String(correctCount)], ['目前精熟度', P.topicStat(topicId).mastery + '%']]
+            ['獲得晶片', String(res.chips)], ['目前精熟度', P.topicStat(topicId).mastery + '%']]
             .concat(計時格)
             .map(([k, v]) => `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div></div>`).join('')}
         </div>
+        ${/* 被每日上限擋掉時一定要講。沉默的話，學生看到兩個 0 只會覺得
+             程式壞了，然後再刷一次確認 —— 正好是我們想避免的那件事。
+             順帶把下一步寫出來：換一個模組，額度是分開算的。 */ ''}
+        ${!res.paid ? `<p class="lede" style="margin:0 auto;color:var(--red)">
+          同一個模組每天只結算兩場晶片與 XP，這一場已經超過了。題目、精熟度和錯題本照常記錄，
+          想繼續累積晶片的話換一個模組 —— 每個模組的額度是分開算的。</p>`
+          : res.payLeft === 0 ? `<p class="mono muted" style="font-size:11px;letter-spacing:.1em;text-align:center;margin:0">
+            這個模組今天的晶片與 XP 額度已經用完，再練仍然會記精熟度</p>` : ''}
 
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
           <button class="btn btn-primary btn-lg" id="againBtn">再來一組新題目</button>

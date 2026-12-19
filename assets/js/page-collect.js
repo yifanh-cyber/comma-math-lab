@@ -119,7 +119,12 @@
     const fix = P.repairable();
     U.qs('#streakCard').innerHTML = `
       <p class="eyebrow">STREAK SHIELD / 補簽卡</p>
-      <p class="col-say">連續練習斷掉就要從 1 重新算。<b>補簽卡只能補「昨天漏掉的那一天」</b>。</p>
+      ${/* 規則要在按鈕旁邊講完，不要等學生按了才發現補不了。
+           三條限制都寫出來：補哪一天、空兩天就來不及、補完還要自己練一場。
+           最後兩條以前只寫在紅字裡，而紅字只有「正好有斷點」時才出現 ——
+           也就是最需要先知道的人反而看不到。 */ ''}
+      <p class="col-say">連續練習斷掉就要從 1 重新算。<b>補簽卡只能補「昨天漏掉的那一天」</b>，空兩天就接不回來了。</p>
+      <p class="col-say">補完要<b>今天真的練一場</b>才算接上；還沒練之前不能再補第二張。</p>
       <div class="col-shield">
         <div>
           <div class="cs-num num">${ov.makeup}<small> / ${P.MAKEUP.max} 張</small></div>
@@ -128,10 +133,14 @@
         <button class="btn btn-ghost" id="buyMakeup" type="button">用 ${P.MAKEUP.cost} 片晶片換一張</button>
         ${fix
           ? `<button class="btn btn-primary" id="useMakeup" type="button">把 ${fix.days} 天的紀錄接回來</button>`
-          : '<span class="mono cs-k">目前沒有可以補的斷點</span>'}
+          : `<span class="mono cs-k">${ov.justFixed ? '已經補過了，先去練一場' : '目前沒有可以補的斷點'}</span>`}
       </div>
       ${fix ? `<p class="col-say" style="color:var(--red)">
-        偵測到昨天沒有練習，${fix.days} 天的紀錄正在斷點上。補完之後<b>今天還是要練一次</b>才會接上去。</p>` : ''}`;
+        偵測到昨天沒有練習，${fix.days} 天的紀錄正在斷點上。補完之後<b>今天還是要練一次</b>才會接上去。</p>` : ''}
+      ${/* 補過卻還沒練的狀態要講得比「沒有斷點」清楚：這個人剛花了 35 片晶片，
+           螢幕上卻什麼都沒變，不講他會以為卡沒生效、再去買第二張。 */ ''}
+      ${!fix && ov.justFixed ? `<p class="col-say" style="color:var(--red)">
+        補簽卡已經用掉，${ov.streak} 天的紀錄接在昨天。<b>今天去任一個學習艙練完一場</b>就會往上加；今天沒練的話，明天也不能再補一張。</p>` : ''}`;
 
     const bm = U.qs('#buyMakeup');
     bm.disabled = ov.makeup >= P.MAKEUP.max || ov.chips < P.MAKEUP.cost;

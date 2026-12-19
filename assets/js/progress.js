@@ -56,7 +56,9 @@
     makeup: 0,
     topics: {},
     wrong: [],
-    streak: { last: null, days: 0 },
+    /* fixed：最後一次用補簽卡的日期。用掉之後必須真的練一場才會清掉，
+     * 沒清掉就不准再補 —— 否則天天補一張，連續天數就只是晶片買來的數字。 */
+    streak: { last: null, days: 0, fixed: null },
     daily: { date: null, grade: null, topics: [], done: [], paid: 0 },
     log: [],
   });
@@ -132,6 +134,10 @@
          * 補 0 進來就好，筆數是 0 的話後面一律當「資料不足」不給建議。 */
         okSec: num(v.okSec, 0), okN: num(v.okN, 0),
         ngSec: num(v.ngSec, 0), ngN: num(v.ngN, 0),
+        /* 今天這個模組已經結算過幾場獎勵（見 finishMission 的 PAY_RUNS）。
+         * payDate 不是今天的話，payRuns 多少都不算數，所以這裡不用夾上限。 */
+        payDate: typeof v.payDate === 'string' ? v.payDate : null,
+        payRuns: num(v.payRuns, 0),
       };
       /* 題數和時間是同一筆紀錄，只剩一半就不算紀錄。
        * 留著半筆（有題數沒時間）的話，recordTimed 會把它當成「首次」
@@ -151,7 +157,11 @@
       t2.ngSec = Math.min(t2.ngSec, t2.ngN * SEC_CAP);
     });
     const st = obj(o.streak);
-    s.streak = { last: typeof st.last === 'string' ? st.last : null, days: num(st.days, 0) };
+    s.streak = {
+      last: typeof st.last === 'string' ? st.last : null,
+      days: num(st.days, 0),
+      fixed: typeof st.fixed === 'string' ? st.fixed : null,
+    };
     const dl = obj(o.daily);
     /* 認不得的 id 一律丟掉，湊不滿 3 題 dailyMission() 會自己重抽 */
     s.daily = {
@@ -202,7 +212,7 @@
     const s = load();
     return s.topics[id] || {
       attempts: 0, correct: 0, stars: 0, best: 0, mastery: 0, runs: 0, last: null,
-      okSec: 0, okN: 0, ngSec: 0, ngN: 0,
+      okSec: 0, okN: 0, ngSec: 0, ngN: 0, payDate: null, payRuns: 0,
     };
   }
 
@@ -271,20 +281,44 @@
     t.runs = (t.runs || 0) + 1;
     t.best = Math.max(t.best || 0, correct);
     t.stars = Math.max(prevStars, stars);
-    /* 整場結算：答對題數 × 10，中途離開或重整就領不到 */
-    let bonus = correct * 10;
-    s.chips += correct;
+    const d = today();
+
+    /* 整場結算：答對題數 × 10，中途離開或重整就領不到。
+     *
+     * 但這一段必須有每日上限，否則整套經濟是破的：一年級加法十題全對
+     * 不用一分鐘，一輪就是 10 片晶片加 100 XP，重開同一個模組可以一直領。
+     * 老師派的作業（?n=20）一輪 20 題更快翻倍，限時挑戰則是本來就為了
+     * 「一直重跑」設計的模式 —— 三條路通通繞過了「要練新東西才有進展」。
+     * 結果是最高階級與整櫃標本都可以靠刷同一題拿到，星數和精熟度卻原地不動，
+     * 家長看到的那張成績卡也就不再代表任何東西。
+     *
+     * 上限訂在同一個模組每天兩場。不是一場 —— 第一次考差了想再練一次是
+     * 正常的學習行為，罰掉它等於在懲罰補救。第三場起就是在刷了：
+     * 題目仍然照出、精熟度與錯題本照記，只是不再發晶片和 XP。
+     * 全站 58 個模組，認真練仍然每天有 116 場的額度，碰不到天花板。 */
+    const PAY_RUNS = 2;
+    if (t.payDate !== d) { t.payDate = d; t.payRuns = 0; }
+    const 給獎 = t.payRuns < PAY_RUNS;
+    if (給獎) t.payRuns += 1;
+
+    let bonus = 給獎 ? correct * 10 : 0;
+    if (給獎) s.chips += correct;
     /* 全對獎勵只給第一次，否則同一個模組可以重複刷 */
     if (rate === 1 && !t.perfect) { bonus += 60; t.perfect = true; }
+    /* 升星獎勵不受每日上限管。它本來就封頂（一個模組最多三顆星、拿過不再給），
+     * 而且那是「這次真的比以前好」才拿得到 —— 刷不出來的。 */
     if (stars > prevStars) bonus += 40 * (stars - prevStars);
     s.xp += bonus;
 
     // 連續天數
-    const d = today();
     if (s.streak.last !== d) {
       const y = ymd(new Date(Date.now() - 864e5));
       s.streak.days = s.streak.last === y ? s.streak.days + 1 : 1;
       s.streak.last = d;
+      /* 今天真的練了，補簽卡的鎖就解開。沒有這一行，用過卡之後
+       * 只要擺著不練，隔天又會出現一個「可以補的斷點」，
+       * 連續天數就變成拿晶片換來的，而不是練出來的。 */
+      s.streak.fixed = null;
     }
 
     // 今日任務：一天最多領三次，避免切換年級重新指派後重複領獎
@@ -300,7 +334,10 @@
     s.log.unshift({ topicId, correct, total, stars, ts: Date.now() });
     s.log = s.log.slice(0, 80);
     save();
-    return { stars, prevStars, bonus, rate };
+    /* paid / payLeft 是給任務報告用的。被上限擋掉卻不講，學生只會以為
+     * 晶片數字壞掉了；講清楚「今天這個模組的獎勵領完了，換一個模組還有」，
+     * 他下一步才會走對地方。 */
+    return { stars, prevStars, bonus, rate, paid: 給獎, chips: 給獎 ? correct : 0, payLeft: Math.max(0, PAY_RUNS - t.payRuns) };
   }
 
   function gradeStat(grade) {
@@ -327,6 +364,8 @@
     return {
       xp: s.xp, chips: s.chips, stars, maxStars, attempts, correct,
       owned: s.owned.slice(), makeup: s.makeup,
+      /* 補過還沒練 —— 標本艙要靠它分辨「真的沒斷點」跟「補過了，先去練一場」 */
+      justFixed: !!s.streak.fixed,
       accuracy: attempts ? Math.round((correct / attempts) * 100) : 0,
       streak: streakDays(), rank, next,
       rankProgress: next ? (s.xp - rank.min) / (next.min - rank.min) : 1,
@@ -413,6 +452,14 @@
   function repairable() {
     const s = load();
     if (!s.streak.last || !s.streak.days) return null;
+    /* 上一張補簽卡用掉之後還沒練過，就不准再補。
+     *
+     * 少了這道鎖，整個機制會被一個很短的循環吃掉：用掉一張卡會把
+     * 最後練習日推到昨天，於是只要今天不練，明天那一天又正好是
+     * 「最後練習日＝前天」—— 系統再次判定「昨天漏掉一天，補得回來」。
+     * 一天一張，連續天數可以完全不靠練習長出來，而晶片是買得到卡的。
+     * 補簽卡要能救忘記的那一天，但不能變成連續天數的替代品。 */
+    if (s.streak.fixed) return null;
     const d2 = ymd(new Date(Date.now() - 864e5 * 2));
     /* 最後一次是前天 → 昨天剛好漏掉一天，補得回來 */
     return s.streak.last === d2 ? { days: s.streak.days, cards: s.makeup } : null;
@@ -427,6 +474,8 @@
     /* 把最後練習日推到昨天，今天再練就會接上去而不是從 1 重來。
      * 不直接寫今天 —— 沒練就給天數等於送一天。 */
     s.streak.last = ymd(new Date(Date.now() - 864e5));
+    /* 上鎖。要等到 finishMission 真的記下一個練習日才會解開。 */
+    s.streak.fixed = today();
     save();
     return { ok: true, days: s.streak.days };
   }
