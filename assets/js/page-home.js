@@ -56,7 +56,7 @@
         <button class="pod ${st.attempted ? 'lit' : ''} ${maxed ? 'maxed' : ''}" type="button"
           data-grade="${n}" data-pod="${n}"
           aria-label="${g.code} ${g.name}，${st.stars} 顆星，共 ${st.maxStars} 顆">
-          <img src="assets/img/pod-${n}.webp" alt="" width="278" height="161" decoding="async">
+          <img src="assets/img/pod-${n}.webp" alt="" width="320" height="212" decoding="async">
           ${/* 年級獨立成一行、放大、上艙色。原本只有「L1 感知艙」一行小字，
                小朋友要先知道 L1 等於一年級才找得到自己那一艙 ——
                停泊圖是首頁最大的一張圖，卻沒有任何一個字寫著「年級」。
