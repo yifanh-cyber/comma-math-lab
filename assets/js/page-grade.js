@@ -120,7 +120,8 @@
 
   /* ---- 課本版本對照 ----
    * 學校不見得整科都用同一家，所以讓使用者自己選，不要三家並列硬塞。
-   * 目前只有三～六年級「上學期」有可核對的來源，其餘一律顯示查不到。 */
+   * 一～六年級上下兩冊都有對照（來源見 engine.js 的 BOOK_MAP），
+   * 對不到的模組照實顯示查不到，不用名稱相近的單元硬湊。 */
   const BOOK_KEY = 'commaMathLab.book';
   const BOOKS = MathLab.BOOKS;
   let book = '';
@@ -129,34 +130,40 @@
   /* 菁英艙的題目來自國一、國二，國小課本本來就不會有對應單元。
    * 不排除掉的話整頁九個模組都會印「康軒7上　查不到對應單元」，
    * 看起來像資料漏掉，其實是這一艙根本不在對照表的範圍裡。 */
-  const hasBook = pod.grade >= 3 && !pod.elite;
+  const hasBook = !pod.elite;
 
   function bookLine(t) {
     if (!book || !hasBook) return '';
     const v = t && t.book && t.book[book];
     const bn = (BOOKS.find((b) => b.key === book) || {}).name;
-    if (!v) return `<p class="topic-book none">${bn}${pod.grade}上　查不到對應單元</p>`;
-    /* 值的格式是「編號 名稱」，但翰林四上原始資料編號有誤所以只存名稱，
-     * 沒有編號時就不要硬寫「第 ? 單元」 */
-    const units = v.split('｜').map((x) => {
-      const m = x.match(/^(\d+)\s+(.+)$/);
-      return m ? `第 ${m[1]} 單元 ${U.esc(m[2])}` : U.esc(x);
-    }).join('、');
-    return `<p class="topic-book">${bn}${pod.grade}上　${units}</p>`;
+    /* 值的格式是「上|下 編號 名稱」。對不到就照實說沒有對應單元 ——
+     * 寫「查不到」會讓人以為是資料缺漏，但多數情況是課綱把這個主題排在別的年級。 */
+    const units = String(v || '').split('｜').map((x) => {
+      const m = x.match(/^(上|下)\s+(\d+)\s+(.+)$/);
+      return m ? { sem: m[1], no: m[2], name: m[3] } : null;
+    }).filter(Boolean);
+    if (!units.length) return `<p class="topic-book none">${bn}${pod.grade}年級　課本沒有對應單元</p>`;
+    /* 同一冊就把「上」「下」收進開頭寫成「康軒3上」，跨兩冊才逐項標 ——
+     * 家長是拿這一行去翻書架上那本課本的，冊別要在最前面就看到。 */
+    const 同冊 = units.every((u) => u.sem === units[0].sem);
+    /* 用「／」而不是頓號分隔：單元名稱本身就有頓號（「方盒、圓罐、球」
+     * 「2、5、4、8的乘法」），再用頓號接會看不出來哪裡是一個單元的結尾。 */
+    const body = units.map((u) => `${同冊 ? '' : u.sem}第 ${u.no} 單元 ${U.esc(u.name)}`).join('／');
+    return `<p class="topic-book">${bn}${pod.grade}${同冊 ? units[0].sem : ''}　${body}</p>`;
   }
 
   function renderBookBar() {
     const bar = U.qs('#bookBar');
     if (!bar) return;
     if (!hasBook) {
-      bar.innerHTML = `<span class="book-note">${pod.elite ? '菁英艙銜接國一到國二，不對照國小課本單元。' : '課本單元對照目前只有三～六年級上學期。'}</span>`;
+      bar.innerHTML = '<span class="book-note">菁英艙銜接國一到國二，不對照國小課本單元。</span>';
       return;
     }
     bar.innerHTML = `<span class="book-lab">課本版本</span>`
       + [{ key: '', name: '不顯示' }].concat(BOOKS).map((b) =>
         `<button type="button" class="book-chip${b.key === book ? ' on' : ''}" data-b="${b.key}"
           aria-pressed="${b.key === book}">${b.name}</button>`).join('')
-      + `<span class="book-note">僅含上學期；資料來源為林晟數學各版本對照表，未標學年度，請以學校課本為準。</span>`;
+      + '<span class="book-note">含上下兩冊；翰林上學期為 115 學年度，其餘為 114 學年度，請以學校實際課本為準。</span>';
     bar.querySelectorAll('.book-chip').forEach((el) => el.addEventListener('click', () => {
       book = el.dataset.b;
       try { localStorage.setItem(BOOK_KEY, book); } catch (e) { /* 無痕模式寫不進去就算了 */ }
