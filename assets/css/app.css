@@ -1428,24 +1428,10 @@ hr.rule {
 .lights i:nth-child(2) { background: #ffd166; box-shadow: 0 0 8px rgba(255, 209, 102, 0.5); animation-delay: 0.8s; }
 .lights i:nth-child(3) { background: var(--ion); box-shadow: 0 0 8px rgba(111, 227, 255, 0.5); animation-delay: 1.6s; }
 
-/* 艙內舷窗：看出去的宇宙 */
+/* 艙內舷窗：看出去的宇宙。圖本身就是設計稿裡那扇窗（含霓虹框與光暈），
+ * 光暈已經在 alpha 裡，不要再補 box-shadow，會疊出第二圈。 */
 .viewport { position: relative; margin: -4px 0 14px; }
-.viewport svg { width: 100%; height: auto; display: block; }
-/* 窗框。單色描邊看起來是「畫上去的線」，不是一圈金屬。
- * 改成三層疊：外圈暗、中間那道亮白是金屬的高光、內圈再暗一次，
- * 三層一起看才有厚度，像真的有一圈鋁框卡在那裡。
- * 高光刻意不做成漸層。SVG 漸層要 <defs> + id，而舷窗那組 id（vpClip、
- * vpGlass、vpPl）已經是寫死的字串，同一頁只要畫第二個舷窗就會撞 id。
- * 用三條實色描邊疊，複製幾份都不會壞。 */
-.viewport .vp-rim { fill: none; stroke: rgba(196, 214, 236, 0.5); stroke-width: 9; }
-.viewport .vp-rim-hi { fill: none; stroke: rgba(255, 255, 255, 0.62); stroke-width: 2; }
-.viewport .vp-rim-in { fill: none; stroke: rgba(10, 16, 32, 0.9); stroke-width: 2.4; }
-.viewport .vp-bolt { fill: rgba(255, 255, 255, 0.4); }
-.viewport .vp-sky { fill: #03040b; }
-.viewport .vp-stars { animation: vpDrift 26s linear infinite; }
-.viewport .vp-planet { animation: vpDrift 90s linear infinite; }
-.viewport .vp-glass { fill: url(#vpGlass); pointer-events: none; }
-@keyframes vpDrift { to { transform: translateX(-120px); } }
+.viewport img { width: 100%; height: auto; display: block; }
 
 .grade-head { padding: 38px 0 28px; border-bottom: 1px solid var(--line-2); }
 .grade-head-grid { display: grid; grid-template-columns: 1fr 300px; gap: 36px; align-items: end; }

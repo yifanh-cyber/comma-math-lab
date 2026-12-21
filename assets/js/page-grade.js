@@ -53,48 +53,10 @@
   U.qs('#dockMsg').textContent = `HATCH OPEN · ${pod.code} 艙門已開啟`;
   U.qs('#railR').textContent = `O₂ 100% · GRAV 1.0G · CREW 1 · MOD ${st.attempted}/${st.total}`;
 
-  /** 艙內舷窗：往外看的宇宙（星點位移 + 一顆遠方行星） */
-  function viewport(seed) {
-    const W = 272, H = 118;
-    const rnd = (() => { let s = seed * 9301 + 49297; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); })();
-    const tile = Array.from({ length: 34 }, () => {
-      const x = rnd() * 120, y = 8 + rnd() * (H - 16), r = 0.5 + rnd() * 1.1;
-      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" fill="rgba(255,255,255,${(0.3 + rnd() * 0.6).toFixed(2)})"/>`;
-    }).join('');
-    return `<div class="viewport"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="艙外景觀">
-      <defs>
-        <clipPath id="vpClip"><rect x="8" y="8" width="${W - 16}" height="${H - 16}" rx="48"/></clipPath>
-        <linearGradient id="vpGlass" x1="0" y1="0" x2="0.6" y2="1">
-          <stop offset="0" stop-color="rgba(255,255,255,.1)"/>
-          <stop offset="55%" stop-color="rgba(255,255,255,0)"/>
-        </linearGradient>
-        <radialGradient id="vpPl" cx="0.34" cy="0.3">
-          <stop offset="0" stop-color="#ff9aa2"/><stop offset="55%" stop-color="#e63946"/><stop offset="100%" stop-color="#5d0f18"/>
-        </radialGradient>
-      </defs>
-      <g clip-path="url(#vpClip)">
-        <rect class="vp-sky" x="0" y="0" width="${W}" height="${H}"/>
-        <g class="vp-stars">${[0, 120, 240, 360].map((dx) => `<g transform="translate(${dx},0)">${tile}</g>`).join('')}</g>
-        <g class="vp-planet">
-          ${[0, 120, 240, 360].map((dx) => `<g transform="translate(${dx + 182},0)">
-            <circle cx="0" cy="40" r="26" fill="url(#vpPl)"/>
-            <ellipse cx="0" cy="40" rx="42" ry="10" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.6" transform="rotate(-16 0 40)"/>
-          </g>`).join('')}
-        </g>
-        <rect class="vp-glass" x="0" y="0" width="${W}" height="${H}"/>
-      </g>
-      <rect class="vp-rim" x="8" y="8" width="${W - 16}" height="${H - 16}" rx="48"/>
-      <rect class="vp-rim-hi" x="6.5" y="6.5" width="${W - 13}" height="${H - 13}" rx="49"/>
-      <rect class="vp-rim-in" x="13" y="13" width="${W - 26}" height="${H - 26}" rx="43"/>
-      ${[[32, 18], [136, 11], [240, 18], [32, 100], [136, 107], [240, 100]]
-        .map(([x, y]) => `<circle class="vp-bolt" cx="${x}" cy="${y}" r="1.9"/>`).join('')}
-    </svg></div>`;
-  }
-
   /* 儀表板讀數：舷窗加四角定位記號、星數放到一眼就看得到的大小，
    * 下面接分段進度條與兩個小讀數。排版全交給 .hud-* 的 CSS。 */
   U.qs('#podStat').innerHTML = `
-    <div class="hud-scope">${viewport(pod.grade)}</div>
+    <div class="hud-scope"><div class="viewport"><img src="assets/img/viewport.webp" width="971" height="436" alt="艙外景觀：星雲、環帶行星與下方的藍色星球"></div></div>
     <div class="hud-read">
       <span class="hr-num num">${st.stars}</span>
       <span class="hr-den mono">/ ${st.maxStars} ★</span>
