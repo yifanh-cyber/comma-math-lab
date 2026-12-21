@@ -165,11 +165,10 @@
     }));
   }
 
-  function renderTopics() {
-    U.qs('#topicList').innerHTML = pod.topics.map((t, i) => {
-      const s = P.topicStat(t.id);
-      const ml = masteryLabel(s);
-      return `<div class="topic-row">
+  function topicRow(t, i) {
+    const s = P.topicStat(t.id);
+    const ml = masteryLabel(s);
+    return `<div class="topic-row">
         <span class="topic-idx">${String(i + 1).padStart(2, '0')}</span>
         <div>
           ${/* ahead：這一關的內容在課本裡其實排在更後面的年級。
@@ -195,6 +194,65 @@
             aria-label="限時挑戰 ${U.esc(t.name)}">⏱ 限時</a>
         </div>
       </div>`;
+  }
+
+  /* ---- 菁英艙：按訓練目的分段 ----
+   * 十五個模組平鋪成一條線的時候，這一艙看起來就只是「國一先修」。
+   * 但考私中要練的不只是超前內容：國小的底要補、四大應用題型要熟、
+   * 推理要另外練、考場上的時間要抓。分成七段之後，每一段各自回答
+   * 「我現在該練哪一種」，而不是「我進度到第幾關」。
+   *
+   * 「弱點修復」沒有自己的模組 —— 它用的是跨艙共用的錯題本，所以那一段
+   * 畫成一條連結而不是空白。有錯題就直接連到修復流程（點了就開始練），
+   * 沒有錯題才連回錯題本說明；不要畫成一個永遠練不了的灰格子。 */
+  function aimHead(a, right) {
+    return `<div class="aim-head">
+      <div class="aim-id">
+        <p class="aim-k mono">${a.en}</p>
+        <h3 class="aim-name">${U.esc(a.name)}</h3>
+      </div>
+      <p class="aim-say">${U.esc(a.zh)}</p>
+      <span class="aim-n mono">${U.esc(right)}</span>
+    </div>`;
+  }
+
+  function repairRow() {
+    const 艙內 = P.wrong.filter((w) => pod.topics.some((t) => t.id === w.topicId));
+    const 待修 = 艙內[0] || P.wrong[0] || null;
+    const n = P.wrong.length;
+    return `<div class="topic-row aim-row">
+      <span class="topic-idx">··</span>
+      <div>
+        <h3 class="topic-name">錯題本修復　<span class="tag">跨艙共用</span></h3>
+        <p class="topic-desc">${n
+          ? `模擬測驗與平常練習答錯的題目都會收進錯題本，點修復會出三題同觀念的題目。`
+          : `目前沒有錯題可以修 —— 之後答錯的題目會自動收進錯題本。`}</p>
+      </div>
+      <div class="topic-metrics">
+        <div class="line"><span>待修題數</span><span style="color:${n ? 'var(--red)' : 'var(--txt-dim)'}">${n} 題</span></div>
+        <div class="line"><span>累計修復獎章</span><span>${P.medals} 枚</span></div>
+      </div>
+      <div class="topic-act">
+        <a class="btn btn-sm ${待修 ? 'btn-primary' : 'btn-ghost'}"
+          href="${待修 ? `play.html?t=${待修.topicId}&fix=${待修.ts}` : 'dashboard.html#wrongLog'}">${待修 ? '修復 · 3 題' : '看錯題本'}</a>
+      </div>
+    </div>`;
+  }
+
+  function renderTopics() {
+    const list = U.qs('#topicList');
+    const AIMS = MathLab.EX_AIMS;
+    if (!pod.elite || !AIMS) {
+      list.innerHTML = pod.topics.map((t, i) => topicRow(t, i)).join('');
+      return;
+    }
+    list.classList.add('topic-list-aim');
+    let n = 0;
+    list.innerHTML = AIMS.map((a) => {
+      const ts = pod.topics.filter((t) => t.aim === a.key);
+      if (!ts.length) return aimHead(a, P.wrong.length ? `${P.wrong.length} 題待修` : '無待修') + repairRow();
+      const 開 = ts.filter((t) => P.topicStat(t.id).attempts).length;
+      return aimHead(a, `${開}/${ts.length} 已開啟`) + ts.map((t) => topicRow(t, n++)).join('');
     }).join('');
   }
 
@@ -296,10 +354,10 @@
     if (n !== null) { P.setName(n); location.reload(); }
   });
 
-  /* 這四格算的是「這個人」，不是「這個艙」 —— 星數是全部 58 個模組的總和，
+  /* 這四格算的是「這個人」，不是「這個艙」 —— 星數是全部 64 個模組的總和，
    * 晶片和連續天數更是跨艙共用。但頁面抬頭寫著 L3 推進艙，格子又只寫
    * 「累積星數」，看起來就像是這一艙的統計，數字對不起來（艙內 8 個模組
-   * 最多 24 顆，這裡卻寫 / 174）。同一頁的能力分析是照艙統計的，
+   * 最多 24 顆，這裡卻寫 / 192）。同一頁的能力分析是照艙統計的，
    * 兩邊用同一組字就會互相矛盾，所以這裡把範圍寫進標籤裡。 */
   U.qs('#statRow').innerHTML = [
     ['TOTAL STARS', `${ov.stars}<small> / ${ov.maxStars}</small>`, '全艙累積星數'],

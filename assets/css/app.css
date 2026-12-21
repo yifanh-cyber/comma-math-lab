@@ -1459,6 +1459,26 @@ hr.rule {
 .book-chip.on { border-color: var(--red); color: #fff; background: var(--red); }
 .book-note { flex: 1 1 100%; font-size: 11.5px; color: var(--txt-dim); line-height: 1.55; }
 
+/* ---- 菁英艙的訓練目的分段 ----
+ * 分段標題用這一艙的金（--pod），不是全站的紅：紅在這一頁已經被
+ * 「該去練」的按鈕佔走了，標題再用紅會跟按鈕搶同一個眼神。
+ * 第一條不要上邊線 —— 它緊接在列表的外框下面，兩條會疊成一條粗線。 */
+.aim-head {
+  /* 不要用 baseline：左欄是兩行（英文代號 ＋ 中文名），baseline 會把右邊那句
+   * 說明對到最上面那行小小的英文代號上，看起來像在說明英文代號而不是這一段。 */
+  display: grid; grid-template-columns: 184px 1fr auto; gap: 18px; align-items: center;
+  padding: 15px 20px 13px; border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-2);
+  background: linear-gradient(90deg, rgba(var(--pod-rgb), 0.11), rgba(var(--pod-rgb), 0));
+}
+.aim-head:first-child { border-top: 0; }
+.aim-k { margin: 0 0 1px; font-size: 10px; letter-spacing: 0.2em; color: rgba(var(--pod-rgb), 0.72); }
+.aim-name { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--pod); letter-spacing: 0.04em; }
+.aim-say { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--txt); }
+.aim-n { font-size: 10.5px; letter-spacing: 0.1em; color: var(--txt-dim); white-space: nowrap; }
+/* 弱點修復那一列沒有自己的模組，底色壓深一點，跟上面十五個可練的模組分開 */
+.topic-row.aim-row { background: rgba(255, 255, 255, 0.022); }
+
 .topic-metrics { display: flex; flex-direction: column; gap: 5px; }
 .topic-metrics .line { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--txt-dim); letter-spacing: 0.08em; }
 .topic-act { display: flex; gap: 8px; justify-content: flex-end; }
@@ -1890,6 +1910,13 @@ ruby rt {
   .topic-row > div:nth-child(2) { grid-area: n; }
   .topic-metrics { grid-area: m; }
   .topic-act { grid-area: a; justify-content: flex-start; }
+  /* 三欄擠在 960px 以下時，那句說明只剩兩個字寬。改成標題一行、說明一行，
+   * 件數跟著標題走（它是在講這一段的進度，離標題近才讀得起來）。 */
+  .aim-head { grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; padding: 14px 20px 12px; }
+  /* 說明橫跨兩欄排到第二列，件數就得明寫回第一列右邊 —— 它在 DOM 裡排在
+   * 說明後面，交給自動排版會掉到第三列去，變成「說明的註腳」。 */
+  .aim-say { grid-column: 1 / -1; grid-row: 2; }
+  .aim-n { grid-column: 2; grid-row: 1; }
 }
 @media (max-width: 620px) {
   .shell { padding: 0 16px; }
