@@ -152,7 +152,11 @@
         const s = P.topicStat(id);
         return { id, a, s, 錯率: s.attempts ? a.n / s.attempts : 1 };
       })
-      .filter((x) => x.a.n >= 3)
+      /* 門檻 5 題。原本是 3 —— 一週練三百題錯個三題是常態，卻足以讓某個模組
+       * 被寫成「近兩週錯最多，先補這一塊」，家長照著這句去重教一個其實沒壞的單元。
+       * 而且第 2 句（為什麼錯）本來就要 a.n >= 5 才給得出判斷，門檻不一致的話
+       * 會出現「點名了，但說不出哪裡有問題」的建議。 */
+      .filter((x) => x.a.n >= 5)
       .filter((x) => !(x.s.attempts >= 10 && x.s.mastery >= 80))
       .sort((a, b) => b.錯率 - a.錯率 || b.a.n - a.a.n);
 
@@ -323,16 +327,25 @@
     });
 
     /* 值為 0 的軸也要有一點點長度，不然整張圖縮成一個點，
-     * 家長會以為圖沒畫出來。 */
-    const pts = data.map((d, i) => pt(i, Math.max(0.04, d.value / 100)));
-    ctx.beginPath();
-    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(230,57,70,0.3)';
-    ctx.fill();
-    ctx.strokeStyle = RED; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = RED;
-    pts.forEach((p) => { ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, Math.PI * 2); ctx.fill(); });
+     * 家長會以為圖沒畫出來。value 為 null 是「一題都沒作答」，
+     * 整張都 null 就不畫形狀，改在中央寫「未開啟」—— 畫成一個小紅點的話
+     * 跟「練過但全錯」長得一樣，家長會以為孩子考壞了。 */
+    if (data.every((d) => d.value === null)) {
+      ctx.font = f(700, 30, MONO);
+      ctx.fillStyle = DIM; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('未開啟', cx, cy);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    } else {
+      const pts = data.map((d, i) => pt(i, Math.max(0.04, (d.value || 0) / 100)));
+      ctx.beginPath();
+      pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(230,57,70,0.3)';
+      ctx.fill();
+      ctx.strokeStyle = RED; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = RED;
+      pts.forEach((p) => { ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, Math.PI * 2); ctx.fill(); });
+    }
 
     ctx.font = f(600, 23);
     data.forEach((d, i) => {
@@ -340,7 +353,7 @@
       const dx = x - cx;
       ctx.textAlign = Math.abs(dx) < r * 0.14 ? 'center' : dx > 0 ? 'left' : 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = d.value > 0 ? '#ffffff' : DIM;
+      ctx.fillStyle = d.value ? '#ffffff' : DIM;
       const ox = x + (ctx.textAlign === 'left' ? 10 : ctx.textAlign === 'right' ? -10 : 0);
       /* 跟網頁版同一套：超過 5 個字折兩行，不砍字。
        * 這張圖是要傳給家長的，軸上寫「一元一次」家長根本不知道那是什麼單元。 */
@@ -370,8 +383,10 @@
     /* 一題都沒作答時正確率不是 0%，是「還沒有資料」。印 0% 會讓家長
      * 以為孩子全錯 —— 全錯跟沒寫是兩件完全不同的事。 */
     const acc = at ? Math.round((co / at) * 100) : null;
-    const mastery = gst ? gst.mastery
-      : Math.round(ML.CURRICULUM.reduce((a, g) => a + P.gradeStat(g.grade).mastery, 0) / ML.CURRICULUM.length);
+    /* 以前這裡自己把七艙的 mastery 平均一次，跟儀表板的模組加權算出來的
+     * 不是同一個數字 —— 同一個孩子，網頁寫 42%、傳給家長的卡片寫 55%。
+     * 現在兩邊都讀 P 的 masteryOf()。null 代表還沒作答。 */
+    const mastery = gst ? gst.mastery : ov.mastery;
 
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
@@ -418,7 +433,7 @@
     const data = pod
       ? pod.topics.map((t) => {
         const s = P.topicStat(t.id);
-        return { label: t.name, value: s.attempts ? s.mastery : 0 };
+        return { label: t.name, value: s.attempts ? s.mastery : null };
       })
       : ML.CURRICULUM.map((g) => ({ label: g.elite ? '菁英艙' : `${g.grade}年級`, value: P.gradeStat(g.grade).mastery }));
     /* 半徑從 170 縮到 140，為的是把底下讓出來的 100px 給建議欄。
@@ -432,8 +447,8 @@
     ctx.textAlign = 'center';
     ctx.fillText('MASTERY RADAR / 精熟度', W / 2, 384);
     ctx.font = f(800, 44);
-    ctx.fillStyle = mastery >= 60 ? RED : '#ffffff';
-    ctx.fillText(`平均精熟 ${mastery}%`, W / 2, 814);
+    ctx.fillStyle = mastery !== null && mastery >= 60 ? RED : '#ffffff';
+    ctx.fillText(mastery === null ? '平均精熟 尚未開啟' : `平均精熟 ${mastery}%`, W / 2, 814);
     ctx.textAlign = 'left';
 
     /* 四格數字 */

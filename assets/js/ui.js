@@ -359,9 +359,14 @@
       `<polygon class="grid-line" points="${data.map((_, i) => pt(i, f).map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`).join('');
     const axes = data.map((_, i) =>
       `<line class="axis" x1="${cx}" y1="${cy}" x2="${pt(i, 1)[0].toFixed(1)}" y2="${pt(i, 1)[1].toFixed(1)}"/>`).join('');
-    const pts = data.map((d, i) => pt(i, Math.max(0.03, d.value / 100)));
-    const shape = `<polygon class="shape" points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`;
-    const dots = pts.map((p) => `<circle class="pt" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.2"/>`).join('');
+    /* value 為 null 代表那個模組一題都沒作答。整艙都是 null 時不畫形狀 ——
+     * 畫出來會是一個縮在中心的小紅點，跟「練過但全錯」長得一模一樣。
+     * 改成在正中央寫「未開啟」，一眼就分得出是還沒開始還是練壞了。 */
+    const 未開啟 = data.every((d) => d.value === null);
+    const pts = data.map((d, i) => pt(i, Math.max(0.03, (d.value || 0) / 100)));
+    const shape = 未開啟 ? '' : `<polygon class="shape" points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`;
+    const dots = 未開啟 ? `<text class="radar-empty" x="${cx}" y="${cy + 4}" text-anchor="middle">未開啟</text>`
+      : pts.map((p) => `<circle class="pt" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.2"/>`).join('');
     /* 模組名稱最長 8 個字（多邊形面積與性質），呼叫端以前一律砍成 4 個字再傳進來，
      * 於是「一元一次方程式」在圖上寫著「一元一次」、「平方根與畢氏」變成「平方根與」。
      * 雷達圖只有這一個地方告訴學生每個角是什麼，砍掉字等於把圖變成猜謎。

@@ -147,6 +147,11 @@
    * 一筆就能把模組平均從 18 秒拉到 400 秒，成績圖就會開始胡說八道。 */
   const SEC_CAP = 120;
 
+  /* 一場任務最多幾題 —— 跟 page-play 的 ?n 上限是同一個數字。
+   * 每日獎勵額度與限時挑戰的個人最佳題數都夾在這裡：以前個人最佳寫死
+   * Math.min(10, …)，老師派 20 題的限時挑戰打到 15 題，重整一次就被截成 10 題。 */
+  const MAX_QS = 20;
+
   const num = (v, d) => (Number.isFinite(Number(v)) ? Math.max(0, Math.floor(Number(v))) : d);
   const arr = (v) => (Array.isArray(v) ? v : []);
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -238,15 +243,15 @@
         perfect: !!v.perfect, last: typeof v.last === 'string' ? v.last : null,
         /* 限時挑戰的個人最佳（毫秒）。0 代表還沒跑過，不要寫成 null
          * 否則 Math.min 會把它當 0 一直贏。 */
-        bestMs: num(v.bestMs, 0), bestHit: Math.min(10, num(v.bestHit, 0)),
+        bestMs: num(v.bestMs, 0), bestHit: Math.min(MAX_QS, num(v.bestHit, 0)),
         /* 作答秒數的累計（答對／答錯各一本）。舊存檔沒有這幾個欄位，
          * 補 0 進來就好，筆數是 0 的話後面一律當「資料不足」不給建議。 */
         okSec: num(v.okSec, 0), okN: num(v.okN, 0),
         ngSec: num(v.ngSec, 0), ngN: num(v.ngN, 0),
-        /* 今天這個模組已經結算過幾場獎勵（見 finishMission 的 PAY_RUNS）。
-         * payDate 不是今天的話，payRuns 多少都不算數，所以這裡不用夾上限。 */
+        /* 今天這個模組已經結算過幾題獎勵（見 finishMission 的 PAY_QS）。
+         * payDate 不是今天的話，payQs 多少都不算數，所以這裡不用夾上限。 */
         payDate: typeof v.payDate === 'string' ? v.payDate : null,
-        payRuns: num(v.payRuns, 0),
+        payQs: num(v.payQs, 0),
       };
       /* 題數和時間是同一筆紀錄，只剩一半就不算紀錄。
        * 留著半筆（有題數沒時間）的話，recordTimed 會把它當成「首次」
@@ -344,7 +349,7 @@
     const s = load();
     return s.topics[id] || {
       attempts: 0, correct: 0, stars: 0, best: 0, mastery: 0, runs: 0, last: null,
-      okSec: 0, okN: 0, ngSec: 0, ngN: 0, payDate: null, payRuns: 0,
+      okSec: 0, okN: 0, ngSec: 0, ngN: 0, payDate: null, payQs: 0,
     };
   }
 
@@ -432,14 +437,17 @@
      * 結果是最高階級與整櫃標本都可以靠刷同一題拿到，星數和精熟度卻原地不動，
      * 家長看到的那張成績卡也就不再代表任何東西。
      *
-     * 上限訂在同一個模組每天兩場。不是一場 —— 第一次考差了想再練一次是
-     * 正常的學習行為，罰掉它等於在懲罰補救。第三場起就是在刷了：
-     * 題目仍然照出、精熟度與錯題本照記，只是不再發晶片和 XP。
-     * 全站 64 個模組，認真練仍然每天有 116 場的額度，碰不到天花板。 */
-    const PAY_RUNS = 2;
-    if (t.payDate !== d) { t.payDate = d; t.payRuns = 0; }
-    const 給獎 = t.payRuns < PAY_RUNS;
-    if (給獎) t.payRuns += 1;
+     * 上限以「題」計，不是以「場」計。原本訂每個模組每天兩場，但一場可以是
+     * 5 題也可以是 20 題（老師派作業的 ?n=20）—— 同樣兩場，派作業那個模組
+     * 一天領 40 片，是練 10 題那組的兩倍，而上限本來要擋的正是這件事。
+     * 額度就訂 20 題，等於原本「兩場 10 題」的量：第一次考差了想再練一次
+     * 仍然領得到（那是正常的補救行為，罰它等於在懲罰補救），再往下才斷。
+     * 只要還有額度就整場照發、發完才扣，所以 20 題那一場不會領到半場獎勵。
+     * 全站 67 個模組，認真練每天仍有 1,340 題的額度，碰不到天花板。 */
+    const PAY_QS = MAX_QS;
+    if (t.payDate !== d) { t.payDate = d; t.payQs = 0; }
+    const 給獎 = t.payQs < PAY_QS;
+    if (給獎) t.payQs += total;
 
     /* 沒傳就照舊等於答對題數；夾在 0～correct 之間，呼叫端算錯也不會發出
      * 比答對題數還多的晶片。 */
@@ -487,7 +495,32 @@
     /* paid / payLeft 是給任務報告用的。被上限擋掉卻不講，學生只會以為
      * 晶片數字壞掉了；講清楚「今天這個模組的獎勵領完了，換一個模組還有」，
      * 他下一步才會走對地方。 */
-    return { stars, prevStars, bonus, rate, paid: 給獎, chips: 給獎 ? 片 : 0, payLeft: Math.max(0, PAY_RUNS - t.payRuns) };
+    /* 一次性獎勵（首次全對 +60、升星 +40）不受每日上限管，所以第三場起
+     * bonus 仍然可能大於 0。任務報告那段文案得分得出這兩筆，不然畫面會
+     * 一邊寫「已超過每日結算上限」一邊寫「本次獲得 XP 100」。 */
+    return {
+      stars, prevStars, bonus, rate, paid: 給獎, chips: 給獎 ? 片 : 0,
+      once: 給獎 ? 0 : bonus, payLeft: Math.max(0, PAY_QS - t.payQs),
+    };
+  }
+
+  /** 平均精熟。全站只有這一個算法 —— 學習艙頁、儀表板單艙、儀表板全部、
+   * 分享卡以前各算各的，同一個孩子會在三個畫面看到三個數字。
+   *
+   * 一、分母只算練過的模組。原本除以全部模組數，於是一艙九個模組只練了一個，
+   *     另外八個以 0 分攤進來，那一題題練到 90% 的畫面上還是寫 10%。
+   *     「開了幾個模組」本來就有 attempted / total 跟星數在報，
+   *     這個數字要回答的是「練過的這些，練得怎麼樣」。
+   * 二、未滿 5 題的打六折。精熟度是 EWMA（權重 0.22），題數還是個位數時
+   *     幾乎只反映最後一兩題的手氣，不折價會讓剛點進去答對一題的模組
+   *     看起來跟練了三十題的一樣可信。
+   * 三、一題都沒作答回 null，不是 0。0% 會被家長讀成「全錯」，
+   *     而實際狀況是「還沒開始」—— 兩者的下一步完全相反。 */
+  function masteryOf(ids) {
+    const stats = ids.map((id) => topicStat(id)).filter((s) => s.attempts > 0);
+    if (!stats.length) return null;
+    const sum = stats.reduce((a, s) => a + (s.attempts >= 5 ? s.mastery : s.mastery * 0.6), 0);
+    return Math.round(sum / stats.length);
   }
 
   function gradeStat(grade) {
@@ -496,10 +529,11 @@
     const stars = stats.reduce((a, b) => a + (b.stars || 0), 0);
     const maxStars = g.topics.length * 3;
     const attempted = stats.filter((s) => s.attempts > 0).length;
-    const mastery = stats.length
-      ? Math.round(stats.reduce((a, b) => a + (b.attempts >= 5 ? b.mastery : b.attempts ? b.mastery * 0.6 : 0), 0) / stats.length)
-      : 0;
-    return { stars, maxStars, attempted, total: g.topics.length, mastery, progress: maxStars ? stars / maxStars : 0 };
+    return {
+      stars, maxStars, attempted, total: g.topics.length,
+      mastery: masteryOf(g.topics.map((t) => t.id)),
+      progress: maxStars ? stars / maxStars : 0,
+    };
   }
 
   function overall() {
@@ -517,6 +551,10 @@
       /* 補過還沒練 —— 標本艙要靠它分辨「真的沒斷點」跟「補過了，先去練一場」 */
       justFixed: !!s.streak.fixed,
       accuracy: attempts ? Math.round((correct / attempts) * 100) : 0,
+      /* 全站平均精熟跟單艙走同一條 masteryOf()：攤平成模組清單再平均，
+       * 一個模組一票。照七艙的 mastery 直接平均的話，EX 的 9 個模組
+       * 會被當成跟 L1 的 7 個一樣重，只練 EX 的人數字灌水約 1.3 倍。 */
+      mastery: masteryOf(ML.CURRICULUM.reduce((a, g) => a.concat(g.topics.map((t) => t.id)), [])),
       streak: streakDays(), rank, next,
       rankProgress: next ? (s.xp - rank.min) / (next.min - rank.min) : 1,
       name: s.name,
@@ -857,8 +895,8 @@
 
   global.MathLab = Object.assign(global.MathLab || {}, {
     progress: {
-      load, save, topicStat, gradeStat, overall, recordAnswer, finishMission,
-      dailyMission, setName, resetAll, removeWrong, formatAnswer, RANKS, streakDays,
+      load, save, topicStat, gradeStat, masteryOf, overall, recordAnswer, finishMission,
+      dailyMission, setName, resetAll, removeWrong, formatAnswer, RANKS, streakDays, MAX_QS,
       getGrade, setGrade,
       COLLECT, MAKEUP, buy, buyMakeup, repairable, useMakeup, recordTimed,
       LAUNCH, launchToday, markLaunch, fixWrong,

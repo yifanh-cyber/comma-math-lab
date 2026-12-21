@@ -65,7 +65,7 @@
     <div class="hud-bar">${U.segBar(st.stars, st.maxStars)}</div>
     <div class="hud-foot mono">
       <span><svg class="hf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6 20.5 7v10L12 21.4 3.5 17V7Z"/><path d="M3.5 7 12 11.6 20.5 7M12 11.6V21.4"/></svg>模組 <b>${st.attempted}/${st.total}</b> 已開啟</span>
-      <span><svg class="hf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3.2l2.3-6.6 3.1 13.2 3-9.9 1.9 3.3H22"/></svg>平均精熟 <b>${st.mastery}%</b></span>
+      <span><svg class="hf-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h3.2l2.3-6.6 3.1 13.2 3-9.9 1.9 3.3H22"/></svg>平均精熟 <b>${st.mastery === null ? '尚未開啟' : st.mastery + '%'}</b></span>
     </div>`;
 
   const 分秒 = (ms) => {
@@ -236,9 +236,11 @@
   function renderProbe() {
     const box = U.qs('#probeBox');
     const pb = P.probeOf(pod.grade);
-    /* 題數不等於模組數：模組超過 PROBE_MAX 的艙（菁英艙 15 個）會等距抽 10 個。
-     * 這裡照 pod.topics.length 印的話，菁英艙的鈕會寫「15 題」然後只出 10 題。 */
-    const n題 = Math.min(MathLab.PROBE_MAX, pod.topics.length);
+    /* 題數不等於模組數，有兩個原因：模組超過 PROBE_MAX 的艙（菁英艙 15 個）
+     * 會等距抽 10 個，而混合抽題的那三個模組（PROBE_SKIP）根本不進檢測。
+     * 照 pod.topics.length 印的話，菁英艙的鈕會寫「15 題」然後只出 10 題。 */
+    const n題 = Math.min(MathLab.PROBE_MAX,
+      pod.topics.filter((t) => !MathLab.PROBE_SKIP.includes(t.id)).length);
     if (!pb) {
       box.innerHTML = `<div class="probe-cta">
         <div class="probe-cta-main">

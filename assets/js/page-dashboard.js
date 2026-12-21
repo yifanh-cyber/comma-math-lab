@@ -41,6 +41,7 @@
 
   function render() {
     const ov = P.overall(), gst = pod ? P.gradeStat(pod.grade) : null;
+    const 精熟 = gst ? gst.mastery : ov.mastery;
 
     // 本艙作答統計（只算這個年級的模組）
     let at = ov.attempts, co = ov.correct, scope = '全部學習艙';
@@ -57,27 +58,13 @@
      * 但學生可能在別的年級練了一堆題，看到「正確率 0%」會以為紀錄不見了。
      * 把別艙的題數一起寫在副標，數字才對得起來。 */
     const 別艙題數 = ov.attempts - at;
-    /* 全部學習艙的平均精熟要照模組數加權。原本把七艙的 mastery 直接平均，
-     * 可是各艙模組數不一樣（7、8、9 個都有），EX 的 9 個模組被當成
-     * 跟 L1 的 7 個一樣重 —— 只練 EX 的人，數字會被灌水約 1.3 倍。
-     * 攤平成模組清單再平均，一個模組就是一票。 */
-    const 全艙精熟 = (() => {
-      const all = CURRICULUM.reduce((a, g) => a.concat(g.topics), []);
-      if (!all.length) return 0;
-      /* 權重跟 gradeStat() 同一套：未滿 5 題打六折，沒作答算 0。
-       * 兩邊算法不一致的話，單艙頁跟全部頁會給出兜不起來的兩個數字。 */
-      const sum = all.reduce((a, t) => {
-        const s = P.topicStat(t.id);
-        return a + (s.attempts >= 5 ? s.mastery : s.attempts ? s.mastery * 0.6 : 0);
-      }, 0);
-      return Math.round(sum / all.length);
-    })();
-
     U.qs('#topStats').innerHTML = [
       ['RANK', ov.rank.name, `XP ${ov.xp}`],
       ['STARS', gst ? `${gst.stars}<small> / ${gst.maxStars}</small>` : `${ov.stars}<small> / ${ov.maxStars}</small>`, `${scope}星數`],
       ['ACCURACY', acc === null ? '—' : `${acc}<small>%</small>`, `作答 ${at} 題${pod && 別艙題數 > 0 ? `（其他艙另有 ${別艙題數} 題）` : ''}`],
-      ['MASTERY', `${gst ? gst.mastery : 全艙精熟}<small>%</small>`, '平均精熟'],
+      /* 單艙與全部都走 P 的 masteryOf()，兩個畫面才會是同一個數字；
+       * null 代表這個範圍一題都還沒作答，印「—」而不是 0%。 */
+      ['MASTERY', 精熟 === null ? '—' : `${精熟}<small>%</small>`, 精熟 === null ? '尚未開啟' : '平均精熟'],
       ['STREAK', `${ov.streak}<small> 天</small>`, '連續練習'],
     ].map(([k, v, zh]) =>
       `<div class="stat-cell"><div class="k">${k}</div><div class="v num">${v}</div>
@@ -93,12 +80,12 @@
         const s = P.topicStat(t.id);
         /* 整個名字傳下去，U.radar() 自己會折行。這裡砍字的話，
          * 「一元一次方程式」在圖上只會剩「一元一次」。 */
-        return { label: t.name, value: s.attempts ? s.mastery : 0 };
+        return { label: t.name, value: s.attempts ? s.mastery : null };
       });
       return `<div class="radar-card">
         <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
           <div><h4>${g.code} ${U.esc(g.name)}</h4><div class="sub">${U.crewPod(g.grade)} · ${g.en}</div></div>
-          <div class="mono" style="font-size:18px;font-weight:700;color:${st.mastery >= 60 ? 'var(--red)' : 'var(--txt-dim)'}">${st.mastery}%</div>
+          <div class="mono" style="font-size:18px;font-weight:700;color:${st.mastery >= 60 ? 'var(--red)' : 'var(--txt-dim)'}">${st.mastery === null ? '—' : st.mastery + '%'}</div>
         </div>
         ${U.radar(data)}
         <div style="margin-top:10px">${U.segBar(st.stars, st.maxStars)}</div>

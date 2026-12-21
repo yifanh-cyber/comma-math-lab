@@ -1920,6 +1920,8 @@ ruby rt {
 .radar .shape { fill: rgba(230, 57, 70, 0.22); stroke: var(--red-hi); stroke-width: 1.6; }
 .radar .pt { fill: var(--red-hi); }
 .radar text { font-family: var(--mono); font-size: 8.5px; fill: var(--txt-dim); }
+/* 一題都沒作答時畫在圓心的字。比軸標籤大一級，不然會被當成某個模組的名字。 */
+.radar text.radar-empty { font-size: 13px; letter-spacing: .08em; }
 
 .bars { display: flex; flex-direction: column; gap: 10px; }
 .bar-row { display: grid; grid-template-columns: 170px 1fr 48px; gap: 12px; align-items: center; font-size: 13.5px; }

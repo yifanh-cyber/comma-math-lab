@@ -19,7 +19,22 @@
   };
   const gcd = (a, b) => (b ? gcd(b, Math.abs(a % b)) : Math.abs(a));
   const lcm = (a, b) => (a / gcd(a, b)) * b;
-  const round = (n, p = 2) => Math.round(n * 10 ** p) / 10 ** p;
+  /* 剛好落在 0.5 的那一刀會被浮點誤差吃掉：3.14 × 9 × 9 × 90/360 的真值是
+   * 63.585，double 存成 63.58499999999999，直接 Math.round 四捨成 63.58，
+   * 跟孩子手算的 63.59 差一分。先乘一個相對誤差把它推回 0.5 以上再捨入。
+   * 取絕對值是為了讓負數也往外捨（Math.round(-2.5) 在 JS 會變 -2，
+   * 跟課本教的「四捨五入看絕對值」不一樣）。 */
+  const round = (n, p = 2) => {
+    const k = 10 ** p, x = n * k;
+    return Math.sign(x) * Math.round(Math.abs(x) * (1 + 1e-12)) / k;
+  };
+
+  /** 負數一律印數學減號 U+2212，跟題幹裡手寫的「−」同一個字元。
+   * 直接寫 `${-15}` 出來的是 ASCII 連字號，跟同一行的 − 寬度、高度都不一樣，
+   * 詳解讀起來像兩種符號混用。 */
+  const 負 = (n) => (n < 0 ? `−${-n}` : `${n}`);
+  /** 係數 1 不寫出來。課本印的是 x，不是 1x；孩子看到 1x 會以為是另一種東西。 */
+  const 項 = (v, s = 'x') => (v === 1 ? s : v === -1 ? `−${s}` : `${負(v)}${s}`);
 
   /** 分數排版 */
   const F = (n, d, whole) => {
@@ -1217,7 +1232,16 @@
         const dh = R(1, 4), dm = pick([20, 30, 40, 50].filter((x) => m1 + x > 60));
         const end = h1 * 60 + m1 + dh * 60 + dm;
         const eh = Math.floor(end / 60), em = end % 60;
-        return mcText(`${pick(名字)}從 ${h1} 點 ${m1} 分開始寫作業，<br>寫了 ${dh} 小時 ${dm} 分，什麼時候寫完？`,
+        /* 情境要配得上長度。dh 最大抽到 4，原本一律寫成「寫作業 4 小時 50 分」——
+         * 三年級的孩子知道自己的作業不會寫那麼久，情境一旦不成立，
+         * 他就不再把題目當成在描述一件事，直接跳過敘述去抓數字。
+         * 兩小時以內還是寫作業，再長就換成講得通的長時間活動。 */
+        const 名 = pick(名字);
+        const 長 = dh > 2;
+        const 事 = 長
+          ? `${名}一家人從 ${h1} 點 ${m1} 分出發去外婆家，<br>路上開了 ${dh} 小時 ${dm} 分`
+          : `${名}從 ${h1} 點 ${m1} 分開始寫作業，<br>寫了 ${dh} 小時 ${dm} 分`;
+        return mcText(`${事}，什麼時候${長 ? '到達' : '寫完'}？`,
           `${eh} 點 ${em} 分`,
           [`${h1 + dh} 點 ${em} 分`,
             `${eh} 點 ${(em + 10) % 60} 分`,
@@ -2451,7 +2475,7 @@
           hint: '一正一負就相減，結果跟絕對值大的那一個同號。',
           solution: ans > 0
             ? `${b} 的絕對值比較大，所以取正號：${b} − ${a} = ${ans}。`
-            : `${a} 的絕對值比較大，所以取負號：−(${a} − ${b}) = ${ans}。`,
+            : `${a} 的絕對值比較大，所以取負號：−(${a} − ${b}) = ${負(ans)}。`,
         });
       }
       if (t === 2) {
@@ -2473,20 +2497,20 @@
         const a = R(5, 30), b = R(5, 30), c = R(5, 30), d = Math.abs(a - b);
         return numQ(`計算：<b>|${a} − ${b}| − |−${c}|</b>`, d - c, {
           hint: '絕對值是這個數到 0 的距離，拆開來一定不是負的。',
-          solution: `|${a} − ${b}| = ${d}，|−${c}| = ${c}，${d} − ${c} = ${d - c}。`,
+          solution: `|${a} − ${b}| = ${d}，|−${c}| = ${c}，${d} − ${c} = ${負(d - c)}。`,
         });
       }
       if (t === 5) {
         const a = R(2, 6), n = pick([2, 3]), ans = (-a) ** n;
         return numQ(`計算：<b>(−${a})</b> 的 <b>${n}</b> 次方`, ans, {
           hint: '負數的偶數次方是正的，奇數次方是負的。',
-          solution: `${n} 是${n % 2 ? '奇' : '偶'}數，結果為${n % 2 ? '負' : '正'}；${a} 的 ${n} 次方 = ${a ** n}，所以答案是 ${ans}。`,
+          solution: `${n} 是${n % 2 ? '奇' : '偶'}數，結果為${n % 2 ? '負' : '正'}；${a} 的 ${n} 次方 = ${a ** n}，所以答案是 ${負(ans)}。`,
         });
       }
       const a = R(3, 15), b = R(2, 9), c = R(2, 9), d = R(3, 20);
       return numQ(`計算：<b>−${a} + ${b} × (−${c}) − (−${d})</b>`, -a - b * c + d, {
         hint: '先乘除後加減；「減去負數」要先改寫成「加上正數」。',
-        solution: `${b} × (−${c}) = −${b * c}；−${a} − ${b * c} + ${d} = ${-a - b * c + d}。`,
+        solution: `${b} × (−${c}) = −${b * c}；−${a} − ${b * c} + ${d} = ${負(-a - b * c + d)}。`,
       });
     },
 
@@ -2572,7 +2596,7 @@
         if (d === 0) return EXG['ex-linear'](lv);
         return numQ(`解方程式：<b>${a}x ${sign(b)} = ${c}x ${sign(d)}</b>，求 x 的值。`, x, {
           hint: '把含 x 的項移到同一邊，常數移到另一邊。',
-          solution: `${a}x − ${c}x = ${d} − ${b}，${a - c}x = ${d - b}，x = ${x}。`,
+          solution: `${a}x − ${c}x = ${負(d)} − ${b}，${項(a - c)} = ${負(d - b)}，x = ${x}。`,
         });
       }
       if (t === 2) {
@@ -2602,7 +2626,7 @@
       return numQ(`爸爸今年 <b>${dad}</b> 歲，兒子今年 <b>${son}</b> 歲。幾年後爸爸的年齡剛好是兒子的 <b>${k}</b> 倍？`, yr, {
         unit: '年',
         hint: `設 x 年後，列式 ${dad} + x = ${k}(${son} + x)。`,
-        solution: `${dad} + x = ${k}x + ${k * son}，${k - 1}x = ${dad - k * son}，x = ${yr} 年。`,
+        solution: `${dad} + x = ${項(k)} + ${k * son}，${項(k - 1)} = ${dad - k * son}，x = ${yr} 年。`,
       });
     },
 
@@ -2624,10 +2648,8 @@
             + `${大 * x + 小 * y - 小 * (x + y)} ÷ ${大 - 小} = ${x} 張全票。`,
         });
       }
-      /* 係數 1 不寫出來。原本一律 `${a1}x`，而四個係數各有 1/6 機率抽到 1，
-       * 至少出現一個「1x」的機率是 52.7% —— 這在任何一本課本裡都不會這樣印，
-       * 孩子還會以為 1x 跟 x 是兩種東西。 */
-      const 項 = (v, s) => (v === 1 ? s : `${v}${s}`);
+      /* 四個係數各有 1/6 機率抽到 1，至少出現一個「1x」的機率是 52.7%，
+       * 所以這裡一律走 項()（定義在檔案開頭）把係數 1 省掉。 */
       /* LV1 跟 LV2 原本抽同一組係數（四個都是 1～6），兩個難度出的題目
        * 完全無法分辨 —— LV1 就可能撞到 5x + 6y / 4x + 3y 這種要兩邊互乘的，
        * 而難度條卻寫著「入門」。
@@ -3491,10 +3513,17 @@
    * 在檢測階段就先累了，真正要練的時候反而不想開始。 */
   const PROBE_MAX = 10;
 
+  /* 混合抽題的模組不進檢測。ex-review（國小重點總複習）、ex-multi（跨單元綜合題）、
+   * ex-mock（全真模擬測驗）這三個本身就是從別的模組裡隨機抽題，抽到的那一題
+   * 考的是分數還是幾何完全看運氣 —— 答錯了，結果頁只能告訴學生「綜合題要加強」，
+   * 指不到任何一個真正要補的能力，而檢測的唯一用途就是定位能力。
+   * 它們在模組清單裡照舊，只是不當檢測題目。 */
+  const PROBE_SKIP = ['ex-review', 'ex-multi', 'ex-mock'];
+
   function buildProbe(grade) {
     const pod = CURRICULUM.find((g) => g.grade === Number(grade));
     if (!pod) return [];
-    const ts = pod.topics;
+    const ts = pod.topics.filter((t) => !PROBE_SKIP.includes(t.id));
     const 取 = ts.length <= PROBE_MAX
       ? ts.slice()
       : Array.from({ length: PROBE_MAX },
@@ -3520,7 +3549,7 @@
 
   global.MathLab = Object.assign(global.MathLab || {}, {
     CURRICULUM, GRADES, ELITE, EX_AIMS, CHALLENGE, CHALLENGES, challengeFor, TOPIC_INDEX, GENERATORS,
-    buildMission, buildProbe, PROBE_MAX,
+    buildMission, buildProbe, PROBE_MAX, PROBE_SKIP,
     BOOKS, BOOK_MAP,
     util: { R, pick, shuffle, gcd, lcm, round, F, reduce },
   });
