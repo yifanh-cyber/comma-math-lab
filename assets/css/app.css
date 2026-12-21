@@ -200,6 +200,52 @@ button { font-family: inherit; }
 .sfx-btn[aria-pressed="true"] { color: var(--red-hi); border-color: var(--red-line); }
 .sfx-lab { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; }
 
+/* 音效開關 + 背景音樂選單並排成一組 */
+.audio-ctl { display: inline-flex; align-items: center; }
+.bgm-wrap { position: relative; }
+.bgm-btn[aria-expanded="true"] { color: var(--red-hi); border-color: var(--red-line); background: var(--surf); }
+.bgm-pop {
+  position: absolute; top: calc(100% + 7px); right: 0; z-index: 40;
+  width: 288px; max-width: calc(100vw - 28px); padding: 10px;
+  border: 1px solid var(--red-line); border-radius: 3px;
+  background: rgba(10, 12, 22, 0.97);
+  box-shadow: 0 18px 48px -14px rgba(0, 0, 0, 0.9), 0 0 24px -10px var(--red-glow);
+}
+.bgm-head {
+  margin: 0 0 8px; font-family: var(--mono); font-size: 10px;
+  letter-spacing: 0.16em; color: var(--txt-dim);
+}
+.bgm-opt {
+  display: block; width: 100%; cursor: pointer; text-align: left;
+  margin-bottom: 4px; padding: 7px 9px; border-radius: 2px;
+  border: 1px solid transparent; background: transparent; color: var(--txt);
+}
+.bgm-opt:hover { border-color: var(--line); background: var(--surf); }
+.bgm-opt.on { border-color: var(--red-line); background: var(--red-soft); }
+.bgm-nm { display: flex; align-items: baseline; gap: 7px; font-size: 13px; font-weight: 700; color: var(--white); }
+.bgm-nm i {
+  font-style: normal; font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.1em; color: var(--txt-dim);
+}
+.bgm-zh { display: block; margin-top: 2px; font-size: 11px; line-height: 1.5; color: var(--txt-dim); }
+.bgm-note {
+  margin: 6px 0 0; font-family: var(--mono); font-size: 9px;
+  letter-spacing: 0.06em; color: var(--txt-dim);
+}
+/* 窄螢幕上 288px 的選單貼著按鈕右緣會往左溢出到畫面外（375px 的手機會被切掉 44px，
+ * 左邊那欄中文直接看不到），所以改成脫離按鈕、直接對齊視窗兩側留 14px。
+ * 用 fixed 而不是調 right 的負值：負值是在賭按鈕的位置，而按鈕會隨導覽列換行上下跑。 */
+@media (max-width: 420px) {
+  .bgm-pop {
+    position: fixed; top: auto; left: 14px; right: 14px; width: auto; max-width: none;
+    margin-top: 7px;
+    /* 六個選項疊起來有 500px 高，比手機可視區還高 —— 不設上限的話最後兩首
+     * （反應爐、實驗室日常）會掉到畫面外，而 fixed 的東西是不會跟著頁面捲的。
+     * 210px 約等於按鈕在標題列裡的高度，再留一點底部邊距。 */
+    max-height: calc(100vh - 210px); overflow-y: auto; overscroll-behavior: contain;
+  }
+}
+
 .console-live {
   display: flex; align-items: center; gap: 7px;
   font-family: var(--mono); font-size: 11px; color: var(--txt-dim);
@@ -2015,7 +2061,11 @@ ruby rt {
 }
 @media (max-width: 620px) {
   .shell { padding: 0 16px; }
-  .console { position: static; }
+  /* 手機上不黏頂（標題列會吃掉快三分之一的畫面），但 z-index 要留著：
+   * .console 的 backdrop-filter 本來就會開一個堆疊脈絡，position 一旦變 static，
+   * z-index: 50 就失效、整個標題列掉到 main（z-index: 1）後面 ——
+   * 背景音樂選單展開後會被下面的主視覺蓋掉一半。relative 不黏頂，但 z-index 有效。 */
+  .console { position: relative; }
   .console-inner { padding: 8px 16px; height: auto; min-height: 56px; flex-wrap: wrap; gap: 10px; }
   .console-live { display: none; }
   /* 手機上品牌縮一階。字樣是圖，縮太多「實驗室」就糊了，
@@ -2030,7 +2080,8 @@ ruby rt {
   .col-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat-cell .v { font-size: 20px; }
   /* 手機上所有可點的東西至少 44px 高，手指按得到 */
-  .btn, .btn-sm, .choice, .console-nav a, .sfx-btn, .zy-toggle, .warp-skip, .hw-chip, .say-btn {
+  .btn, .btn-sm, .choice, .console-nav a, .sfx-btn, .zy-toggle, .warp-skip, .hw-chip, .say-btn,
+  .bgm-opt {
     min-height: 44px;
   }
   /* 題目長的時候朗讀鈕跟著被擠扁，手機上改成放到題目下面一整列 */

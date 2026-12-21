@@ -212,9 +212,12 @@
         <nav class="console-nav" aria-label="主選單">
           ${NAV.map((n) => `<a href="${n.href}" class="${n.key === active ? 'on' : ''}"${n.key === active ? ' aria-current="page"' : ''}>${n.label}</a>`).join('')}
         </nav>
-        <button class="sfx-btn" id="sfxBtn" type="button" aria-pressed="${S.on}"
-          aria-label="開啟或關閉宇宙音效與背景音樂"
-          title="開啟／關閉宇宙音效">${sfxIcon(S.on)}</button>
+        <div class="audio-ctl">
+          <button class="sfx-btn" id="sfxBtn" type="button" aria-pressed="${S.on}"
+            aria-label="開啟或關閉宇宙音效與背景音樂"
+            title="開啟／關閉宇宙音效">${sfxIcon(S.on)}</button>
+          ${bgmMarkup()}
+        </div>
       </div>`;
     const b = qs('#sfxBtn');
     b.addEventListener('click', () => {
@@ -222,9 +225,76 @@
       b.setAttribute('aria-pressed', String(S.on));
       b.innerHTML = sfxIcon(S.on);
     });
+    bindBgm();
   }
 
-  const S = global.MathLab.sfx || { on: false, setOn() {}, play() {}, ambient() {} };
+  /* 背景音樂選單。音效開關只管「要不要有聲音」，這顆管「要哪一首」——
+   * 兩件事分開兩顆鈕，不要做成一顆按鈕按六下循環：
+   * 想從第一首換到第五首要按四下，而且每按一下音樂都重啟一次。 */
+  function bgmMarkup() {
+    const list = S.MUSIC || [];
+    if (list.length < 2) return '';
+    const cur = list.find((m) => m.key === S.music) || list[0];
+    return `
+      <div class="bgm-wrap">
+        <button class="sfx-btn bgm-btn" id="bgmBtn" type="button" aria-expanded="false"
+          aria-haspopup="true" aria-label="選擇背景音樂風格，目前是${cur.name}"
+          title="選擇背景音樂風格">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none"
+            stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>
+          </svg><span class="sfx-lab" id="bgmLab">${esc(cur.en)}</span>
+        </button>
+        <div class="bgm-pop" id="bgmPop" hidden>
+          <p class="bgm-head">背景音樂風格</p>
+          ${list.map((m) => `
+            <button class="bgm-opt${m.key === cur.key ? ' on' : ''}" type="button" data-bgm="${m.key}">
+              <span class="bgm-nm">${esc(m.name)}<i>${esc(m.en)}</i></span>
+              <span class="bgm-zh">${esc(m.zh)}</span>
+            </button>`).join('')}
+          <p class="bgm-note">換了會從頭播放。選擇會記在這台裝置上。</p>
+        </div>
+      </div>`;
+  }
+
+  function bindBgm() {
+    const btn = qs('#bgmBtn');
+    const pop = qs('#bgmPop');
+    if (!btn || !pop) return;
+    const open = (v) => {
+      pop.hidden = !v;
+      btn.setAttribute('aria-expanded', String(v));
+    };
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      open(pop.hidden);
+    });
+    pop.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const o = e.target.closest('[data-bgm]');
+      if (!o) return;
+      S.setMusic(o.dataset.bgm);
+      /* 沒開音效時也讓選，但要讓人知道現在還是靜音的 —— 不然選了半天沒聲音，
+       * 第一個念頭會是「這個功能壞了」而不是「我忘了開喇叭」。 */
+      if (!S.on) S.setOn(true);
+      qsa('.bgm-opt', pop).forEach((x) => x.classList.toggle('on', x === o));
+      const cur = (S.MUSIC || []).find((m) => m.key === o.dataset.bgm);
+      if (cur) {
+        const lab = qs('#bgmLab');
+        if (lab) lab.textContent = cur.en;
+        btn.setAttribute('aria-label', `選擇背景音樂風格，目前是${cur.name}`);
+      }
+      open(false);
+    });
+    /* 點空白處與按 Esc 都要能關。彈出層蓋在畫面上卻只能再按一次原來那顆鈕才關得掉，
+     * 在手機上等於要去戳一顆已經被選單蓋住一半的按鈕。 */
+    document.addEventListener('click', () => open(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+  }
+
+  /* MUSIC 給空陣列，bgmMarkup() 就會整塊不輸出 —— 沒有音訊的頁面不要留一顆打不開的鈕 */
+  const S = global.MathLab.sfx
+    || { on: false, music: '', MUSIC: [], setOn() {}, setMusic() {}, play() {}, ambient() {} };
 
   /** 喇叭圖示；關閉時少兩道音波並打一條斜線 */
   function sfxIcon(isOn) {

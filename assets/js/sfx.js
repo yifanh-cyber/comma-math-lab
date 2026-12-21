@@ -254,27 +254,12 @@
   }
 
   /* ---------- 背景音樂：即時生成的太空任務配樂 ----------
-   * A 小調、84 BPM、4/4。一小節 4 拍，八小節一輪，四輪一個大段落。
-   * 有鼓、有十六分音符的固定音型（ostinato）、有銅管齊奏，
-   * 不是單純的長音墊子 —— 長音墊子聽起來會像誦經。
-   * 音高數字都是相對 A3(220Hz) 的半音。 */
-  const BPM = 84;
-  const BEAT = 60 / BPM;
-  const BAR = BEAT * 4;
+   * 六種風格各自有自己的速度、拍號、和弦與編曲（定義在下面的 MUSIC）。
+   * 六種都有鼓與律動 —— 純長音墊子聽起來會像誦經，不是配樂。
+   * 音高數字都是相對 A3(220Hz) 的半音：A=0、C=3、D=5、E=7、F=-4、G=10。 */
   /* 配樂這一層的標準音量。duck() 壓完要回到這個值，所以抽成常數，
    * 不然兩邊各寫一次 0.62，改了一邊就會讓音樂再也回不到原來的大小。 */
   const AMB_VOL = 0.62;
-  /* 八小節：Am - Am - F - F - C - C - Em - E（最後一格用大三和弦，回到 Am 更有推力） */
-  const PROG = [
-    { bass: -24, pad: [0, 7, 12, 15, 19], arp: [0, 7, 12, 15] },        // Am add9
-    { bass: -24, pad: [0, 7, 12, 15, 19], arp: [0, 7, 12, 19] },        // Am
-    { bass: -29, pad: [-4, 3, 8, 12, 17], arp: [-5, 0, 3, 12] },        // Fmaj7
-    { bass: -29, pad: [-4, 3, 8, 12, 17], arp: [-5, 3, 8, 12] },        // F
-    { bass: -33, pad: [-9, -2, 3, 7, 12], arp: [-9, -2, 3, 7] },        // Cmaj7
-    { bass: -33, pad: [-9, -2, 3, 7, 12], arp: [-9, 3, 7, 12] },        // C
-    { bass: -26, pad: [-5, 2, 7, 11, 14], arp: [-5, 2, 7, 11] },        // Em7
-    { bass: -17, pad: [-5, 4, 7, 11, 16], arp: [-5, 4, 7, 11] },        // E（導回 Am）
-  ];
   /* 旋律只走小調五聲音階，隨便挑都不會跟和弦打架 */
   const PENTA = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
   const hz = (st) => 220 * Math.pow(2, st / 12);
@@ -555,6 +540,350 @@
     收尾(lfo, lg);
   }
 
+  /* =========================================================
+   *  六種背景音樂風格
+   *
+   *  每一種都自己決定速度、拍號、和弦進行與編曲，不是同一首歌換個音色 ——
+   *  換了風格要在三秒內聽得出是不同的曲子，不然這個選單沒有意義。
+   *  六種的共同底線是都要有鼓與律動：只有長音墊子的那種會被聽成誦經。
+   *
+   *  render(t0, n, g, M) 畫一個小節：
+   *    t0 這一小節的起點（AudioContext 時間）、n 第幾小節（從 0 開始一直累加）、
+   *    g 這一層的輸出、M 風格本身（M.beatSec 一拍幾秒、M.barSec 一小節幾秒）。
+   *  段落用 Math.floor(n / prog.length) % 4 算，四個段落輪一次，
+   *  讓整首有起伏 —— 從頭到尾一樣重的曲子聽十分鐘就會想關掉。
+   *
+   *  dust 是底下那層雜訊的個性：[中心頻率, 掃動範圍, 掃動速度, 音量]。
+   *  同樣一組鼓，雜訊擺在 600Hz 跟 2800Hz 聽起來是兩個不同的空間。
+   * ========================================================= */
+  const MUSIC = [
+    {
+      key: 'mission', name: '任務進行曲', en: 'MISSION',
+      zh: 'A 小調 84 BPM。鼓、十六分音符固定音型與銅管齊奏，正在執行任務的那種推力。',
+      bpm: 84, beats: 4, dust: [1800, 1000, 0.047, 0.045],
+      /* 八小節：Am - Am - F - F - C - C - Em - E（最後一格用大三和弦，回到 Am 更有推力） */
+      prog: [
+        { bass: -24, pad: [0, 7, 12, 15, 19], arp: [0, 7, 12, 15] },      // Am add9
+        { bass: -24, pad: [0, 7, 12, 15, 19], arp: [0, 7, 12, 19] },      // Am
+        { bass: -29, pad: [-4, 3, 8, 12, 17], arp: [-5, 0, 3, 12] },      // Fmaj7
+        { bass: -29, pad: [-4, 3, 8, 12, 17], arp: [-5, 3, 8, 12] },      // F
+        { bass: -33, pad: [-9, -2, 3, 7, 12], arp: [-9, -2, 3, 7] },      // Cmaj7
+        { bass: -33, pad: [-9, -2, 3, 7, 12], arp: [-9, 3, 7, 12] },      // C
+        { bass: -26, pad: [-5, 2, 7, 11, 14], arp: [-5, 2, 7, 11] },      // Em7
+        { bass: -17, pad: [-5, 4, 7, 11, 16], arp: [-5, 4, 7, 11] },      // E（導回 Am）
+      ],
+      render(t0, n, g, M) {
+        const c = M.prog[n % 8];
+        const B = M.beatSec;
+        /* 四段循環：0 只有墊子（呼吸）、1 進律動、2 全員、3 收起來再推上去。 */
+        const sec = Math.floor(n / 8) % 4;
+        const full = sec === 2;
+        const groove = sec >= 1;
+
+        /* 墊子：全程都在，但在有鼓的段落退到背景去 */
+        padVoice(t0, hz(c.bass + 12), M.barSec * 1.1, groove ? 0.05 : 0.1, g);
+        c.pad.forEach((st, i) => padVoice(t0 + i * 0.12, hz(st), M.barSec * 1.05, groove ? 0.025 : 0.045, g));
+
+        /* 低音：第 1、2+、4 拍，切分讓它往前推 */
+        [0, 1.5, 3].forEach((b, i) => bassVoice(t0 + b * B, hz(c.bass), B * (i === 1 ? 1.4 : 1.2), 0.3, g));
+
+        if (groove) {
+          /* 大鼓：第 1 拍與第 3 拍後半，backbeat 的推力來源 */
+          kick(t0, 0.75, g);
+          kick(t0 + 2.5 * B, 0.6, g);
+          if (n % 2 === 1) kick(t0 + 3.5 * B, 0.45, g);
+          /* 十六分音符的固定音型：音型固定、起點隨機跳，聽起來才有人在彈 */
+          for (let i = 0; i < 16; i++) {
+            if (i % 2 === 1 && Math.random() < 0.45) continue;
+            const st = c.arp[(i + n) % c.arp.length] + 12 * (i % 8 < 4 ? 1 : 2);
+            pluck(t0 + i * B / 4, hz(st), (i % 4 === 0 ? 0.075 : 0.045) * (full ? 1.2 : 1), g);
+          }
+          /* 碎星：八分音符的反拍 */
+          for (let i = 0; i < 8; i++) tick(t0 + (i + 0.5) * B / 2, i % 2 ? 0.02 : 0.035, g);
+        }
+
+        /* 段落開頭砸一下太鼓，讓人知道「換段了」 */
+        if (n % 8 === 0) taiko(t0, 0.95, g);
+
+        /* 銅管：全員段落的第 1、3 拍齊奏，這是「震撼」的來源 */
+        if (full && n % 2 === 0) {
+          c.pad.slice(0, 3).forEach((st) => {
+            brass(t0, hz(st - 12), B * 1.6, 0.05, g);
+            brass(t0 + 2 * B, hz(st - 12), B * 1.4, 0.038, g);
+          });
+        }
+
+        /* 每段最後一小節掃一道上升音接下一段 */
+        if (n % 8 === 7) riser(t0 + M.barSec * 0.35, M.barSec * 0.65, 0.07, g);
+
+        /* 鐘聲：安靜段落當主旋律，熱鬧段落只剩點綴 */
+        const bells = sec === 0 ? 2 + Math.floor(Math.random() * 2) : (Math.random() < 0.4 ? 1 : 0);
+        for (let i = 0; i < bells; i++) {
+          bellVoice(t0 + Math.floor(Math.random() * 4) * B,
+            hz(c.bass + 24 + PENTA[Math.floor(Math.random() * PENTA.length)]),
+            0.05 + Math.random() * 0.035, g);
+        }
+      },
+    },
+    {
+      key: 'drift', name: '深空巡航', en: 'DEEP DRIFT',
+      zh: 'D 小調 66 BPM。鼓打在一、三拍的半速律動，水晶音與遠方的鐘當旋律，適合長時間寫題。',
+      bpm: 66, beats: 4, dust: [820, 420, 0.031, 0.055],
+      /* Dm - Dm - B♭ - B♭ - F - F - C - C：四個和弦各佔兩小節，慢慢地轉 */
+      prog: [
+        { bass: -19, pad: [5, 12, 17, 20, 24], arp: [5, 12, 17, 24] },    // Dm
+        { bass: -19, pad: [5, 12, 17, 20, 24], arp: [5, 17, 20, 24] },    // Dm
+        { bass: -23, pad: [1, 8, 13, 17, 20], arp: [1, 8, 13, 20] },      // B♭
+        { bass: -23, pad: [1, 8, 13, 17, 20], arp: [1, 13, 17, 20] },     // B♭
+        { bass: -28, pad: [-4, 3, 8, 12, 15], arp: [-4, 3, 8, 15] },      // F
+        { bass: -28, pad: [-4, 3, 8, 12, 15], arp: [-4, 8, 12, 15] },     // F
+        { bass: -21, pad: [3, 10, 15, 19, 22], arp: [3, 10, 15, 22] },    // C
+        { bass: -21, pad: [3, 10, 15, 19, 22], arp: [3, 15, 19, 22] },    // C
+      ],
+      render(t0, n, g, M) {
+        const c = M.prog[n % 8];
+        const B = M.beatSec;
+        const sec = Math.floor(n / 8) % 4;
+        const groove = sec !== 0;
+
+        /* 這一首的墊子是主角，所以就算有鼓也不退到背景 */
+        padVoice(t0, hz(c.bass + 12), M.barSec * 1.15, 0.085, g);
+        c.pad.forEach((st, i) => padVoice(t0 + i * 0.22, hz(st), M.barSec * 1.1, 0.04, g));
+
+        /* 低音只踩第 1 拍跟第 3 拍半，長一點，讓小節聽起來是飄的不是走的 */
+        bassVoice(t0, hz(c.bass), B * 2.2, 0.26, g);
+        bassVoice(t0 + 2.5 * B, hz(c.bass + 7), B * 1.3, 0.16, g);
+
+        if (groove) {
+          /* 半速律動：一小節只有兩下鼓。66 BPM 再打四分音符會變成催眠節拍器。 */
+          kick(t0, 0.6, g);
+          kick(t0 + 2 * B, 0.42, g);
+          /* 反拍的碎星只有兩顆，留白比填滿重要 */
+          tick(t0 + 1.5 * B, 0.03, g);
+          tick(t0 + 3.5 * B, 0.022, g);
+        }
+
+        if (n % 8 === 0) taiko(t0, 0.7, g);
+
+        /* 水晶琶音：慢速上行，一小節四顆，是這一首的辨識度來源 */
+        if (sec >= 2) {
+          c.arp.forEach((st, i) => crystal(t0 + i * B * 0.9, hz(st + 12), B * 1.6, 0.045, g));
+        }
+
+        /* 鐘聲全程都有，而且比任務進行曲多 —— 這一首的旋律就是鐘 */
+        const bells = sec === 0 ? 3 : 2;
+        for (let i = 0; i < bells; i++) {
+          bellVoice(t0 + Math.random() * M.barSec * 0.85,
+            hz(c.bass + 24 + PENTA[Math.floor(Math.random() * PENTA.length)]),
+            0.05 + Math.random() * 0.03, g);
+        }
+
+        if (n % 8 === 7) riser(t0 + M.barSec * 0.5, M.barSec * 0.5, 0.05, g);
+      },
+    },
+    {
+      key: 'pulse', name: '脈衝加速', en: 'PULSE DRIVE',
+      zh: 'A 小調 126 BPM。大鼓每一拍都踩，八分音符的電子音型，限時挑戰時用這首。',
+      bpm: 126, beats: 4, dust: [3200, 900, 0.09, 0.03],
+      /* Am - F - C - G：四小節一輪，轉得快，速度感才出得來 */
+      prog: [
+        { bass: -24, pad: [0, 7, 12, 15, 19], arp: [0, 7, 12, 15, 19, 15, 12, 7] },   // Am
+        { bass: -28, pad: [-4, 3, 8, 12, 15], arp: [-4, 3, 8, 12, 15, 12, 8, 3] },    // F
+        { bass: -21, pad: [3, 10, 15, 19, 22], arp: [3, 10, 15, 19, 22, 19, 15, 10] },// C
+        { bass: -26, pad: [-2, 5, 10, 14, 17], arp: [-2, 5, 10, 14, 17, 14, 10, 5] }, // G
+      ],
+      render(t0, n, g, M) {
+        const c = M.prog[n % 4];
+        const B = M.beatSec;
+        const sec = Math.floor(n / 4) % 4;
+        const full = sec >= 2;
+
+        /* 墊子壓得很低：這一首的空間感來自殘響與律動，不是和弦牆 */
+        c.pad.slice(0, 3).forEach((st) => padVoice(t0, hz(st), M.barSec * 1.05, 0.018, g));
+
+        /* 四分音符的大鼓，每一拍都踩 —— 這就是「加速」的全部來源 */
+        for (let i = 0; i < 4; i++) kick(t0 + i * B, i === 0 ? 0.8 : 0.62, g);
+        /* 低音跟著大鼓走八分音符，第 2、4 拍的後半抬高五度 */
+        for (let i = 0; i < 8; i++) {
+          bassVoice(t0 + i * B / 2, hz(c.bass + (i % 4 === 3 ? 7 : 0)), B * 0.42, 0.26, g);
+        }
+        /* 反拍碎星：每個八分音符的後半，這是 off-beat 的 hi-hat */
+        for (let i = 0; i < 8; i++) tick(t0 + (i + 0.5) * B / 2, i % 2 ? 0.028 : 0.042, g);
+
+        /* 電子音型：八個音走完一小節，sec 越後面彈得越滿 */
+        c.arp.forEach((st, i) => {
+          if (!full && i % 2 === 1) return;
+          pluck(t0 + i * B / 2, hz(st + 12), i % 4 === 0 ? 0.08 : 0.055, g);
+        });
+
+        if (n % 4 === 0) taiko(t0, 0.85, g);
+        /* 銅管短促地戳在第 1 拍，像警示燈 */
+        if (full && n % 2 === 0) {
+          c.pad.slice(0, 2).forEach((st) => brass(t0, hz(st - 12), B * 0.8, 0.045, g));
+        }
+        if (n % 4 === 3 && sec === 3) riser(t0 + M.barSec * 0.4, M.barSec * 0.6, 0.075, g);
+      },
+    },
+    {
+      key: 'nebula', name: '星雲圓舞', en: 'NEBULA WALTZ',
+      zh: '3/4 拍 96 BPM。一小節三拍的圓舞曲，鼓在第一拍、碎星在二三拍，整首會搖。',
+      bpm: 96, beats: 3, dust: [1400, 700, 0.055, 0.04],
+      /* 六個和弦走一輪，3/4 拍：Am - Dm - G - C - F - E */
+      prog: [
+        { bass: -24, pad: [0, 7, 12, 15, 19], arp: [12, 19, 24] },        // Am
+        { bass: -19, pad: [5, 12, 17, 20, 24], arp: [17, 24, 29] },       // Dm
+        { bass: -26, pad: [-2, 5, 10, 14, 17], arp: [10, 17, 22] },       // G
+        { bass: -21, pad: [3, 10, 15, 19, 22], arp: [15, 22, 27] },       // C
+        { bass: -28, pad: [-4, 3, 8, 12, 15], arp: [8, 15, 20] },         // F
+        { bass: -17, pad: [-5, 4, 7, 11, 16], arp: [7, 16, 19] },         // E（導回 Am）
+      ],
+      render(t0, n, g, M) {
+        const c = M.prog[n % 6];
+        const B = M.beatSec;
+        const sec = Math.floor(n / 6) % 4;
+        const groove = sec !== 0;
+
+        padVoice(t0, hz(c.bass + 12), M.barSec * 1.2, 0.07, g);
+        c.pad.forEach((st, i) => padVoice(t0 + i * 0.15, hz(st), M.barSec * 1.1, 0.035, g));
+
+        /* 蓬、恰、恰：低音踩第 1 拍，和弦音點在第 2、3 拍，圓舞曲就是這個形狀 */
+        bassVoice(t0, hz(c.bass), B * 1.1, 0.3, g);
+        if (groove) {
+          kick(t0, 0.68, g);
+          [1, 2].forEach((b) => {
+            tick(t0 + b * B, 0.03, g);
+            c.pad.slice(1, 3).forEach((st) => pluck(t0 + b * B, hz(st), 0.04, g));
+          });
+        }
+
+        /* 三連音的水晶琶音，一拍一顆，跟著三拍一起轉 */
+        if (sec >= 2) c.arp.forEach((st, i) => crystal(t0 + i * B, hz(st), B * 1.2, 0.05, g));
+
+        if (n % 6 === 0) taiko(t0, 0.8, g);
+        const bells = sec === 0 ? 2 : 1;
+        for (let i = 0; i < bells; i++) {
+          bellVoice(t0 + Math.floor(Math.random() * 3) * B,
+            hz(c.bass + 24 + PENTA[Math.floor(Math.random() * PENTA.length)]),
+            0.045 + Math.random() * 0.03, g);
+        }
+        if (n % 6 === 5) riser(t0 + M.barSec * 0.45, M.barSec * 0.55, 0.055, g);
+      },
+    },
+    {
+      key: 'core', name: '反應爐', en: 'REACTOR CORE',
+      zh: 'A 小調 72 BPM，低音半音下行。太鼓、低頻轟鳴與長銅管，像站在引擎室裡。',
+      bpm: 72, beats: 4, dust: [420, 240, 0.023, 0.07],
+      /* 低音半音往下走 A - A♭ - G - F♯，上面維持小調 —— 經典的「壓迫感」寫法 */
+      prog: [
+        { bass: -24, pad: [0, 7, 12, 15, 19], arp: [0, 12, 15] },         // Am
+        { bass: -25, pad: [0, 7, 11, 15, 19], arp: [0, 11, 15] },         // Am/A♭
+        { bass: -26, pad: [-2, 7, 10, 15, 19], arp: [-2, 10, 15] },       // Am/G
+        { bass: -27, pad: [-3, 6, 9, 15, 18], arp: [-3, 9, 15] },         // Am/F♯
+      ],
+      render(t0, n, g, M) {
+        const c = M.prog[n % 4];
+        const B = M.beatSec;
+        const sec = Math.floor(n / 4) % 4;
+        const full = sec >= 2;
+
+        /* 墊子開很低、很厚：這一首的重量在下半部 */
+        padVoice(t0, hz(c.bass + 12), M.barSec * 1.15, 0.1, g);
+        c.pad.forEach((st, i) => padVoice(t0 + i * 0.1, hz(st - 12), M.barSec * 1.05, 0.04, g));
+
+        /* 低頻轟鳴鋪滿整小節，是引擎室的底噪 */
+        rumble(t0, M.barSec * 1.1, full ? 0.075 : 0.05, g);
+
+        bassVoice(t0, hz(c.bass), B * 1.8, 0.34, g);
+        bassVoice(t0 + 2 * B, hz(c.bass), B * 1.6, 0.28, g);
+
+        if (sec !== 0) {
+          /* 太鼓打一、三拍，大鼓補在二拍半與四拍半，重拍很清楚 */
+          taiko(t0, 0.9, g);
+          taiko(t0 + 2 * B, 0.7, g);
+          kick(t0 + 1.5 * B, 0.5, g);
+          if (n % 2 === 1) kick(t0 + 3.5 * B, 0.55, g);
+        }
+
+        /* 銅管長音：和弦整個撐住兩拍，這是「引擎在出力」的聲音 */
+        if (full) {
+          c.pad.slice(0, 3).forEach((st, i) => {
+            brass(t0 + i * 0.05, hz(st - 12), B * 2.4, 0.055, g);
+            brass(t0 + 2 * B + i * 0.05, hz(st - 12), B * 1.8, 0.04, g);
+          });
+        }
+
+        /* 音型很稀疏：只有三顆，而且在高八度，讓低頻有空間 */
+        if (sec >= 1) c.arp.forEach((st, i) => pluck(t0 + (i * 1.5 + 0.5) * B, hz(st + 24), 0.05, g));
+
+        if (n % 4 === 3 && sec === 3) riser(t0 + M.barSec * 0.3, M.barSec * 0.7, 0.085, g);
+      },
+    },
+    {
+      key: 'lab', name: '實驗室日常', en: 'LAB ROUTINE',
+      zh: 'C 大調 104 BPM。輕快的大調，木質音色與八分音符搖擺，低年級的學習艙適合這首。',
+      bpm: 104, beats: 4, dust: [2400, 600, 0.07, 0.028],
+      /* C - Am - F - G：最好聽也最安全的四個和弦，大調，不要小調的沉 */
+      prog: [
+        { bass: -21, pad: [3, 10, 15, 19, 22], arp: [3, 10, 15, 19] },    // C
+        { bass: -24, pad: [0, 7, 12, 15, 19], arp: [0, 7, 12, 15] },      // Am
+        { bass: -28, pad: [-4, 3, 8, 12, 15], arp: [-4, 3, 8, 12] },      // F
+        { bass: -26, pad: [-2, 5, 10, 14, 17], arp: [-2, 5, 10, 14] },    // G
+      ],
+      render(t0, n, g, M) {
+        const c = M.prog[n % 4];
+        const B = M.beatSec;
+        const sec = Math.floor(n / 4) % 4;
+        const groove = sec !== 0;
+
+        padVoice(t0, hz(c.bass + 12), M.barSec * 1.05, groove ? 0.045 : 0.075, g);
+        c.pad.forEach((st, i) => padVoice(t0 + i * 0.1, hz(st), M.barSec, groove ? 0.022 : 0.038, g));
+
+        /* 低音走根音、五度、根音、六度，像兒歌的伴奏 */
+        [0, 7, 0, 9].forEach((off, i) => bassVoice(t0 + i * B, hz(c.bass + off), B * 0.85, 0.24, g));
+
+        if (groove) {
+          /* 鼓很輕：一、三拍，重點在搖擺不在力度 */
+          kick(t0, 0.55, g);
+          kick(t0 + 2 * B, 0.45, g);
+          /* 八分音符的碎星鋪滿，像搖鈴 —— 這是「輕快」的來源 */
+          for (let i = 0; i < 8; i++) tick(t0 + i * B / 2, i % 2 ? 0.032 : 0.018, g);
+        }
+
+        /* 木質音型：八分音符，上行再下行，sec 2 之後加高八度的回聲 */
+        c.arp.forEach((st, i) => {
+          pluck(t0 + i * B, hz(st + 12), i === 0 ? 0.075 : 0.05, g);
+          if (sec >= 2) pluck(t0 + (i + 0.5) * B, hz(st + 24), 0.03, g);
+        });
+
+        if (n % 4 === 0) taiko(t0, 0.6, g);
+        if (sec === 0 || Math.random() < 0.3) {
+          bellVoice(t0 + Math.floor(Math.random() * 4) * B,
+            hz(c.bass + 24 + PENTA[Math.floor(Math.random() * PENTA.length)]),
+            0.04 + Math.random() * 0.025, g);
+        }
+      },
+    },
+  ];
+  MUSIC.forEach((m) => { m.beatSec = 60 / m.bpm; m.barSec = m.beatSec * m.beats; });
+
+  /* 選了哪一首存在這裡。跟音效開關分開存：關掉音效不應該忘記選過的風格，
+   * 不然每次重開都要再選一次。 */
+  const MUSIC_KEY = 'commaMathLab.music';
+  let musicKey = MUSIC[0].key;
+  try {
+    const saved = localStorage.getItem(MUSIC_KEY);
+    if (MUSIC.some((m) => m.key === saved)) musicKey = saved;
+  } catch (e) { /* 無痕模式讀不到就用預設 */ }
+  const curMusic = () => MUSIC.find((m) => m.key === musicKey) || MUSIC[0];
+
+  /** 換背景音樂。正在播就重啟 —— 中途換拍號會錯拍，整首重來比較乾淨。 */
+  function setMusic(key) {
+    if (!MUSIC.some((m) => m.key === key) || key === musicKey) return;
+    musicKey = key;
+    try { localStorage.setItem(MUSIC_KEY, key); } catch (e) { /* 無痕模式略過 */ }
+    if (amb) { ambient(false); setTimeout(() => ambient(true), 1300); }
+  }
+
   /** 長音效播放期間把背景音樂讓開（混音台上的 sidechain，只是手動排程）。
    *  解鎖傳說標本那 5 秒如果跟配樂的銅管正面對撞，兩邊都聽不清楚。
    *  回程刻意拉長到 0.6 秒，音樂慢慢浮回來比較像電影，切回去會很突兀。 */
@@ -571,7 +900,7 @@
     g.linearRampToValueAtTime(AMB_VOL, t + dur + 0.6);
   }
 
-  /** 背景音樂：和弦墊 + 低頻 + 隨機鐘聲，另加一層緩慢掃過的星塵雜訊 */
+  /** 背景音樂：照目前選的風格一小節一小節排程，另加一層緩慢掃過的星塵雜訊 */
   function ambient(start) {
     if (!boot()) return;
     if (!start || !on) {
@@ -590,27 +919,34 @@
     if (amb) return;
     if (ctx.state === 'suspended') ctx.resume();
 
+    /* 整首期間都用同一個 M。中途不會變 —— setMusic() 是整首重啟，
+     * 不是換到一半就改拍號，不然同一小節裡會有兩種拍長。 */
+    const M = curMusic();
     const g = ctx.createGain();
     g.gain.value = 0;
     g.connect(master);
     g.gain.linearRampToValueAtTime(AMB_VOL, ctx.currentTime + 2.5);
     const nodes = [];
 
-    /* 星塵：窄帶雜訊慢慢在高頻來回掃，像艙外的太陽風 */
+    /* 星塵：窄帶雜訊慢慢來回掃，像艙外的太陽風。
+     * 四個數字由風格決定（M.dust = [中心頻率, 掃動範圍, 掃動速度, 音量]），
+     * 反應爐在 420Hz 低鳴、脈衝加速在 3200Hz 嘶聲 —— 連「房間的聲音」都換掉，
+     * 六種風格才真的像六個地方，而不是同一首換鼓點。 */
+    const [dFreq, dSweep, dRate, dVol] = M.dust;
     const n = ctx.createBufferSource();
     n.buffer = noise;
     n.loop = true;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = 1800;
+    bp.frequency.value = dFreq;
     bp.Q.value = 1.1;
     const sw = ctx.createOscillator();
-    sw.frequency.value = 0.047;
+    sw.frequency.value = dRate;
     const sg = ctx.createGain();
-    sg.gain.value = 1000;
+    sg.gain.value = dSweep;
     sw.connect(sg); sg.connect(bp.frequency);
     const ng = ctx.createGain();
-    ng.gain.value = 0.045;
+    ng.gain.value = dVol;
     n.connect(bp); bp.connect(ng); ng.connect(g);
     n.start(); sw.start();
     nodes.push(n, sw);
@@ -625,67 +961,15 @@
        * 而且起始時間全在過去 → 幾百顆振盪器同一瞬間發聲，就是那聲爆音。
        * 落後超過一小節就不要補了，直接跳到現在重新對齊。 */
       if (nextT < ctx.currentTime) {
-        const 落後小節 = Math.ceil((ctx.currentTime - nextT) / BAR);
-        nextT += 落後小節 * BAR;
+        const 落後小節 = Math.ceil((ctx.currentTime - nextT) / M.barSec);
+        nextT += 落後小節 * M.barSec;
         bar += 落後小節;
       }
       /* 再加一道上限：就算對齊邏輯有疏漏，一次也只排四小節，不會卡住主執行緒 */
       let 本輪 = 0;
       while (nextT < ctx.currentTime + 2 && 本輪++ < 4) {
-        const c = PROG[bar % 8];
-        const t0 = nextT;
-        /* 四段循環：0 只有墊子（呼吸）、1 進律動、2 全員、3 收起來再推上去。
-         * 段落會換，整首才不會從頭到尾都一樣重。 */
-        const sec = Math.floor(bar / 8) % 4;
-        const full = sec === 2;
-        const groove = sec >= 1;
-
-        /* 墊子：全程都在，但在有鼓的段落退到背景去 */
-        padVoice(t0, hz(c.bass + 12), BAR * 1.1, groove ? 0.05 : 0.1, g);
-        c.pad.forEach((st, i) => padVoice(t0 + i * 0.12, hz(st), BAR * 1.05, groove ? 0.025 : 0.045, g));
-
-        /* 低音：第 1、2+、4 拍，切分讓它往前推 */
-        [0, 1.5, 3].forEach((b, i) => bassVoice(t0 + b * BEAT, hz(c.bass),
-          BEAT * (i === 1 ? 1.4 : 1.2), 0.3, g));
-
-        if (groove) {
-          /* 大鼓：第 1 拍與第 3 拍後半，backbeat 的推力來源 */
-          kick(t0, 0.75, g);
-          kick(t0 + 2.5 * BEAT, 0.6, g);
-          if (bar % 2 === 1) kick(t0 + 3.5 * BEAT, 0.45, g);
-          /* 十六分音符的固定音型：音型固定、起點隨機跳，聽起來才有人在彈 */
-          for (let i = 0; i < 16; i++) {
-            if (i % 2 === 1 && Math.random() < 0.45) continue;
-            const st = c.arp[(i + bar) % c.arp.length] + 12 * (i % 8 < 4 ? 1 : 2);
-            pluck(t0 + i * BEAT / 4, hz(st), (i % 4 === 0 ? 0.075 : 0.045) * (full ? 1.2 : 1), g);
-          }
-          /* 碎星：八分音符的反拍 */
-          for (let i = 0; i < 8; i++) tick(t0 + (i + 0.5) * BEAT / 2, i % 2 ? 0.02 : 0.035, g);
-        }
-
-        /* 段落開頭砸一下太鼓，讓人知道「換段了」 */
-        if (bar % 8 === 0) taiko(t0, 0.95, g);
-
-        /* 銅管：全員段落的第 1、3 拍齊奏，這是「震撼」的來源 */
-        if (full && bar % 2 === 0) {
-          c.pad.slice(0, 3).forEach((st) => {
-            brass(t0, hz(st - 12), BEAT * 1.6, 0.05, g);
-            brass(t0 + 2 * BEAT, hz(st - 12), BEAT * 1.4, 0.038, g);
-          });
-        }
-
-        /* 每段最後一小節掃一道上升音接下一段 */
-        if (bar % 8 === 7) riser(t0 + BAR * 0.35, BAR * 0.65, 0.07, g);
-
-        /* 鐘聲：安靜段落當主旋律，熱鬧段落只剩點綴 */
-        const bells = sec === 0 ? 2 + Math.floor(Math.random() * 2) : (Math.random() < 0.4 ? 1 : 0);
-        for (let i = 0; i < bells; i++) {
-          bellVoice(t0 + Math.floor(Math.random() * 4) * BEAT,
-            hz(c.bass + 24 + PENTA[Math.floor(Math.random() * PENTA.length)]),
-            0.05 + Math.random() * 0.035, g);
-        }
-
-        nextT += BAR;
+        M.render(nextT, bar, g, M);
+        nextT += M.barSec;
         bar++;
       }
     };
@@ -752,6 +1036,10 @@
   });
 
   global.MathLab = Object.assign(global.MathLab || {}, {
-    sfx: { play, ambient, setOn, get on() { return on; } },
+    sfx: {
+      play, ambient, setOn, setMusic, MUSIC,
+      get on() { return on; },
+      get music() { return musicKey; },
+    },
   });
 })(window);
