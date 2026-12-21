@@ -1130,6 +1130,121 @@ hr.rule {
 }
 .col-pill.can:hover { background: rgba(111, 227, 255, 0.24); }
 .col-pill.is-got { color: #9ff0ff; border-color: rgba(111, 227, 255, 0.6); background: rgba(111, 227, 255, 0.1); }
+/* 已經在展示櫃上的那一顆改走品牌紅：離子藍在這一頁是「可以做的事」，
+ * 在櫃上是一個狀態不是一個邀請，長得一樣會一直想再按一次。 */
+.col-pill.is-on {
+  color: #ffd9dd; border-color: rgba(230, 57, 70, 0.7); background: rgba(230, 57, 70, 0.16);
+}
+.col-pill.is-on:hover { background: rgba(230, 57, 70, 0.26); }
+
+/* 系列標籤。顏色刻意比真實／科幻那兩枚淡 —— 同一列三枚標籤都在搶眼
+ * 的話，最重要的那枚（真實 vs 科幻）就不見了。 */
+.col-series {
+  display: inline-block; padding: 2px 7px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; line-height: 1.7;
+  color: var(--txt-dim); border: 1px solid rgba(132, 180, 230, 0.26);
+  background: rgba(132, 180, 230, 0.07);
+}
+
+/* ---- 標本檔案（已收藏才有） ---- */
+.col-file { width: 100%; margin: 0 0 10px; text-align: left; }
+.col-file > summary {
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--txt-dim); cursor: pointer; list-style: none; padding: 3px 0;
+}
+.col-file > summary::-webkit-details-marker { display: none; }
+.col-file > summary::before { content: '▸ '; }
+.col-file[open] > summary::before { content: '▾ '; }
+.col-file > summary:hover { color: #9ff0ff; }
+.col-file > summary:focus-visible { outline: 2px solid var(--ion); outline-offset: 2px; }
+.cf-dl { margin: 6px 0 0; display: grid; gap: 4px; }
+.cf-dl > div { display: flex; gap: 8px; font-size: 11.5px; line-height: 1.7; }
+.cf-dl dt {
+  flex: none; width: 56px; color: var(--txt-dim);
+  font-weight: 600; letter-spacing: 0.04em;
+}
+.cf-dl dd { margin: 0; color: var(--txt); }
+.cf-note { display: block; margin-top: 10px; }
+.cf-note > span {
+  display: block; margin-bottom: 4px; font-size: 11.5px;
+  font-weight: 700; letter-spacing: 0.04em; color: var(--txt-dim);
+}
+.cf-note textarea {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; resize: vertical;
+  font-family: inherit; font-size: 12.5px; line-height: 1.7; color: var(--txt-hi);
+  background: rgba(6, 10, 22, 0.75); border: 1px solid rgba(132, 180, 230, 0.26);
+  border-radius: 8px;
+}
+.cf-note textarea:focus { outline: none; border-color: var(--ion); }
+.cf-note textarea::placeholder { color: var(--txt-dim); }
+
+/* ---- 我的展示櫃 ---- */
+.case-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+.case-slot {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 12px 10px 14px; border-radius: 12px; text-align: center;
+  border: 1px dashed rgba(132, 180, 230, 0.3); background: rgba(8, 13, 28, 0.55);
+}
+/* 有東西的那一格換成實線＋發光。虛線＝「這裡還缺一件」，
+ * 兩種邊框分得開，掃一眼就知道還有幾格沒擺。 */
+.case-slot.is-on {
+  border-style: solid; border-color: rgba(111, 227, 255, 0.5);
+  background: rgba(111, 227, 255, 0.06);
+  box-shadow: 0 0 28px -14px rgba(111, 227, 255, 0.9);
+}
+.case-art { width: 100%; max-width: 150px; }
+.case-art img {
+  width: 100%; height: auto; display: block;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 52%, transparent 78%);
+  mask-image: radial-gradient(ellipse at center, #000 52%, transparent 78%);
+}
+.case-empty {
+  display: flex; align-items: center; justify-content: center;
+  height: 72px; color: rgba(132, 180, 230, 0.3);
+}
+.case-empty .col-glyph { width: 34px; height: 34px; }
+.case-name { font-size: 13px; font-weight: 700; color: var(--txt-hi); }
+.case-slot:not(.is-on) .case-name { color: var(--txt-dim); font-weight: 600; }
+.case-k { font-size: 10.5px; letter-spacing: 0.06em; color: var(--txt-dim); }
+
+/* ---- 系列徽章 ---- */
+.badge-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+.badge-cell {
+  padding: 14px 14px 12px; border-radius: 12px;
+  border: 1px solid rgba(132, 180, 230, 0.22); background: rgba(8, 13, 28, 0.6);
+}
+.badge-cell.got {
+  border-color: rgba(111, 227, 255, 0.55); background: rgba(111, 227, 255, 0.07);
+  box-shadow: 0 0 28px -14px rgba(111, 227, 255, 0.9);
+}
+/* 館長那一枚走紅色：它跟另外三枚不同層，是三枚都到齊才有的那一枚。 */
+.badge-cell.is-curator { border-color: rgba(230, 57, 70, 0.3); }
+.badge-cell.is-curator.got {
+  border-color: rgba(230, 57, 70, 0.7); background: rgba(230, 57, 70, 0.08);
+  box-shadow: 0 0 28px -14px rgba(230, 57, 70, 0.9);
+}
+.badge-cell.is-curator .col-track i { background: linear-gradient(90deg, #8c1f28, #e63946); }
+.badge-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.badge-top b { font-size: 14px; font-weight: 800; color: var(--txt-hi); }
+.badge-k { font-size: 11px; letter-spacing: 0.06em; color: var(--txt-dim); }
+.badge-say { margin: 6px 0 10px; font-size: 11.5px; line-height: 1.7; color: var(--txt-dim); }
+.badge-cell .col-track { margin-bottom: 8px; }
+.badge-prize { display: block; font-size: 11px; letter-spacing: 0.04em; color: var(--txt-dim); }
+.badge-cell.got .badge-prize { color: #9ff0ff; }
+.badge-cell.is-curator.got .badge-prize { color: #ffb3ba; }
+
+@media (max-width: 820px) {
+  .badge-row { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 560px) {
+  /* 展示櫃在手機上不折成一欄：三格並排才看得出「這是一個櫃子」，
+   * 疊成直的就只是三張卡片。縮小一點就好。 */
+  .case-row { gap: 8px; }
+  .case-slot { padding: 8px 6px 10px; }
+  .case-name { font-size: 11.5px; }
+  .case-k { font-size: 9.5px; }
+  .badge-row { grid-template-columns: 1fr; }
+}
 
 /* 解鎖動畫：卡片彈一下、光暈擴散一次，只在剛換到那一張上跑 */
 @keyframes col-unlock {

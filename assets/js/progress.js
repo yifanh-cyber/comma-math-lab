@@ -61,6 +61,42 @@
     { id: 'c-terra', name: '微光生態瓶', cost: 129, zh: '封存外星微型生態的觀察裝置。' },
   ];
 
+  /* ---------- 系列徽章 ----------
+   * 十六件標本照價錢排成一條直線，所以「下一件」永遠只有一件 ——
+   * 換到第 5 件之後剩下的十一件長得像一條還要走很久的路。
+   * 分成三個系列之後，同一批標本就有了三條比較短的路：
+   * 一個只換得起便宜標本的孩子，也可能先把礦物系列裡的兩三件湊齊。
+   *
+   * 分組照的是「這是什麼東西」，不是價錢 —— 礦物／生命／裝備各自成一館，
+   * 跟真的博物館一樣。所以每個系列裡一定同時有便宜和貴的，
+   * 不會出現「某個系列全是傳說，根本沒人收得完」。
+   *
+   * 獎勵只給 XP 不給晶片：晶片是拿來換標本的，收完一系列再退晶片
+   * 等於打折，後面的標本會越換越快，最後一件反而最不值錢。
+   * XP 只影響研究員階級，發多少都不會動到收藏的節奏。 */
+  const SERIES = [
+    {
+      key: 'mineral', name: '礦物系列', en: 'MINERALS', xp: 150,
+      zh: '冰、岩、晶、鐵 —— 宇宙裡最老的那些東西',
+      ids: ['c-comet', 'c-moon', 'c-ring', 'c-geode', 'c-iron'],
+    },
+    {
+      key: 'life', name: '生命系列', en: 'LIFE', xp: 150,
+      zh: '會長大、會發光、會自己活下去的',
+      ids: ['c-seed', 'c-jelly', 'c-flower', 'c-gecko', 'c-terra'],
+    },
+    {
+      key: 'gear', name: '裝備系列', en: 'EQUIPMENT', xp: 180,
+      zh: '人造的那些：載具、護具、觀測與動力',
+      ids: ['c-rover', 'c-suit', 'c-tele', 'c-probe', 'c-core', 'c-gring'],
+    },
+  ];
+  /* 全收齊那一枚單獨放，不混在 SERIES 裡 —— 它的條件是「上面三枚都拿到」，
+   * 跟系列不是同一層；混在一起的話進度條會算成 16/16 而不是 3/3。 */
+  const CURATOR = { key: 'curator', name: '館長徽章', en: 'CURATOR', xp: 400, zh: '十六件標本全部收齊' };
+  /** 某一件屬於哪個系列。十六件都在三個系列裡，查不到代表 SERIES 漏了。 */
+  const seriesOf = (id) => SERIES.find((s) => s.ids.includes(id)) || null;
+
   const blank = () => ({
     name: '研究員',
     grade: null,
@@ -73,6 +109,16 @@
      * 博物館的標籤都有採集日期，少了這行那排標本就只是一堆圖。
      * 舊存檔沒有這個欄位，查不到就不印日期，不要補一個假的。 */
     ownedAt: {},
+    /* id → 換到那一刻的環境：當時正在練哪個模組、累計答對幾題、是什麼階級。
+     * 博物館標籤上的「採集地點」就是這一欄 —— 它讓每一件標本是「我在練分數
+     * 加減的那一天換到的」，而不是「我花了 34 片」。舊存檔沒有就不印。 */
+    ownedMeta: {},
+    /* id → 孩子自己寫的探索紀錄。上限 200 字，只有換到的那幾件能寫。 */
+    notes: {},
+    /* 展示櫃：最多 3 件，自己挑的。順序就是擺放順序。 */
+    showcase: [],
+    /* 已經拿到的系列徽章 key。發過就不再發 XP。 */
+    badges: [],
     makeup: 0,
     topics: {},
     wrong: [],
@@ -131,6 +177,28 @@
     Object.entries(obj(o.ownedAt)).forEach(([k, v]) => {
       if (s.owned.includes(k) && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) s.ownedAt[k] = v;
     });
+    /* 解鎖當下的環境。topicId 一律過 已知主題()：模組改名之後那一欄會印成
+     * 「解鎖時正在練 undefined」，不如直接不印。 */
+    s.ownedMeta = {};
+    Object.entries(obj(o.ownedMeta)).forEach(([k, v]) => {
+      if (!s.owned.includes(k)) return;
+      const m = obj(v);
+      s.ownedMeta[k] = {
+        topicId: 已知主題(m.topicId) ? m.topicId : null,
+        correct: num(m.correct, 0),
+        rank: typeof m.rank === 'string' ? m.rank.slice(0, 12) : null,
+      };
+    });
+    /* 探索紀錄是孩子自己打的字，一定要夾長度並且只留已收藏的那幾件 ——
+     * 不夾的話存檔可以被塞進幾 MB 的字串，localStorage 一滿整個存檔就寫不回去。 */
+    s.notes = {};
+    Object.entries(obj(o.notes)).forEach(([k, v]) => {
+      if (s.owned.includes(k) && typeof v === 'string' && v.trim()) s.notes[k] = v.trim().slice(0, 200);
+    });
+    /* 展示櫃只能擺已收藏的，最多 3 件，不能重複 */
+    s.showcase = [...new Set(arr(o.showcase).filter((x) => s.owned.includes(x)))].slice(0, 3);
+    s.badges = [...new Set(arr(o.badges)
+      .filter((x) => x === CURATOR.key || SERIES.some((g) => g.key === x)))];
     /* 紀錄只檢查「是物件」還不夠：能力分析頁拿 stars 去畫星星、拿 correct/total 畫長條，
      * 存檔裡被塞 stars=99 或 total=0 的話，後半頁的圖表就整片畫不出來。
      * 在這裡夾好範圍，畫面端就不必每一處都再防一次。 */
@@ -545,8 +613,73 @@
     s.chips -= item.cost;
     s.owned.push(id);
     s.ownedAt[id] = today();
+    /* 記下換到的那一刻。「最後一筆練習紀錄」就是他換到這件時正在練的東西 ——
+     * 不另外去猜，log 裡最後一筆是什麼就寫什麼；完全沒練過就留 null。 */
+    const 最後 = s.log[s.log.length - 1] || null;
+    const 答對 = Object.values(s.topics).reduce((a, b) => a + b.correct, 0);
+    let 階 = RANKS[0];
+    RANKS.forEach((r) => { if (s.xp >= r.min) 階 = r; });
+    s.ownedMeta[id] = { topicId: 最後 ? 最後.topicId : null, correct: 答對, rank: 階.name };
     save();
-    return { ok: true, item };
+    return { ok: true, item, badges: checkBadges() };
+  }
+
+  /** 把剛剛集滿的系列徽章發出去，回傳這一次新拿到的那幾枚。
+   *  每次 buy 之後叫一遍就好 —— 標本只增不減，沒有「掉徽章」這回事。 */
+  function checkBadges() {
+    const s = load();
+    const 新 = [];
+    SERIES.forEach((g) => {
+      if (s.badges.includes(g.key)) return;
+      if (!g.ids.every((x) => s.owned.includes(x))) return;
+      s.badges.push(g.key);
+      s.xp += g.xp;
+      新.push(g);
+    });
+    /* 館長那一枚要等三枚系列都在手上。直接看 owned.length === 16 也會成立，
+     * 但那樣在「系列定義有漏件」的時候會發出一枚沒有來由的徽章。 */
+    if (!s.badges.includes(CURATOR.key) && SERIES.every((g) => s.badges.includes(g.key))) {
+      s.badges.push(CURATOR.key);
+      s.xp += CURATOR.xp;
+      新.push(CURATOR);
+    }
+    if (新.length) save();
+    return 新;
+  }
+
+  /** 每個系列的收集狀況，給標本艙畫徽章列用。 */
+  function seriesStat() {
+    const s = load();
+    return SERIES.map((g) => {
+      const have = g.ids.filter((x) => s.owned.includes(x));
+      return { ...g, have: have.length, total: g.ids.length, got: s.badges.includes(g.key) };
+    });
+  }
+
+  /** 寫一則探索紀錄。空字串＝刪掉那一則，不要留一筆空白在存檔裡。 */
+  function setNote(id, text) {
+    const s = load();
+    if (!s.owned.includes(id)) return false;
+    const t = String(text || '').trim().slice(0, 200);
+    if (t) s.notes[id] = t; else delete s.notes[id];
+    save();
+    return true;
+  }
+
+  /** 展示櫃的開關。已經在櫃上就拿下來，不在就放上去。
+   *  滿 3 件還要放的話回 full —— 預設擠掉最舊那一件會讓人以為沒生效。 */
+  function toggleShowcase(id) {
+    const s = load();
+    if (!s.owned.includes(id)) return { ok: false, why: '還沒收藏這一件' };
+    if (s.showcase.includes(id)) {
+      s.showcase = s.showcase.filter((x) => x !== id);
+      save();
+      return { ok: true, on: false };
+    }
+    if (s.showcase.length >= 3) return { ok: false, why: '展示櫃只有三格，先把其中一件拿下來', full: true };
+    s.showcase.push(id);
+    save();
+    return { ok: true, on: true };
   }
 
   function buyMakeup() {
@@ -644,9 +777,14 @@
       getGrade, setGrade,
       COLLECT, MAKEUP, buy, buyMakeup, repairable, useMakeup, recordTimed,
       LAUNCH, launchToday, markLaunch, fixWrong,
+      SERIES, CURATOR, seriesOf, seriesStat, setNote, toggleShowcase,
       get wrong() { return load().wrong; },
       get log() { return load().log; },
       get medals() { return load().medals; },
+      get notes() { return load().notes; },
+      get showcase() { return load().showcase.slice(); },
+      get badges() { return load().badges.slice(); },
+      get ownedMeta() { return load().ownedMeta; },
     },
   });
 })(window);

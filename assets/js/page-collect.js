@@ -113,10 +113,112 @@
     ? '<span class="col-kind is-fic" title="這件標本是科幻設定">科幻想像</span>'
     : '<span class="col-kind is-real" title="這件標本有真實的實物或實驗">真實科學</span>');
 
+  /* 解鎖紀錄那一欄的「解鎖任務」。
+   * 這個站的標本是用晶片換的，不是打完某一關掉出來的 —— 所以不能寫
+   * 「解鎖任務：完成分數加減」，那是假的。寫的是真的查得到的事：
+   * 換到它的那一刻他正在練什麼。博物館標籤上的採集地點就是這個意思。 */
+  const 解鎖任務 = (id) => {
+    const m = P.ownedMeta[id];
+    if (!m || !m.topicId) return null;
+    const t = MathLab.TOPIC_INDEX[m.topicId];
+    return t ? t.name : null;
+  };
+
+  /* 已收藏才有的標本檔案：解鎖條件、解鎖當下的紀錄、自己寫的探索筆記。
+   * 收進 <details> 而不是攤開在卡上 —— 十六張卡每張都多四行的話，
+   * 一屏裡看得到的標本會從六張掉到兩張，而這一頁的主角是圖不是字。 */
+  function 檔案(c) {
+    const m = P.ownedMeta[c.id] || null;
+    const 任務 = 解鎖任務(c.id);
+    const note = P.notes[c.id] || '';
+    const 列 = [
+      ['解鎖條件', `累積 ${c.cost} 片運算晶片`],
+      /* 這三行只在存檔真的有記的時候才印。舊存檔（這個欄位之前換到的標本）
+       * 查不到就整行不出現，不要補一個「未知」上去充數。 */
+      任務 ? ['解鎖任務', `換到的那天正在練《${任務}》`] : null,
+      m && m.correct ? ['當時戰績', `累計答對 ${m.correct} 題`] : null,
+      m && m.rank ? ['當時階級', m.rank] : null,
+    ].filter(Boolean);
+    return `<details class="col-file">
+      <summary>標本檔案與我的紀錄</summary>
+      <dl class="cf-dl">${列.map(([k, v]) =>
+        `<div><dt>${U.esc(k)}</dt><dd>${U.esc(v)}</dd></div>`).join('')}</dl>
+      <label class="cf-note">
+        <span>我的探索紀錄</span>
+        <textarea data-note="${c.id}" rows="3" maxlength="200"
+          placeholder="你觀察到什麼？想到什麼？寫下來就會一直留在這件標本上。">${U.esc(note)}</textarea>
+      </label>
+    </details>`;
+  }
+
+  /* ---- 我的展示櫃 ---- */
+  function renderCase() {
+    const sc = P.showcase;
+    const byId = (id) => P.COLLECT.find((c) => c.id === id);
+    /* 空格也照樣畫基座。只畫已選的那幾件的話，一件都沒選的人會看到一塊空白，
+     * 不會知道這裡本來可以放東西 —— 空的基座本身就是在說「這裡缺三件」。 */
+    const 格 = [0, 1, 2].map((i) => {
+      const c = sc[i] ? byId(sc[i]) : null;
+      return c
+        ? `<div class="case-slot is-on" data-id="${c.id}">
+             <div class="case-art">${icon(c.id, c.name)}</div>
+             <b class="case-name">${U.esc(c.name)}</b>
+             <span class="mono case-k">${P.overall().ownedAt[c.id] || ''}</span>
+           </div>`
+        : `<div class="case-slot">
+             <div class="case-art case-empty">${glyph('c-probe')}</div>
+             ${/* 手機上這一格只有 96px 寬，「從下面挑一件放上來」會折成兩行，
+                  三格的高度就對不齊。縮到六個字，兩種寬度都是一行。 */ ''}
+             <b class="case-name">空的展示位</b>
+             <span class="mono case-k">點卡片放上來</span>
+           </div>`;
+    }).join('');
+    U.qs('#caseCard').innerHTML = `
+      <p class="eyebrow">MY GALLERY / 我的展示櫃</p>
+      <p class="col-say">挑三件最喜歡的擺出來。${sc.length === 0
+        ? '收藏到第一件標本之後，這裡就可以開始擺了。'
+        : `目前擺了 ${sc.length} 件，點標本卡上的「放上展示櫃」可以換。`}</p>
+      <div class="case-row">${格}</div>`;
+  }
+
+  /* ---- 系列徽章 ---- */
+  function renderBadges() {
+    const st = P.seriesStat();
+    const 館長 = P.badges.includes(P.CURATOR.key);
+    U.qs('#badgeCard').innerHTML = `
+      <div class="col-head">
+        <div>
+          <p class="eyebrow">SERIES</p>
+          <h2 class="col-title">系列徽章<span class="col-title-en">SERIES BADGES</span></h2>
+          <p class="col-sub">同一個系列全部收齊，就拿到那一枚徽章與額外 XP</p>
+        </div>
+      </div>
+      <div class="badge-row">
+        ${st.map((g) => `<div class="badge-cell ${g.got ? 'got' : ''}">
+          <div class="badge-top"><b>${U.esc(g.name)}</b>
+            <span class="mono badge-k">${g.have}/${g.total}</span></div>
+          <p class="badge-say">${U.esc(g.zh)}</p>
+          <div class="col-track"><i style="width:${((g.have / g.total) * 100).toFixed(1)}%"></i></div>
+          <span class="badge-prize mono">${g.got ? `✦ 已獲得 · +${g.xp} XP` : `集滿得 +${g.xp} XP`}</span>
+        </div>`).join('')}
+        ${/* 館長徽章要等三枚系列都到手。條件寫出來比畫一條 0% 的進度條誠實 ——
+             它不是「收了幾件」，是「三枚徽章都有了沒有」。 */ ''}
+        <div class="badge-cell is-curator ${館長 ? 'got' : ''}">
+          <div class="badge-top"><b>${P.CURATOR.name}</b>
+            <span class="mono badge-k">${st.filter((g) => g.got).length}/3 枚</span></div>
+          <p class="badge-say">${U.esc(P.CURATOR.zh)}，三枚系列徽章到齊</p>
+          <div class="col-track"><i style="width:${((st.filter((g) => g.got).length / 3) * 100).toFixed(1)}%"></i></div>
+          <span class="badge-prize mono">${館長 ? `✦ 已獲得 · +${P.CURATOR.xp} XP` : `集滿得 +${P.CURATOR.xp} XP`}</span>
+        </div>
+      </div>`;
+  }
+
   function render() {
     const ov = P.overall();
     const owned = ov.owned;
     const 全部 = P.COLLECT;
+    renderCase();
+    renderBadges();
 
     U.qs('#colStats').innerHTML = [
       ['CHIPS', String(ov.chips), '手上的晶片'],
@@ -191,6 +293,8 @@
       const 比例 = 有 ? 1 : Math.min(1, ov.chips / c.cost);
       const 狀態 = 有 ? 'owned' : (比例 >= 0.5 ? 'near' : 'locked');
       const r = rarityOf(c.cost);
+      const 系列 = P.seriesOf(c.id);
+      const 在櫃上 = P.showcase.includes(c.id);
       return `<article class="col-card is-${狀態} r-${r.key}" data-id="${c.id}">
         <div class="col-top">
           <span class="col-no mono">No.${String(i + 1).padStart(3, '0')}</span>
@@ -204,16 +308,23 @@
         <p class="col-desc">${U.esc(c.zh)}</p>
         ${/* 真實／科幻的標示每張卡都有，不等解鎖 —— 它是看圖時就該知道的事。
              收藏日期只有換到的那幾張才有，而且舊存檔沒記到的就不印。 */ ''}
-        <div class="col-tagrow">${kindTag(c.id)}${有 && ov.ownedAt[c.id]
+        ${/* 系列標籤也是每張卡都有：孩子要在「還沒換到」的時候就知道這一件
+             補的是哪一館，不然徽章列上的 3/5 永遠對不起來是哪三件。 */ ''}
+        <div class="col-tagrow">${kindTag(c.id)}${系列
+          ? `<span class="col-series">${U.esc(系列.name)}</span>` : ''}${有 && ov.ownedAt[c.id]
           ? `<span class="col-date mono">${ov.ownedAt[c.id]} 收藏</span>` : ''}</div>
         ${有 ? `<p class="col-fact">${U.esc(FACT[c.id] || '')}</p>` : ''}
+        ${有 ? 檔案(c) : ''}
         <div class="col-foot">
           <span class="col-gauge">${chipIcon}<span class="cg-k">${有 ? '已解鎖' : '解鎖進度'}</span>
             <b class="num">${有 ? c.cost : Math.min(ov.chips, c.cost)}<i> / ${c.cost}</i></b></span>
           ${有 ? markGot : markLock}
         </div>
         <div class="col-track"><i style="width:${(比例 * 100).toFixed(1)}%"></i></div>
-        ${有 ? '' : `<button class="col-pill${買得起 ? ' can' : ''}" data-buy="${c.id}" type="button"
+        ${有
+          ? `<button class="col-pill can${在櫃上 ? ' is-on' : ''}" data-case="${c.id}" type="button">${
+              在櫃上 ? '✦ 已在展示櫃上' : '放上展示櫃'}</button>`
+          : `<button class="col-pill${買得起 ? ' can' : ''}" data-buy="${c.id}" type="button"
               ${買得起 ? '' : 'disabled'}>${買得起 ? `兌換　${c.cost} 片` : `還差 ${c.cost - ov.chips} 片`}</button>`}
       </article>`;
     }).join('');
@@ -227,18 +338,43 @@
       const 收齊 = P.overall().owned.length === 全部.length;
       MathLab.sfx.play(收齊 ? 'epic' : rarityOf(r.item.cost).sfx);
       U.toast(收齊 ? `${r.item.name} 入艙 —— 十六件標本全部收齊了！` : `${r.item.name} 已放進標本艙`);
+      /* 徽章的訊息要排在入艙訊息後面，而且一枚一則。
+       * 併成「拿到 2 枚徽章」的話，孩子不會知道是哪兩枚 ——
+       * 徽章的名字本身就是獎勵的一部分。 */
+      (r.badges || []).forEach((g, k) => setTimeout(
+        () => U.toast(`✦ ${g.name}到手！這個系列全部收齊，+${g.xp} XP`), 1200 * (k + 1)));
       render();
       /* 解鎖動畫只在剛換到的那一張上跑一次。重畫之後 DOM 全換了，
        * 所以要重新抓一次節點，不能沿用上面那個 b。 */
       剛解鎖(id);
     }));
 
+    /* ---- 展示櫃開關 ---- */
+    U.qsa('[data-case]').forEach((b) => b.addEventListener('click', () => {
+      const r = P.toggleShowcase(b.dataset.case);
+      if (!r.ok) { U.toast(r.why); return; }
+      MathLab.sfx.play(r.on ? 'star' : 'pick');
+      U.toast(r.on ? '已放上展示櫃' : '已從展示櫃拿下來');
+      render();
+    }));
+
+    /* ---- 探索紀錄 ----
+     * 存在 input 而不是 blur：任何一次重畫都會把 textarea 整個換掉，
+     * 而換掉節點不會送出 change —— 打完字直接去點兌換的人，那段字就沒了。
+     * 400ms 的防抖是為了不要每一個字都寫一次 localStorage。 */
+    let 筆 = 0;
+    U.qsa('[data-note]').forEach((ta) => ta.addEventListener('input', () => {
+      clearTimeout(筆);
+      筆 = setTimeout(() => P.setNote(ta.dataset.note, ta.value), 400);
+    }));
+
     /* 點卡片本身＝掃描一次，把那句科學知識唸出來。
      * 只給聲音不給畫面是壞的回饋：使用者會不知道剛才那一下有沒有生效，
      * 所以同時跑一道掃描線（.scanning，動畫在 app.css）。
-     * 按鈕區域要排除掉，不然兌換會同時觸發掃描音和解鎖音。 */
+     * 按鈕與檔案區都要排除掉：不然兌換會同時觸發掃描音和解鎖音，
+     * 而且在 textarea 裡每打一個字都會重跑一次掃描線。 */
     U.qsa('.col-card').forEach((card) => card.addEventListener('click', (e) => {
-      if (e.target.closest('[data-buy]') || card.classList.contains('scanning')) return;
+      if (e.target.closest('[data-buy],[data-case],.col-file') || card.classList.contains('scanning')) return;
       MathLab.sfx.play('scan');
       card.classList.add('scanning');
       /* 用計時器收尾，不用 animationend。
