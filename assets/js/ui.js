@@ -96,109 +96,6 @@
   const crewPod = (g) => (菁英(g) ? '菁英艙' : `${g}年級`);
   /** 階級點點；菁英艙改用三顆菱形，跟六個年級的圓點區隔開 */
   const crewPips = (g) => (菁英(g) ? '✦✦✦' : '●'.repeat(g));
-  const SUITS = ['#f1d7da', '#e8e4ef', '#dcebe4', '#e9e6d5', '#dbe6f0', '#efe0d6'];
-  const crewSuit = (g) => SUITS[Math.min(5, Math.max(0, g - 1))];
-
-  /* 逗點人本體：一顆立方體 + 四隻逗點（手腳）。
-     以下四條路徑是直接從品牌檔 逗點人LOGO-黑-去背.png 描出來的輪廓，
-     各自已正規化成寬度 100 的區塊（高度見註解）。 */
-  const ARM_L = 'M75.0,0.0L77.8,4.6L93.5,61.1L50.9,81.5L59.3,96.3L70.4,108.3L80.6,115.7L92.6,121.3L100.0,122.2L100.0,124.1L80.6,129.6L63.9,128.7L46.3,123.1L29.6,113.0L18.5,102.8L12.0,93.5L3.7,73.1L0.0,54.6L0.0,37.0L75.0,0.9Z'; // 100 x 129.6
-  const ARM_R = 'M0.0,0.0L96.3,10.2L100.0,35.2L100.0,61.1L98.1,75.0L94.4,89.8L85.2,109.3L73.1,123.1L63.0,130.6L49.1,137.0L32.4,140.7L46.3,125.0L58.3,106.5L65.7,88.0L66.7,75.0L5.6,68.5L0.0,0.9Z'; // 100 x 140.7
-  const LEG_L = 'M84.8,0.0L91.3,1.1L79.3,8.7L67.4,21.7L58.7,35.9L53.3,53.3L94.6,57.6L100.0,122.8L4.3,106.5L2.2,105.4L0.0,97.8L0.0,78.3L3.3,64.1L10.9,46.7L25.0,27.2L41.3,14.1L56.5,6.5L70.7,2.2L84.8,1.1Z'; // 100 x 122.8
-  const LEG_R = 'M0.0,0.0L17.4,0.0L33.7,3.3L45.7,7.6L66.3,19.6L81.5,34.8L89.1,45.7L96.7,62.0L100.0,76.1L100.0,98.9L96.7,104.3L5.4,122.8L3.3,57.6L43.5,50.0L43.5,45.7L28.3,21.7L14.1,8.7L0.0,1.1Z'; // 100 x 122.8
-  const CUBE_TOP = '40,51 50,38 76,34 66,47';
-  const CUBE_SIDE = '66,47 76,34 77,57 67,71';
-  const CUBE_FRONT = '40,51 66,47 67,71 41,67';
-
-  /** 一隻逗點手腳：把寬 100 的輪廓縮成寬 w，左上角落在 (x,y) */
-  function limb(d, x, y, w, fill, stroke) {
-    const s = w / 100;
-    const sw = stroke ? ` stroke="${stroke}" stroke-width="${(1.5 / s).toFixed(1)}" stroke-linejoin="round"` : '';
-    return `<path d="${d}" fill="${fill}"${sw}
-      transform="translate(${x} ${y}) scale(${s.toFixed(4)})"/>`;
-  }
-
-  /** 四肢的擺位（120×120 畫布） */
-  const LIMBS = [[ARM_L, 2, 18, 27], [ARM_R, 91, 14, 27], [LEG_L, 24, 79, 24], [LEG_R, 72, 79, 24]];
-  const limbs = (fill, stroke) => LIMBS.map((p) => limb(p[0], p[1], p[2], p[3], fill, stroke)).join('');
-
-  /** 逗點人太空人：立方體裝進玻璃頭盔，四隻逗點變成手腳。
-   *  o = { size, badge, rank, suit, flat, title } — flat 為單色剪影（給紅底的品牌圓用） */
-  function mascot(o = {}) {
-    const size = o.size || 72;
-    const suit = o.suit || '#E6E6E6';
-    const badge = o.badge == null ? '' : String(o.badge);
-    const rank = Math.max(0, Math.min(6, Number(o.rank) || 0));
-    const id = 'm' + Math.random().toString(36).slice(2, 8);
-    const gold = rank >= 5;
-
-    if (o.flat) {
-      const seam = 'rgba(0,0,0,.36)';
-      // 縮一點，四隻逗點才不會被品牌圓切掉
-      const at = o.x == null ? '' : ` x="${o.x}" y="${o.y}"`;
-      return `<svg class="mascot flat" viewBox="0 0 120 120" width="${size}" height="${size}"${at} aria-hidden="true">
-        <g transform="translate(60 60) scale(.86) translate(-60 -60)">
-          ${limbs('currentColor')}
-          <circle cx="60" cy="52" r="29" fill="none" stroke="currentColor" stroke-width="3.6"/>
-          <g fill="currentColor" stroke="${seam}" stroke-width="2.4" stroke-linejoin="round">
-            <polygon points="${CUBE_TOP}"/><polygon points="${CUBE_SIDE}"/><polygon points="${CUBE_FRONT}"/>
-          </g>
-        </g>
-      </svg>`;
-    }
-
-    const pips = Array.from({ length: rank }, (_, i) =>
-      `<circle cx="${(60 - ((rank - 1) * 4.6) / 2 + i * 4.6).toFixed(1)}" cy="90" r="1.9"
-        fill="${gold ? '#f0c04a' : '#ffffff'}" opacity=".9"/>`).join('');
-
-    return `<svg class="mascot" viewBox="0 0 120 120" width="${size}" height="${size}"
-        role="img" aria-label="${esc(o.title || '逗點人太空人')}">
-      <defs>
-        <radialGradient id="g${id}" cx="32%" cy="24%">
-          <stop offset="0%" stop-color="rgba(255,255,255,.42)"/>
-          <stop offset="58%" stop-color="rgba(150,180,215,.16)"/>
-          <stop offset="100%" stop-color="rgba(20,30,50,.34)"/>
-        </radialGradient>
-        <linearGradient id="f${id}" x1="0" y1="0" x2="0.8" y2="1">
-          <stop offset="0%" stop-color="#ff6b76"/>
-          <stop offset="55%" stop-color="#E63946"/>
-          <stop offset="100%" stop-color="#b21f2b"/>
-        </linearGradient>
-        <linearGradient id="t${id}" x1="0" y1="1" x2="0.4" y2="0">
-          <stop offset="0%" stop-color="${suit}"/>
-          <stop offset="100%" stop-color="#ffffff"/>
-        </linearGradient>
-      </defs>
-
-      <!-- 天線 -->
-      <path fill="none" stroke="${gold ? '#f0c04a' : suit}" stroke-width="2.4" stroke-linecap="round" d="M66 27l6-12"/>
-      <circle fill="#E63946" cx="73" cy="12" r="3.2"/>
-
-      <!-- 四隻逗點：手與腳 -->
-      ${limbs(suit, 'rgba(0,0,0,.22)')}
-
-      <!-- 頸環與玻璃頭盔 -->
-      <ellipse fill="${suit}" cx="60" cy="80" rx="17" ry="4.6"/>
-      <circle fill="url(#g${id})" cx="60" cy="52" r="29"/>
-
-      <!-- 立方體：逗點人的本體 -->
-      <g stroke="#ffffff" stroke-width="2" stroke-linejoin="round">
-        <polygon fill="url(#t${id})" points="${CUBE_TOP}"/>
-        <polygon fill="#8d1620" points="${CUBE_SIDE}"/>
-        <polygon fill="url(#f${id})" points="${CUBE_FRONT}"/>
-      </g>
-      ${badge ? `<text x="53.5" y="65" text-anchor="middle" font-size="17" font-weight="800"
-        font-family="ui-monospace,monospace" fill="#fff">${esc(badge)}</text>` : ''}
-      ${pips}
-
-      <!-- 頭盔玻璃反光與盔圈 -->
-      <ellipse fill="rgba(255,255,255,.3)" cx="45" cy="34" rx="10" ry="5.5" transform="rotate(-30 45 34)"/>
-      <ellipse fill="rgba(111,227,255,.3)" cx="74" cy="68" rx="5.5" ry="2.8" transform="rotate(-30 74 68)"/>
-      <circle fill="none" stroke="${gold ? '#f0c04a' : 'rgba(255,255,255,.55)'}"
-        stroke-width="${gold ? 2.6 : 2}" cx="60" cy="52" r="29"/>
-      <circle fill="none" stroke="rgba(230,57,70,.35)" stroke-width="1.1" cx="60" cy="52" r="25.5"/>
-    </svg>`;
-  }
 
   /** 階級階梯：六階一路點亮，看得到下一盞燈要多少 XP */
   function rankLadder(xp, mini) {
@@ -433,8 +330,8 @@
 
   global.MathLab = Object.assign(global.MathLab || {}, {
     ui: {
-      renderConsole, renderFoot, toast, starStr, segBar, radar, intro, mascot, rankLadder,
-      crewRank, crewSuit, crewFile, crewWho, crewPod, crewPips, esc, qs, qsa, param,
+      renderConsole, renderFoot, toast, starStr, segBar, radar, intro, rankLadder,
+      crewRank, crewFile, crewWho, crewPod, crewPips, esc, qs, qsa, param,
     },
   });
 })(window);
