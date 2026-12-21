@@ -1653,6 +1653,19 @@ ruby rt {
 .verdict p { margin: 8px 0 0; font-size: 14.5px; }
 .verdict .sol { font-family: var(--mono); font-size: 14px; color: var(--txt-hi); background: rgba(255, 255, 255, 0.045); border-left: 2px solid var(--red); padding: 10px 14px; margin-top: 12px; }
 
+/* 答錯之後的「可能錯在這裡」。用 --ion 青色而不是紅色：紅在這一頁已經是
+ * 「正確答案」與解法那條線的顏色，原因分析不是又一個錯誤，它屬於提示那一側。
+ * 擺在解法上面，所以下面不留多餘空白，讓它跟解法讀起來像同一段。 */
+.cause {
+  margin-top: 14px; padding: 12px 16px; border-radius: var(--r); text-align: left;
+  background: rgba(111, 227, 255, 0.06); border: 1px solid rgba(111, 227, 255, 0.22);
+}
+.cause-tag { display: block; font-size: 10.5px; letter-spacing: 0.16em; color: var(--ion); margin-bottom: 6px; }
+.cause > b { font-size: 15px; color: var(--txt-hi); letter-spacing: 0.02em; }
+.cause p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.8; color: var(--txt); }
+.cause .cause-fix { color: var(--txt-hi); }
+.cause .cause-fix::before { content: '↳ '; color: var(--ion); }
+
 .hint-box { margin-top: 16px; font-size: 14px; background: rgba(111, 227, 255, 0.06); border: 1px dashed rgba(111, 227, 255, 0.3); padding: 12px 16px; border-radius: var(--r); }
 .hint-box b { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; color: var(--ion); display: block; margin-bottom: 4px; }
 
@@ -1724,6 +1737,29 @@ ruby rt {
   .probe-row { grid-template-columns: auto 1fr; gap: 8px 12px; }
   .probe-main { grid-column: 1 / -1; grid-row: 2; }
   .probe-row > .btn { grid-column: 2; grid-row: 1; justify-self: end; }
+}
+
+/* ===== 成績圖的錯誤原因分析 =====
+ * 長條是比例條不是刻度尺 —— 最長的那一條永遠是滿格，看的是「哪一類最多」，
+ * 不是「多少題」，題數另外用數字印在右邊。把它畫成有刻度的圖表會讓人想比絕對值，
+ * 而這裡的樣本常常只有幾題，絕對值經不起比。 */
+.cause-sum { margin: 0 0 14px; font-size: 14px; line-height: 1.85; color: var(--txt); }
+.cause-sum b { color: var(--txt-hi); }
+.cause-rows { display: flex; flex-direction: column; gap: 8px; }
+.cause-row { display: grid; grid-template-columns: 7.5em 1fr 2.2em; gap: 12px; align-items: center; }
+.cause-name { font-size: 13px; color: var(--txt-dim); }
+.cause-row.is-hard .cause-name { color: var(--txt-hi); }
+.cause-bar { height: 8px; border-radius: 2px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.cause-bar i { display: block; height: 100%; background: rgba(255, 255, 255, 0.16); }
+/* hard 的那幾類（看得出來的失誤）才上紅：那是可以直接動手改的部分。
+ * 灰的是推測出來的，顏色也該比較沒有主張。 */
+.cause-row.is-hard .cause-bar i { background: var(--red); box-shadow: 0 0 14px -3px var(--red-glow); }
+.cause-n { font-size: 13px; color: var(--txt-hi); text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  /* 7.5em 的名稱欄在窄螢幕會把「觀念還沒建立」擠成兩行，改成名稱自己一列 */
+  .cause-row { grid-template-columns: 1fr 2.2em; gap: 4px 10px; }
+  .cause-name { grid-column: 1 / -1; }
+  .cause-bar { grid-column: 1; }
 }
 
 /* 提醒框：家長容易漏看的事情（例如進度只存在本機） */

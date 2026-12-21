@@ -217,12 +217,16 @@
         ts: num(x.ts, 0),
       };
     });
-    /* 錯題本。level 與 sec 是後來才加的，舊存檔一定沒有 ——
-     * 在這裡一律補成數字，成績圖那邊就不用每次都再防一次 undefined。 */
+    /* 錯題本。level、sec 與 type 都是後來才加的，舊存檔一定沒有 ——
+     * 在這裡一律補成合法值，成績圖那邊就不用每次都再防一次 undefined。
+     * type 補 ''（不是 'num'）：舊紀錄到底是不是選擇題無從得知，補成 'num'
+     * 等於替它做了一個沒有根據的宣告。空字串讓 diagnose 自己從答案字串推，
+     * 推不出來就走軟判斷 —— 判斷邏輯留在 diagnose，存檔這邊不要替它決定。 */
     s.wrong = arr(o.wrong).filter((x) => x && typeof x === 'object' && typeof x.prompt === 'string')
       .map((x) => Object.assign({}, x, {
         level: Math.min(3, num(x.level, 0)),
         sec: Math.min(SEC_CAP, num(x.sec, 0)),
+        type: ['num', 'frac', 'mc'].includes(x.type) ? x.type : '',
       }));
     s.topics = {};
     Object.entries(obj(o.topics)).filter(([id]) => 已知主題(id)).forEach(([id, t]) => {
@@ -383,6 +387,10 @@
         /* 題目難度（1 基礎／2 進階／3 挑戰）。錯在基礎題和錯在挑戰題
          * 是兩件事，建議要分得出來。 */
         level: num(q.level, 0),
+        /* 題型。錯誤原因分析要靠它分流：選擇題是「挑」不是「算」，
+         * 兩個選項差 10 不代表進位漏掉，不能跟填充題用同一套數字規則。
+         * 存下來而不是從答案字串猜，是因為「5 公分」可能是選項也可能是填充題帶單位。 */
+        type: q.type === 'mc' || q.type === 'frac' ? q.type : 'num',
         sec: 秒,
         ts: Date.now(),
       });

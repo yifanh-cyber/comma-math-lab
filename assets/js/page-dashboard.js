@@ -176,13 +176,18 @@
     U.qs('#wrongCount').innerHTML = wrong.length
       ? `共 ${wrong.length} 題${wrong.length > 顯示上限 ? `，以下顯示最近 ${顯示上限} 題` : ''}${別艙錯題 > 0 ? `；其他學習艙另有 ${別艙錯題} 題` : ''}`
       : (別艙錯題 > 0 ? `${pod ? pod.code + ' ' + pod.name : ''}沒有錯題；其他學習艙另有 ${別艙錯題} 題` : '目前沒有錯題');
+    renderCause(wrong);
     U.qs('#wrongList').innerHTML = wrong.length
       ? `<div class="review-list" style="margin-top:0">${wrong.slice(0, 顯示上限).map((w) => {
         const t = TOPIC_INDEX[w.topicId];
+        const c = MathLab.diagnose.of(w);
         return `<div class="review-item">
           <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
             <div style="flex:1;min-width:0">
               <span class="tag">${t ? t.code + ' ' + U.esc(t.name) : w.topicId}</span>
+              ${/* 原因標籤跟模組標籤同一行。hard 的那幾種才上紅框 ——
+                    推測出來的（觀念、沒讀題）用灰的，免得整本錯題本看起來都在斷言。 */ ''}
+              ${c ? `<span class="tag ${c.hard ? 'red' : ''}" title="${U.esc(c.desc)}">${U.esc(c.name)}</span>` : ''}
               <div class="rq" style="margin-top:8px">${w.prompt}</div>
               ${w.yours ? `<div class="ra">你的答案：<b style="color:var(--txt-dim)">${U.esc(w.yours)}</b></div>` : ''}
               <div class="ra">正確答案：<b style="color:var(--red)">${U.esc(w.answer)}</b></div>
@@ -207,6 +212,50 @@
       U.toast('已從錯題本移除');
       render();
     }));
+  }
+
+  /* ---- 錯誤原因分析 ----
+   * 錯題本回答的是「錯了哪幾題」，可是那份清單沒辦法回答家長真正在問的那一句：
+   * 「他到底是不會，還是粗心？」—— 這兩個答案對應的做法完全相反，
+   * 一個要回去重講觀念，一個只要練直式對齊。清單上它們長得一模一樣。
+   *
+   * 所以這一格把錯題按原因重新分堆（規則見 diagnose.js）。刻意不寫百分比而寫題數：
+   * 「5 題裡有 3 題」是 60%，但那個 60% 會被當成一個穩定的數字拿去跟上週比，
+   * 而它其實是三題。題數寫出來，樣本有多小就看得出來有多小。
+   *
+   * 建議只在最大宗那一類累積到 3 題以上才給：一兩題湊出來的「主因」是雜訊，
+   * 照著它去調整練法，調的是運氣不是問題。 */
+  function renderCause(wrong) {
+    const box = U.qs('#causeBox');
+    if (!wrong.length) { box.innerHTML = ''; return; }
+    const rows = MathLab.diagnose.tally(wrong);
+    const 最多 = rows[0] ? rows[0].n : 0;
+    /* 粗心類（hard：進位、位值、顛倒、差一步）跟觀念類分開加總。
+     * 這是整格裡唯一一句家長真的會記住的話，所以要讓它站在最上面。 */
+    const 粗心 = rows.filter((r) => r.hard).reduce((s, r) => s + r.n, 0);
+    const 主因 = 最多 >= 3 ? rows[0] : null;
+    box.innerHTML = `<div class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><h3>錯誤原因分析<i class="hh-en">WHY</i></h3><span class="tag red">${wrong.length} 題</span></div>
+      <div class="panel-body">
+        ${/* 三題以下不講「主要是粗心／主要是觀念」。兩題全是進位失誤就下結論說
+              「他只是粗心」，家長會照著這句話把觀念那一塊整個放掉 ——
+              而那句話的根據只有兩題。 */ ''}
+        <p class="cause-sum">${wrong.length < 3
+          ? `錯題只有 ${wrong.length} 題，還看不出模式 —— 下面是這幾題各自的分類，累積多一點再看比例。`
+          : 粗心 >= wrong.length - 粗心
+            ? `這 ${wrong.length} 題裡有 <b>${粗心} 題</b>看得出是計算或寫法上的失誤，不是觀念不會 —— 這種錯誤練直式、養成回頭核對的習慣就會掉下來。`
+            : `這 ${wrong.length} 題裡有 <b>${wrong.length - 粗心} 題</b>看不出特定的計算失誤，比較像觀念還沒建立。先把對應的模組重新練過，再談速度。`}</p>
+        <div class="cause-rows">
+          ${rows.map((r) => `<div class="cause-row ${r.hard ? 'is-hard' : ''}">
+            <span class="cause-name">${U.esc(r.name)}</span>
+            <span class="cause-bar"><i style="width:${Math.round((r.n / 最多) * 100)}%"></i></span>
+            <span class="cause-n num">${r.n}</span>
+          </div>`).join('')}
+        </div>
+        ${主因 ? `<div class="notice" style="margin-top:14px"><span><b>最常發生的是「${U.esc(主因.name)}」（${主因.n} 題）</b><br>${U.esc(主因.fix)}</span></div>`
+          : '<p class="mono muted" style="font-size:11px;letter-spacing:.14em;margin:12px 0 0">錯題還不夠多，先不下結論 —— 累積到同一類 3 題以上才會給建議</p>'}
+      </div>
+    </div>`;
   }
 
   /* ---- 本週學習報告 ----

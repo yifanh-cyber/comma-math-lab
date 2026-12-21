@@ -96,6 +96,9 @@
         <p class="lede">最近答錯的題目會自動收進這裡，練熟後可以逐題清掉。</p>
         <p class="mono" id="wrongCount" style="font-size:11px;letter-spacing:.08em;color:var(--txt-dim);margin:6px 0 0"></p></div>
       </div>
+      <!-- 錯誤原因分析放在錯題清單上面：清單回答「錯了哪幾題」，這一格回答「為什麼錯」。
+           家長看到「12 題裡有 7 題是進位借位」才知道要陪練直式，而不是重買一本參考書。 -->
+      <div id="causeBox"></div>
       <div id="wrongList"></div>
     </section>
   </div>
@@ -108,6 +111,7 @@
 <script src="assets/js/sfx.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/share.js"></script>
+<script src="assets/js/diagnose.js"></script>
 <script src="assets/js/page-dashboard.js"></script>
 </body>
 </html>

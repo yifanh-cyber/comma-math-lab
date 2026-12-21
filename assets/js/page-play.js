@@ -696,12 +696,25 @@
     const 圖解 = !ok && tries === 2 && MathLab.visual && MathLab.visual.has(q.art)
       ? MathLab.visual.render(q.art) : '';
     const 補救後 = 補救開 && tries === 2;
+    /* 錯在哪裡。只印 hard（從數字型態直接看出來的那幾種）——
+     * rush／stuck／gap 是推測，在剛答錯的這一刻印出來只會變成在怪他，
+     * 那三種留給成績圖做統計。順序是「答案 → 原因 → 解法」：
+     * 先知道自己錯在哪一步，再看解法才讀得進去。 */
+    const 原因 = !ok ? MathLab.diagnose.of({
+      type: q.type, answer: P.formatAnswer(q), yours, sec: timed ? 0 : 單題秒數(),
+    }) : null;
     U.qs('#verdictSlot').innerHTML = `
       <div class="verdict ${ok ? 'ok' : 'ng'}">
         <div class="vhead"><span class="badge">${ok ? 'PASS' : 'LEARN'}</span>${ok ? (補救後 ? '這次對了' : '答對了') : '我們一起看一次'}</div>
         ${ok
           ? `<p>${正解 || (補救後 ? '第二次想出來了。晶片留給等一下的變化題。' : '運算正確，繼續保持。')}</p>`
           : `<p>正確答案是 <b style="color:var(--red)">${answerText(q)}</b>。下面是一步一步的算法，看懂了再往下走。</p>`}
+        ${原因 && 原因.hard ? `<div class="cause">
+          <span class="cause-tag mono">WHY · 可能錯在這裡</span>
+          <b>${U.esc(原因.name)}</b>
+          <p>${U.esc(原因.desc)}</p>
+          <p class="cause-fix">${U.esc(原因.fix)}</p>
+        </div>` : ''}
         ${q.solution ? `<div class="sol">${q.solution}</div>` : ''}
         ${圖解}
       </div>`;
