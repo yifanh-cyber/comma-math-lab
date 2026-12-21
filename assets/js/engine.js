@@ -3308,8 +3308,48 @@
     return out;
   }
 
+  /* ---------- 入艙檢測 ----------
+   * 一個模組抽一題，答完就知道這一艙哪幾塊是空的。
+   *
+   * 難度固定第 2 級。全出基礎題的話多數孩子會全對，檢測不出任何東西；
+   * 全出挑戰題又會變成一片全錯，一樣沒有分辨力 —— 中間那一級才分得開。
+   *
+   * 模組超過 PROBE_MAX 個（菁英艙有 15 個）就等距抽，不是取前 10 個：
+   * 照順序取會把後半段整個漏掉，而排在後面的那幾個模組正好最可能不會。
+   * 不讓它變成 15 題，是因為這是「還沒開始練」的那一刻 ——
+   * 在檢測階段就先累了，真正要練的時候反而不想開始。 */
+  const PROBE_MAX = 10;
+
+  function buildProbe(grade) {
+    const pod = CURRICULUM.find((g) => g.grade === Number(grade));
+    if (!pod) return [];
+    const ts = pod.topics;
+    const 取 = ts.length <= PROBE_MAX
+      ? ts.slice()
+      : Array.from({ length: PROBE_MAX },
+        (_, i) => ts[Math.round((i * (ts.length - 1)) / (PROBE_MAX - 1))]);
+    return 取.map((t) => {
+      const gen = GENERATORS[t.id];
+      if (!gen) return null;
+      /* 有些生成器抽到不合用的組合會回 null 或自己重抽，多試幾次再放棄。
+       * 放棄的那一題就不出，不要拿別的模組頂替 —— 檢測的每一題都要
+       * 對得上一個模組，頂替會讓結果指到錯的地方去。 */
+      for (let i = 0; i < 10; i++) {
+        let q;
+        try { q = gen(2); } catch (e) { continue; }
+        if (!q || q.answer === undefined || q.answer === null) continue;
+        if (q.type === 'mc' && (q.answer < 0 || !q.choices || q.choices.length < 2)) continue;
+        q.level = 2;
+        q.topicId = t.id;
+        return q;
+      }
+      return null;
+    }).filter(Boolean);
+  }
+
   global.MathLab = Object.assign(global.MathLab || {}, {
-    CURRICULUM, GRADES, ELITE, EX_AIMS, CHALLENGE, CHALLENGES, challengeFor, TOPIC_INDEX, GENERATORS, buildMission,
+    CURRICULUM, GRADES, ELITE, EX_AIMS, CHALLENGE, CHALLENGES, challengeFor, TOPIC_INDEX, GENERATORS,
+    buildMission, buildProbe, PROBE_MAX,
     BOOKS, BOOK_MAP,
     util: { R, pick, shuffle, gcd, lcm, round, F, reduce },
   });

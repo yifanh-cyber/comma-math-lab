@@ -132,6 +132,11 @@
      * medals 是累計的錯題修復獎章數，跨日累加，不歸零。 */
     launch: { date: null, warm: false, weak: false, timed: false, fix: false },
     medals: 0,
+    /* 入艙檢測的結果，一個年級存一筆：{ [grade]: { date, result: { topicId: 0|1 } } }。
+     * 跟 topics 分開存，不寫進精熟度 —— 一個模組只問了一題，
+     * 寫進去的話答對會變成「精熟度 22%」（比「未開啟」還難看），
+     * 答錯會變成 0%，兩種都是在用一題的資訊冒充十題的結論。 */
+    probe: {},
     log: [],
   });
 
@@ -277,6 +282,23 @@
       warm: !!lc.warm, weak: !!lc.weak, timed: !!lc.timed, fix: !!lc.fix,
     };
     s.medals = num(o.medals, 0);
+    /* 檢測結果。鍵一定要是 1–7 的年級、值一定要是 0 或 1 ——
+     * 不夾的話存檔被塞一個不存在的模組，檢測報告會印出一行空白的「待補」。 */
+    s.probe = {};
+    Object.entries(obj(o.probe)).forEach(([g, v]) => {
+      const gr = 年級(g);
+      if (!gr) return;
+      const p = obj(v);
+      const result = {};
+      Object.entries(obj(p.result)).forEach(([id, ok]) => {
+        if (已知主題(id)) result[id] = ok ? 1 : 0;
+      });
+      if (!Object.keys(result).length) return;
+      s.probe[gr] = {
+        date: typeof p.date === 'string' ? p.date : null,
+        result,
+      };
+    });
     return s;
   }
 
@@ -502,6 +524,9 @@
     if (s.daily.date === d && s.daily.grade === my && s.daily.topics.length === 3) return s.daily;
     const all = Object.keys(ML.TOPIC_INDEX)
       .filter((id) => !my || ML.TOPIC_INDEX[id].grade === my);
+    /* 檢測結果只在「這個模組還沒練過」時參與排序。練過之後精熟度是十幾題
+     * 累積出來的，檢測那一題只是一題，拿一題去推翻十題沒有道理。 */
+    const pb = probeOf(my);
     const scored = all.map((id) => {
       const t = topicStat(id);
       const grade = ML.TOPIC_INDEX[id].grade;
@@ -510,7 +535,13 @@
       const stale = t.last ? Math.min(40, (Date.now() - new Date(t.last).getTime()) / 864e5 * 8) : 40;
       // 尚無任何紀錄時，優先指派低年級，避免新手一開始就撞到六年級內容
       const bias = t.attempts === 0 ? -grade * 7 : 0;
-      return { id, grade, score: unseen + weak * 0.6 + stale + bias + Math.random() * 20 };
+      /* 檢測錯的往前推、檢測對的往後壓。+45 不是隨便填的：
+       * 它要大到足以在一堆同樣「未開啟」的模組之間分出先後（那些模組的
+       * unseen、stale、bias 全都一樣，否則就只剩 Math.random 在決定），
+       * 又不能大到蓋過 weak —— 真的練過又很弱的模組仍然該排在前面。 */
+      const probe = !pb || t.attempts > 0 || pb.result[id] === undefined
+        ? 0 : (pb.result[id] ? -30 : 45);
+      return { id, grade, score: unseen + weak * 0.6 + stale + bias + probe + Math.random() * 20 };
     }).sort((a, b) => b.score - a.score);
 
     const picked = [];
@@ -582,6 +613,52 @@
     s.xp += item.xp;
     save();
     return item;
+  }
+
+  /* ---------- 入艙檢測 ----------
+   * 原本的適性循環是從第二場才開始運作的：第一次進來的孩子，每個模組都是
+   * 「未開啟」，今日任務只能照年級順序隨便指三個，AI 推薦也只是在猜。
+   * 要等他自己練過七八個模組，系統才第一次知道他哪裡弱 —— 而多數人撐不到那時候。
+   *
+   * 檢測把這段空白補掉：一艙 8～10 題、一個模組一題，十分鐘內就讓推薦有依據。
+   *
+   * 完成就給 XP，答對幾題不影響獎勵。這一點是刻意的 ——
+   * 只要分數會換到東西，孩子就會想辦法考好（猜、翻課本、叫家長幫），
+   * 而檢測一旦失真，後面整條推薦鏈都會指錯方向。這裡要的是誠實的答案，
+   * 不是漂亮的分數，所以獎勵掛在「你做完了」而不是「你做對了」。 */
+  const PROBE_XP = 60;
+
+  /** 這個年級的檢測結果；沒檢測過回 null。 */
+  function probeOf(grade) {
+    const g = 年級(grade);
+    const s = load();
+    const p = g && s.probe[g];
+    if (!p) return null;
+    const ids = Object.keys(p.result);
+    const weak = ids.filter((id) => !p.result[id]);
+    return {
+      grade: g, date: p.date, result: p.result,
+      ids, weak, ok: ids.filter((id) => p.result[id]),
+      total: ids.length, hit: ids.length - weak.length,
+    };
+  }
+
+  /** 存一次檢測結果。result 是 { topicId: true/false }。重測會覆蓋舊的一筆，
+   *  但 XP 只在第一次給 —— 否則重測一次領一次，等於開了一條刷分的路。 */
+  function recordProbe(grade, result) {
+    const g = 年級(grade);
+    if (!g) return null;
+    const s = load();
+    const 首次 = !s.probe[g];
+    const clean = {};
+    Object.entries(obj(result)).forEach(([id, ok]) => {
+      if (已知主題(id)) clean[id] = ok ? 1 : 0;
+    });
+    if (!Object.keys(clean).length) return null;
+    s.probe[g] = { date: today(), result: clean };
+    if (首次) s.xp += PROBE_XP;
+    save();
+    return Object.assign(probeOf(g), { 首次, xp: 首次 ? PROBE_XP : 0 });
   }
 
   /** 錯題修復：同觀念重練全對之後，把那一題從錯題本拿掉並記一枚獎章。 */
@@ -777,6 +854,7 @@
       getGrade, setGrade,
       COLLECT, MAKEUP, buy, buyMakeup, repairable, useMakeup, recordTimed,
       LAUNCH, launchToday, markLaunch, fixWrong,
+      PROBE_XP, probeOf, recordProbe,
       SERIES, CURATOR, seriesOf, seriesStat, setNote, toggleShowcase,
       get wrong() { return load().wrong; },
       get log() { return load().log; },

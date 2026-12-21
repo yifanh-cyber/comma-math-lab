@@ -70,6 +70,9 @@
         <button class="btn btn-primary" id="autoPick">AI 推薦下一個模組 →</button>
       </div>
       <div class="book-bar" id="bookBar"></div>
+      <!-- 入艙檢測。放在模組清單正上方，因為它要回答的正是看到清單那一刻的問題：
+           「這八個我該從哪一個開始？」檢測過後這一格會變成結果摘要，不會消失 —— 之後還要重測。 -->
+      <div id="probeBox"></div>
       <div class="topic-list" id="topicList"></div>
     </section>
 

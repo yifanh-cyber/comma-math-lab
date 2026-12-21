@@ -9,8 +9,26 @@
   U.renderConsole('grade');
   U.renderFoot();
 
+  /* ---------- 入艙檢測 ----------
+   * ?probe=<年級>：這一艙每個模組抽一題（見 engine.js 的 buildProbe），
+   * 答完就知道哪幾塊是空的，今日任務與 AI 推薦從第一天起就有依據可排。
+   *
+   * 走同一個答題頁而不是另開一頁：輸入框、分數題兩格、鍵盤操作、朗讀、注音、
+   * 教具這些東西全都長在這裡，複製一份到新頁面只會變成每次都要修兩邊。
+   * 差別用三個開關蓋掉 —— 不給提示、不給補救、不寫精熟度。 */
+  const probeG = Number(U.param('probe')) || 0;
+  const probePod = probeG ? MathLab.CURRICULUM.find((g) => g.grade === probeG) : null;
+  const probe = !!probePod;
+  const probeResult = {};
+
   const topicId = U.param('t');
-  const topic = TOPIC_INDEX[topicId];
+  /* 檢測沒有單一模組，但整頁到處都在讀 topic.code／topic.grade／topic.name。
+   * 給它一個代表整艙的替身，每一題實際是哪個模組改由 q.topicId 標。 */
+  const topic = probe
+    /* name 只寫「入艙檢測」不寫「分解艙入艙檢測」：play-meta 那一行前面已經印了
+     * L3 和「3年級」，再放一次艙名是重複資訊，而且會把那一行在手機上撐到換行。 */
+    ? { code: probePod.code, name: '入艙檢測', grade: probePod.grade, gradeName: probePod.name }
+    : TOPIC_INDEX[topicId];
   if (!topic) {
     root.innerHTML = `<div class="card bracket" style="padding:40px;text-align:center">
       <p class="eyebrow" style="justify-content:center">ERROR 404</p>
@@ -52,7 +70,11 @@
    * 這一趟的用途是「確認他現在會了」，不是練習量，拉長只會讓人不想點。 */
   const fixTs = Number(U.param('fix')) || 0;
   const nAsk = Number(U.param('n'));
-  const TOTAL = fixTs ? 3 : (Number.isInteger(nAsk) && nAsk >= 5 && nAsk <= 20 ? nAsk : 10);
+  /* 檢測的題數由模組數決定，?n 改不了：少一題就有一個模組沒被問到，
+   * 多一題就得有一個模組被問兩次，兩種都會讓報告對不上模組清單。 */
+  const probeQs = probe ? MathLab.buildProbe(probeG) : null;
+  const TOTAL = probe ? probeQs.length
+    : fixTs ? 3 : (Number.isInteger(nAsk) && nAsk >= 5 && nAsk <= 20 ? nAsk : 10);
   /* 限時挑戰：題數不變，但有總時限，歸零就當場結算。
    * 每題 20 秒是從三年級以上實測抓的，低年級讀題慢，另外放寬。 */
   const timed = U.param('m') === 'timed';
@@ -60,7 +82,17 @@
   const LIMIT = TOTAL * 每題秒 * 1000;
   const hw = (U.param('hw') || '').slice(0, 20);
 
-  let questions = buildMission(topicId, TOTAL);
+  /* 一題都抽不出來就別讓它跑進 renderQuestion（questions[0] 是 undefined 會整頁掛掉）。
+   * 實務上只有「這一艙的生成器全壞了」才會走到這裡，但那一刻更不該是白畫面。 */
+  if (probe && !TOTAL) {
+    root.innerHTML = `<div class="card bracket" style="padding:40px;text-align:center">
+      <p class="eyebrow" style="justify-content:center">ERROR</p>
+      <h1 class="page-title">這一艙的檢測題目產不出來</h1>
+      <a class="btn btn-primary" href="grade.html?g=${probeG}">回到 ${U.esc(probePod.name)}</a></div>`;
+    return;
+  }
+
+  let questions = probe ? probeQs : buildMission(topicId, TOTAL);
   let idx = 0;
   let correctCount = 0;
   let answered = false;
@@ -101,8 +133,12 @@
    * 補救題洗高，家長看到的數字就不是他真正的程度了。它只負責決定晶片。
    *
    * 限時挑戰不走這條（下面 補救開 的判斷）：限時模式連提示都沒有，
-   * 本來就是測一次就對的速度，給兩次機會的話個人最佳沒有意義。 */
-  const 補救開 = !timed;
+   * 本來就是測一次就對的速度，給兩次機會的話個人最佳沒有意義。
+   *
+   * 檢測也不走（下面的 !probe）：檢測要的是「他現在自己會不會」，
+   * 給了提示再讓他答對，報告就會把一個還沒學會的模組標成綠燈，
+   * 接下來一整個月的推薦都會繞過那一塊。 */
+  const 補救開 = !timed && !probe;
   let tries = 0;        // 這一題正式送出過幾次（變化題不算）
   let rescue = null;    // 目前正在作答的變化題；null 代表在答原題
   let 晶片數 = 0;        // 實際賺到的片數，上限是答對題數
@@ -240,6 +276,10 @@
     return null;
   }
 
+  /** 這一題屬於哪個模組。檢測模式每一題都不同艙位，所以要看 q.topicId；
+   *  一般模式整場都是同一個，回 topic 就好。 */
+  const 模組 = (q) => (q && TOPIC_INDEX[q.topicId]) || topic;
+
   /* ---------- 繪製 ---------- */
   function renderQuestion() {
     const q = rescue || questions[idx];
@@ -290,6 +330,12 @@
         <span class="hw-tag mono">REPAIR</span>
         <span>錯題修復任務：同一個觀念的 <b>3 題</b>，全對就把那一題從錯題本移除。</span>
       </div>` : ''}
+      ${/* 檢測要先把「不會也沒關係」講在前面。不講的話孩子會把它當考試，
+           開始猜、開始翻課本 —— 而猜出來的綠燈會讓接下來一整個月的推薦都指錯地方。 */ ''}
+      ${probe ? `<div class="hw-banner is-probe" role="note">
+        <span class="hw-tag mono">PROBE</span>
+        <span>入艙檢測：<b>${TOTAL} 題</b>，一個模組一題。不會的可以跳過，不計成績，完成 +${P.PROBE_XP} XP。</span>
+      </div>` : ''}
       <div class="play-bar">
         ${/* 這顆鈕回的是該模組所屬的學習艙，可是上面只寫「離開」。
              答題中途最常問的就是「按了會不會把這幾題丟掉」，
@@ -319,9 +365,12 @@
         <div class="q-head">
           ${/* 變化題要明講它是補救題、而且不列入成績 —— 不講的話學生會以為
                 自己多做了一題卻沒算進分數，當成系統壞掉。 */ ''}
-          <span class="tag ${rescue ? '' : 'red'}">${rescue ? '補救 · 變化題' : `${lvTag} LV.${q.level}`}</span>
+          ${/* 檢測時右邊印的是「這一題在測哪個模組」。算是半個提示沒錯，
+                但不印的代價更大：題目會像在亂跳年級，孩子不知道自己答的是什麼，
+                等一下報告列出模組名稱時也對不回剛才那一題。 */ ''}
+          <span class="tag ${rescue ? '' : 'red'}">${rescue ? '補救 · 變化題' : probe ? `檢測 LV.${q.level}` : `${lvTag} LV.${q.level}`}</span>
           <span class="mono" style="font-size:11px;color:var(--txt-dim);letter-spacing:.14em">
-            ${rescue ? '同觀念再一題 · 不計入成績' : `GENERATED #${String(idx + 1).padStart(2, '0')}`}
+            ${rescue ? '同觀念再一題 · 不計入成績' : probe ? U.esc(模組(q).name) : `GENERATED #${String(idx + 1).padStart(2, '0')}`}
           </span>
         </div>
         <div class="q-body">
@@ -341,7 +390,11 @@
         </div>
         <div class="q-foot" id="qFoot">
           ${/* 限時挑戰不給提示：看提示的時間遠比算的時間長，個人最佳就沒有意義了 */ ''}
-          ${timed ? '' : '<button class="btn btn-ghost btn-sm" id="hintBtn">提示</button>'}
+          ${timed || probe ? '' : '<button class="btn btn-ghost btn-sm" id="hintBtn">提示</button>'}
+          ${/* 檢測一定要留一顆「不會」。沒有這顆鈕，不會的孩子只能亂填一個數字 ——
+                那個數字會被當成「他以為答案是這個」，而真相是他根本沒讀懂題目。
+                按了就記成不會，跟答錯一樣進待補清單，不扣任何東西。 */ ''}
+          ${probe ? '<button class="btn btn-ghost btn-sm" id="skipBtn">還沒學過，跳過</button>' : ''}
           <button class="btn btn-primary" id="submitBtn">送出答案</button>
         </div>
       </div>`;
@@ -434,6 +487,8 @@
     }));
 
     U.qs('#submitBtn').addEventListener('click', submit);
+    const skipBtn = U.qs('#skipBtn');
+    if (skipBtn) skipBtn.addEventListener('click', () => 檢測結算(q, false, '還沒學過'));
     const hintBtn = U.qs('#hintBtn');
     if (hintBtn) hintBtn.addEventListener('click', () => {
       hintShown = true;
@@ -507,6 +562,33 @@
     U.qs('#nextBtn').addEventListener('click', fn);
   }
 
+  /** 檢測模式收下這一題的結果。yours 是學生填的（跳過時傳「還沒學過」）。
+   *
+   *  刻意不呼叫 P.recordAnswer：一個模組只問了一題，寫進精熟度的話答對會
+   *  變成「22%」—— 比「未開啟」還難看，答錯則是 0%，兩種都是在用一題的
+   *  資訊冒充十題的結論。也不進錯題本：檢測答錯多半是「還沒教到」，
+   *  把六年級的題目塞進一年級孩子的錯題本，他永遠修不掉那一題。
+   *  結果只存進 probe，由 recordProbe 在最後一次寫入。 */
+  function 檢測結算(q, ok, yours) {
+    if (answered) return;
+    answered = true;
+    probeResult[q.topicId] = ok;
+    if (ok) correctCount++;
+    MathLab.sfx.play('send');
+    setTimeout(() => MathLab.sfx.play(ok ? 'right' : 'wrong'), 180);
+    說(ok ? '這一塊你已經會了，記下來。' : '這一塊先記起來，之後一起練。', ok);
+    鎖住作答(q, ok);
+    U.qs('#verdictSlot').innerHTML = `
+      <div class="verdict ${ok ? 'ok' : 'ng'}">
+        <div class="vhead"><span class="badge">${ok ? 'OK' : 'TODO'}</span>${ok ? '會了' : '列入待補'}</div>
+        <p>${ok ? `<b>${U.esc(模組(q).name)}</b> 標記為已掌握，之後的推薦會先跳過這一塊。`
+          : `你填的是 <b>${U.esc(String(yours))}</b>，正確答案是 <b style="color:var(--red)">${answerText(q)}</b>。<b>${U.esc(模組(q).name)}</b> 會列進待補清單 —— 這一題不扣分，也不會進錯題本。`}</p>
+        ${!ok && q.solution ? `<div class="sol">${q.solution}</div>` : ''}
+      </div>`;
+    zy(U.qs('#verdictSlot'));
+    下一步鈕(idx + 1 >= TOTAL ? '查看檢測報告 →' : '下一題 →', next);
+  }
+
   /** 開一道同觀念變化題。沒抽到題就直接往下一題走。 */
   function 開補救題(src) {
     const nq = 變化題(src);
@@ -535,6 +617,8 @@
 
     const ok = isCorrect(q, got);
     const yours = q.type === 'mc' ? q.choices[got] : fmtGot(q, got);
+    /* 檢測在這裡分流：底下那一整套（補救、晶片、精熟度、錯題本）都不適用 */
+    if (probe) { 檢測結算(q, ok, yours); return; }
     const notReduced = ok && q.type === 'frac' && q.answer.d !== 1 && got && got.d !== q.answer.d;
     const 正解 = ok && notReduced ? `答案正確，不過最簡分數是 <b>${answerText(q)}</b>。` : '';
     MathLab.sfx.play('send');
@@ -641,8 +725,82 @@
     rescue = null;
     /* 上一題還在唸就切下一題的話，兩句會疊在一起 */
     MathLab.speak.stop();
-    if (idx >= TOTAL) renderReport();
+    if (idx >= TOTAL) (probe ? renderProbeReport : renderReport)();
     else renderQuestion();
+  }
+
+  /* ---------- 檢測報告 ----------
+   * 這一頁唯一要講清楚的事是「接下來先練哪一個」。
+   * 所以不給星星、不給正確率百分比 —— 它們會把檢測變成一張成績單，
+   * 而成績單上的 40% 只會讓人想重測一次把數字弄好看，不會讓人去練那三塊。
+   * 畫面主體是模組清單：會了的收在後面，待補的排在前面並直接掛上練習連結。 */
+  function renderProbeReport() {
+    clearInterval(tick);
+    MathLab.speak.stop();
+    const 升級前 = P.overall().rank.name;
+    const res = P.recordProbe(probeG, probeResult);
+    const ov = P.overall();
+    const 升級了 = ov.rank.name !== 升級前;
+    MathLab.sfx.play('done');
+    if (res && res.xp) setTimeout(() => MathLab.sfx.play('scan'), 620);
+    if (升級了) setTimeout(() => MathLab.sfx.play('planet'), 1900);
+
+    /* 待補的排前面，而且照課綱順序（模組在艙內的原本順序）排，不照答題順序。
+     * 一年級的孩子要先會「10 以內的加法」才輪得到「兩位數進位」，
+     * 照答錯的先後排會讓他從中間那一塊開始練。 */
+    const 艙序 = probePod.topics.map((t) => t.id);
+    const 列 = Object.keys(probeResult)
+      .sort((a, b) => 艙序.indexOf(a) - 艙序.indexOf(b));
+    const 待補 = 列.filter((id) => !probeResult[id]);
+    const 會了 = 列.filter((id) => probeResult[id]);
+    const 第一個 = 待補[0] || null;
+
+    台詞 = 待補.length === 0 ? '這一艙你全部都會了，去挑戰下一艙吧！'
+      : 待補.length === 列.length ? '沒關係，這一艙我們從第一個模組一起開始。'
+      : `掃描完成，我找到 ${待補.length} 塊要補的地方。`;
+
+    const row = (id, ok) => {
+      const t = TOPIC_INDEX[id];
+      return `<div class="probe-row ${ok ? 'is-ok' : ''}">
+        <span class="tag ${ok ? '' : 'red'}">${ok ? '會了' : '待補'}</span>
+        <span class="probe-main"><b>${U.esc(t.name)}</b><span>${U.esc(t.tag)} · ${U.esc(t.desc)}</span></span>
+        <a class="btn btn-sm ${ok ? 'btn-ghost' : 'btn-primary'}" href="play.html?t=${id}">${ok ? '還是想練' : '開始練'}</a>
+      </div>`;
+    };
+
+    root.innerHTML = `
+      <div class="report">
+        <p class="eyebrow" style="justify-content:center">PROBE REPORT / ${topic.code}</p>
+        <h1 class="page-title" style="margin-bottom:4px">${U.esc(probePod.name)}掃描完成</h1>
+        ${/* 分子分母寫的是「會了幾個模組」不是「答對幾題」。
+              一個模組就是一題沒錯，但報告從頭到尾都在講模組，數字也要講同一件事。 */ ''}
+        <div class="report-score num">${會了.length}<small> / ${列.length} 個模組已掌握</small></div>
+        ${res && res.xp ? `<p class="pb-flag">✦ 完成入艙檢測 +${res.xp} XP（答對幾題不影響這筆獎勵）</p>`
+          : '<p class="pb-flag is-miss">這是重新檢測，結果已更新 —— XP 只在第一次檢測時發放。</p>'}
+        ${升級了 ? `<p class="pb-flag">▲ 晉階 ${U.esc(ov.rank.name)}　${U.esc(ov.rank.en)}</p>` : ''}
+        <p class="lede" style="margin:0 auto">${待補.length === 0
+          ? '這一艙抽測的每個模組你都答對了。接下來照自己的節奏練就好，星星和精熟度還是要練過才會累積。'
+          : `接下來的今日任務與 AI 推薦會先從這 ${待補.length} 個待補模組排起。`}</p>
+        ${buddyHTML()}
+
+        <div class="probe-list">
+          ${待補.map((id) => row(id, false)).join('')}
+          ${會了.length && 待補.length ? '<div class="probe-sep mono">以下已掌握</div>' : ''}
+          ${會了.map((id) => row(id, true)).join('')}
+        </div>
+
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          ${第一個 ? `<a class="btn btn-primary btn-lg" href="play.html?t=${第一個}">開始練 ${U.esc(TOPIC_INDEX[第一個].name)}</a>` : ''}
+          <a class="btn btn-ghost btn-lg" href="grade.html?g=${probeG}">回到 ${U.esc(probePod.name)}</a>
+          <a class="btn btn-ghost btn-lg" href="dashboard.html">能力分析</a>
+        </div>
+
+        ${/* 檢測不寫精熟度，但學習艙上的數字一樣是 0%，不講的話會被當成壞掉。 */ ''}
+        <p class="mono muted" style="font-size:11px;letter-spacing:.14em;margin-top:28px">
+          檢測結果不計入星星與精熟度 —— 一個模組只問一題，不足以當成程度
+        </p>
+      </div>`;
+    說(台詞, true);
   }
 
   /* ---------- 任務報告 ---------- */

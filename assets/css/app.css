@@ -916,6 +916,13 @@ hr.rule {
  * 修復是自己主動點的，跟被指派的作業不該長得一樣。 */
 .hw-banner.is-fix { background: rgba(111, 227, 255, 0.08); border-color: rgba(111, 227, 255, 0.35); }
 .hw-banner.is-fix .hw-tag { color: var(--ion); border-color: var(--ion); }
+/* 入艙檢測也沿用同一條橫幅，但用這一艙的代表色（--pod）。
+ * 不用紅也不用藍：紅是「老師派的」、藍是「修錯題」，檢測兩者都不是 ——
+ * 它是進這一艙的第一件事，跟艙本身同一個顏色最說得通。 */
+.hw-banner.is-probe {
+  background: rgba(var(--pod-rgb), 0.08); border-color: rgba(var(--pod-rgb), 0.35);
+}
+.hw-banner.is-probe .hw-tag { color: var(--pod); border-color: var(--pod); }
 /* 沒修成功的那一句。pb-flag 本來是報喜的，這裡要降下來 —— 用亮藍講壞消息會很怪。 */
 .pb-flag.is-miss { color: var(--txt-dim); }
 
@@ -1666,6 +1673,58 @@ ruby rt {
 .review-item { border: 1px solid var(--line-2); border-left: 3px solid var(--red); padding: 12px 16px; margin-bottom: 8px; border-radius: var(--r); background: rgba(255, 255, 255, 0.025); }
 .review-item .rq { font-size: 14.5px; color: var(--txt-hi); }
 .review-item .ra { font-family: var(--mono); font-size: 13px; color: var(--txt-dim); margin-top: 6px; }
+
+/* ===== 學習艙的入艙檢測入口 =====
+ * 做完之前要夠顯眼（它是進這一艙的第一件事），做完之後要退到背景 ——
+ * 所以 is-done 把底色與左邊那條色線一起收掉，只留文字。
+ * 不用紅色邊框：紅在這個站是「警告／老師派的」，檢測是邀請不是警告。 */
+.probe-cta {
+  display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center;
+  padding: 18px 20px; margin-bottom: 14px; border-radius: var(--r);
+  border: 1px solid rgba(var(--pod-rgb), 0.3); border-left: 3px solid var(--pod);
+  background: linear-gradient(100deg, rgba(var(--pod-rgb), 0.1), rgba(var(--pod-rgb), 0.02));
+}
+.probe-cta h3 { margin: 4px 0 6px; font-size: 17px; font-weight: 800; color: var(--txt-hi); letter-spacing: 0.02em; }
+.probe-cta p { margin: 0; font-size: 13.5px; line-height: 1.75; color: var(--txt); }
+.probe-cta a:not(.btn) { color: var(--pod); text-decoration: underline; text-underline-offset: 3px; }
+.probe-cta .btn { white-space: nowrap; }
+.probe-cta.is-done {
+  border-color: var(--line); border-left-color: var(--line-2);
+  background: rgba(255, 255, 255, 0.02);
+}
+@media (max-width: 720px) {
+  /* 按鈕在窄螢幕會被擠成兩三個字一行，直接讓它掉到下一列並拉滿寬 */
+  .probe-cta { grid-template-columns: 1fr; gap: 14px; }
+  .probe-cta .btn { justify-self: stretch; text-align: center; }
+}
+
+/* ===== 入艙檢測報告的模組清單 =====
+ * 待補的那幾列要像「下一步」，不是像錯題。所以左邊那條線用這一艙的代表色、
+ * 而且整列亮度比已掌握的高 —— 答錯的列在這裡不是壞消息，是待辦事項。
+ * 已掌握的壓到跟背景差不多：它們的作用只是讓人確認「這些沒被漏掉」。 */
+.probe-list { text-align: left; margin: 26px 0 22px; }
+.probe-row {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center;
+  padding: 12px 16px; margin-bottom: 8px; border-radius: var(--r);
+  border: 1px solid var(--line-2); border-left: 3px solid var(--pod);
+  background: rgba(var(--pod-rgb), 0.06);
+}
+.probe-row.is-ok { border-left-color: var(--line); background: rgba(255, 255, 255, 0.02); }
+.probe-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.probe-main b { font-size: 14.5px; color: var(--txt-hi); }
+.probe-main span { font-size: 12px; color: var(--txt-dim); }
+.probe-row.is-ok .probe-main b { color: var(--txt); }
+.probe-sep {
+  font-size: 10.5px; letter-spacing: 0.2em; color: var(--txt-dim);
+  margin: 18px 0 10px; padding-top: 12px; border-top: 1px solid var(--line-2);
+}
+@media (max-width: 560px) {
+  /* 三欄在手機上會把模組名稱擠成一個字一行。改成標籤與按鈕同一列、
+   * 名稱自己佔一整列 —— 名稱是這一列真正要讀的東西，不該是最窄的那一欄。 */
+  .probe-row { grid-template-columns: auto 1fr; gap: 8px 12px; }
+  .probe-main { grid-column: 1 / -1; grid-row: 2; }
+  .probe-row > .btn { grid-column: 2; grid-row: 1; justify-self: end; }
+}
 
 /* 提醒框：家長容易漏看的事情（例如進度只存在本機） */
 .notice {

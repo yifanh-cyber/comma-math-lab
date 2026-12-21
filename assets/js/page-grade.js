@@ -256,7 +256,55 @@
     }).join('');
   }
 
+  /* ---- 入艙檢測 ----
+   * 第一次進一艙的時候，底下十幾個模組長得一模一樣（都是 0%、都是未開啟），
+   * 「該從哪一個開始」只能亂點。檢測一艙一題、十分鐘內答完，
+   * 之後今日任務與 AI 推薦才有東西可以排（見 progress.js 的 probeOf）。
+   *
+   * 檢測過後這一格不收起來，改成結果摘要 —— 兩個理由：
+   * 一是待補清單本身就是這一頁最該被看到的東西；
+   * 二是學期中間還要能重測，鈕藏起來就沒人找得到。 */
+  function renderProbe() {
+    const box = U.qs('#probeBox');
+    const pb = P.probeOf(pod.grade);
+    /* 題數不等於模組數：模組超過 PROBE_MAX 的艙（菁英艙 15 個）會等距抽 10 個。
+     * 這裡照 pod.topics.length 印的話，菁英艙的鈕會寫「15 題」然後只出 10 題。 */
+    const n題 = Math.min(MathLab.PROBE_MAX, pod.topics.length);
+    if (!pb) {
+      box.innerHTML = `<div class="probe-cta">
+        <div class="probe-cta-main">
+          <p class="eyebrow">ENTRY PROBE / 入艙檢測</p>
+          <h3>不知道從哪一個開始？先做一次掃描</h3>
+          <p>${n題} 個模組各抽一題，不給提示、不會的可以跳過，答完就知道哪幾塊要先補。結果不計入星星與精熟度，完成就有 ${P.PROBE_XP} XP。</p>
+        </div>
+        <a class="btn btn-primary btn-lg" href="play.html?probe=${pod.grade}">開始檢測 · ${n題} 題</a>
+      </div>`;
+      return;
+    }
+    /* 待補的照艙內順序列，不照答題順序：要先會前面那幾個才輪得到後面的。 */
+    const 艙序 = pod.topics.map((t) => t.id);
+    const 待補 = pb.weak.filter((id) => 艙序.includes(id)).sort((a, b) => 艙序.indexOf(a) - 艙序.indexOf(b));
+    /* 已經練過的就不再列進待補 —— 檢測那一題是幾週前的事，
+     * 他這中間已經把那個模組練到兩顆星了，還掛在待補上只會讓人不信任這份清單。 */
+    const 還沒練 = 待補.filter((id) => !P.topicStat(id).attempts);
+    box.innerHTML = `<div class="probe-cta is-done">
+      <div class="probe-cta-main">
+        ${/* 日期寫進標題那一句，不是掛在 eyebrow 後面。eyebrow 是 flex 不換行，
+              日期擠進去之後在手機上會從中間斷成「2026-」「12-21」兩截。
+              而且日期放在句子裡本來就比較清楚 —— 這份結果是那一天的快照，不是現況。 */ ''}
+        <p class="eyebrow">ENTRY PROBE / 檢測結果</p>
+        <h3>${U.esc(pb.date || '')} 掃描：${pb.total} 個模組中有 ${pb.hit} 個已掌握</h3>
+        <p>${還沒練.length
+          ? `還沒開始練的待補模組：${還沒練.map((id) => `<a href="play.html?t=${id}">${U.esc(MathLab.TOPIC_INDEX[id].name)}</a>`).join('、')}`
+          : 待補.length ? '檢測當天的待補模組都已經練過了，接下來看精熟度決定要補哪一個就好。'
+          : '檢測當天抽到的題目全部答對。接下來照自己的節奏把每個模組練到三顆星。'}</p>
+      </div>
+      <a class="btn btn-ghost" href="play.html?probe=${pod.grade}">重新檢測</a>
+    </div>`;
+  }
+
   renderBookBar();
+  renderProbe();
   renderTopics();
 
   /* ---- 今日任務 ---- */
@@ -371,9 +419,16 @@
 
   /* AI 推薦：本艙內精熟度最低 / 未開啟的模組 */
   U.qs('#autoPick').addEventListener('click', () => {
+    /* 還沒練過的模組彼此之間分不出先後（attempts、mastery、stars 全是 0），
+     * 所以這一顆鈕在第一天其實只會推第一個模組。入艙檢測就是來補這一段的：
+     * 檢測待補的往前推、檢測會了的往後壓，但只在「還沒練過」時算 ——
+     * 練過之後精熟度是十幾題累積出來的，拿檢測那一題去推翻沒有道理。 */
+    const pb = P.probeOf(pod.grade);
     const ranked = pod.topics.map((t) => {
       const s = P.topicStat(t.id);
-      return { id: t.id, name: t.name, score: (s.attempts === 0 ? 120 : 0) + (100 - s.mastery) + (3 - (s.stars || 0)) * 12 };
+      const probe = !pb || s.attempts > 0 || pb.result[t.id] === undefined
+        ? 0 : (pb.result[t.id] ? -60 : 90);
+      return { id: t.id, name: t.name, score: (s.attempts === 0 ? 120 : 0) + (100 - s.mastery) + (3 - (s.stars || 0)) * 12 + probe };
     }).sort((a, b) => b.score - a.score);
     U.toast(`推薦：${ranked[0].name}`);
     setTimeout(() => { location.href = `play.html?t=${ranked[0].id}`; }, 600);
