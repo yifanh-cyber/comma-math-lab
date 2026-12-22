@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使用手冊 — 逗點 AI 數學未來實驗室</title>
+<meta name="description" content="逗點 AI 數學未來實驗室的完整操作說明：星港大廳、學習艙、入艙檢測、答題頁、標本艙、能力分析、老師派作業，每一頁怎麼用、每個按鈕做什麼、分數與星星怎麼算。">
+<meta name="theme-color" content="#070912">
+<link rel="icon" href="assets/img/favicon-space-v2.png" sizes="256x256">
+<link rel="apple-touch-icon" href="assets/img/icon-180-v2.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="逗點教室 COMMA CLASSROOM">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:title" content="使用手冊 — 逗點 AI 數學未來實驗室">
+<meta property="og:description" content="每一頁怎麼用、每個按鈕做什麼、星星與精熟度怎麼算，一次講清楚。">
+<meta property="og:url" content="https://yifanh-cyber.github.io/comma-math-lab/guide.html">
+<meta property="og:image" content="https://yifanh-cyber.github.io/comma-math-lab/assets/img/og-v2.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<noscript>
+  <div class="noscript-note">
+    這個網站的題目是由瀏覽器即時運算生成的，需要開啟 JavaScript 才能作答。
+    請在瀏覽器設定中開啟 JavaScript 後重新整理。
+  </div>
+</noscript>
+<header class="console" id="console"></header>
+
+<main>
+  <div class="shell">
+    <section class="hero" style="padding-top:38px">
+      <div class="hero-grid">
+        <div>
+          <p class="eyebrow">GUIDE / 使用手冊</p>
+          <h1 class="page-title">每一頁怎麼用</h1>
+          <p class="lede">
+            這份手冊按頁面排列，逐一說明畫面上每個按鈕實際會做什麼事，
+            以及星星、精熟度、運算晶片這些數字是怎麼算出來的。
+          </p>
+          <nav class="grade-switch" aria-label="手冊目錄">
+            <a href="#start">快速上手</a>
+            <a href="#console-bar">主控列</a>
+            <a href="#home">星港大廳</a>
+            <a href="#grade">學習艙</a>
+            <a href="#probe">入艙檢測</a>
+            <a href="#play">答題頁</a>
+            <a href="#collect">標本艙</a>
+            <a href="#dash">能力分析</a>
+            <a href="#teacher">派作業</a>
+            <a href="#notes">常見問題</a>
+          </nav>
+        </div>
+        <figure class="keyvis">
+          <img src="assets/img/viewport.webp" width="971" height="436" loading="lazy" decoding="async"
+            alt="艙外景觀：星雲、環帶行星與下方的藍色星球">
+          <figcaption class="mono">OPERATIONS MANUAL / 操作手冊</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="start">
+      <div class="sec-head">
+        <div><p class="eyebrow">QUICK START</p><h2 class="sec-title">第一次使用，四步驟</h2></div>
+      </div>
+      <div class="feature-grid">
+        <div class="feature">
+          <div class="fi">01</div>
+          <h4>選太空人</h4>
+          <p>在<a href="index.html">星港大廳</a>下方的 CREW 區選自己的年級，之後主選單的「學習艙」就會直接進那一艙。</p>
+        </div>
+        <div class="feature">
+          <div class="fi">02</div>
+          <h4>做入艙檢測</h4>
+          <p>不知道從哪裡開始，就先做一次檢測。最多 10 題，每個模組各抽一題，答完會標出該補的地方。</p>
+        </div>
+        <div class="feature">
+          <div class="fi">03</div>
+          <h4>每天三件事</h4>
+          <p>學習艙上方的「今日任務」有暖身、弱項、限時三項，三項做完當天額外拿 90 XP。</p>
+        </div>
+        <div class="feature">
+          <div class="fi">04</div>
+          <h4>回頭看分析</h4>
+          <p>練了幾天之後到<a href="dashboard.html">能力分析</a>看雷達圖與弱項榜，紅色區塊就是這週要補的。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="console-bar">
+      <div class="sec-head">
+        <div><p class="eyebrow">CONSOLE / 主控列</p><h2 class="sec-title">最上面那一排</h2>
+        <p class="lede">每一頁的頂端都一樣，所有頁面都從這裡到得了。</p></div>
+      </div>
+      <div class="panel">
+        <div class="panel-body flush">
+          <div class="task-item">
+            <span class="task-no">01</span>
+            <span class="task-main"><b>六個分頁</b><span>星港大廳 · 學習艙 · 能力分析 · 標本艙 · 使用手冊 · 關於課程。目前所在的那一頁會亮起來。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">02</span>
+            <span class="task-main"><b class="mono">SFX</b><span>點一下切換成 MUTE，音效與背景音樂會一起關掉；再點一下開回來。設定記在這台裝置上。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">03</span>
+            <span class="task-main"><b>♪ 背景音樂</b><span>六種風格可選：任務進行曲、深空巡航、脈衝加速、星雲圓舞、反應爐、實驗室日常。換了會從頭播放。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">04</span>
+            <span class="task-main"><b>頁尾</b><span>「老師：派作業」在最下面；「▸ 重播進站動畫」可以把首頁的開場動畫再看一次。</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="notice"><span>在靜音狀態下直接挑一首背景音樂，系統會自動幫你把聲音開回來，不用先按 MUTE。</span></div>
+    </section>
+
+    <section id="home">
+      <div class="sec-head">
+        <div><p class="eyebrow">PAGE 01 / 星港大廳</p><h2 class="sec-title">index.html — 入口與軌道圖</h2>
+        <p class="lede lede-wide">第一次來是介紹頁；練過之後會變成一張「今天該做什麼」的儀表板。</p></div>
+      </div>
+      <div class="split even">
+        <div class="panel">
+          <div class="panel-head"><h3>還沒練過的時候</h3><span class="tag">FIRST VISIT</span></div>
+          <div class="panel-body">
+            <ul class="ai-list">
+              <li><b>四格數據</b>學習艙 7 座、任務模組 64 個、題目數量 ∞、批改回饋即時。</li>
+              <li><b>軌道圖</b>七顆行星依序是 EX 菁英艙與一到六年級，點任何一顆都能直接進那一艙。</li>
+              <li><b>CREW 選太空人</b>六個年級＋菁英艙，選了就記起來，主選單的「學習艙」會跟著跳。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>練過之後</h3><span class="tag red">RETURNING</span></div>
+          <div class="panel-body">
+            <ul class="ai-list">
+              <li><b>四格換成進度</b>今日任務 n/3、連續練習天數、本週練習題數、手上的運算晶片。</li>
+              <li><b>主按鈕變成接續</b>直接帶你去今天還沒完成的那一項任務，不用自己找。</li>
+              <li><b>軌道圖會上色</b>練過的艙會亮，星星拿滿的艙會再亮一層。</li>
+              <li><b>補簽卡提醒</b>昨天漏掉而今天可以補的時候，這裡會跳出提示。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="notice"><span>切換太空人<b>不會</b>刪掉任何紀錄。七座艙的進度各自獨立保存，換回來原本的星星還在。</span></div>
+    </section>
+
+    <section id="grade">
+      <div class="sec-head">
+        <div><p class="eyebrow">PAGE 02 / 學習艙</p><h2 class="sec-title">grade.html — 一艙的任務清單</h2>
+        <p class="lede lede-wide">網址後面的 <b class="mono">?g=1</b> 到 <b class="mono">?g=7</b> 決定是哪一艙，7 是菁英艙。</p></div>
+      </div>
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-head"><h3>上半部：本艙狀態</h3><span class="tag red">STATUS</span></div>
+        <div class="panel-body flush">
+          <div class="task-item">
+            <span class="task-no">01</span>
+            <span class="task-main"><b>四格統計</b><span>全艙累積星數、全艙總正確率、運算晶片、連續練習天數。一題都還沒做時正確率顯示「—」。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">02</span>
+            <span class="task-main"><b>研究員代號</b><span>點名字可以改，最多 12 個字。只存在這台裝置，不會傳出去。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">03</span>
+            <span class="task-main"><b>每日啟航</b><span>暖身 5 題、弱項 10 題、限時挑戰、錯題修復，四選一直接開始。每日 00:00 重新開始。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">04</span>
+            <span class="task-main"><b>今日任務</b><span>三項全部完成額外 +90 XP。每日 00:00 依弱項重新指派，錯題本是空的時候修復項自動算完成。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">05</span>
+            <span class="task-main"><b>AI 推薦</b><span>依「練過沒有、精熟度多少、星星拿幾顆、檢測答對沒有」排序，挑出最該練的那個模組直接帶你過去。</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-head"><h3>下半部：模組清單</h3><span class="tag">MODULES</span></div>
+        <div class="panel-body flush">
+          <div class="task-item">
+            <span class="task-no">01</span>
+            <span class="task-main"><b>星星</b><span>每個模組最多三顆：該次全對 3 顆、答對八成 2 顆、答對六成 1 顆。星星只會往上，不會被後來的失誤扣掉。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">02</span>
+            <span class="task-main"><b>精熟度標籤</b><span>還沒做過寫「未開啟」；85% 以上「精熟」、60% 以上「穩定」、其餘「待加強」。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">03</span>
+            <span class="task-main"><b>兩顆按鈕</b><span>「練習」是一般模式 10 題；「⏱ 限時」不給提示、時間到當場結算，並記個人最佳。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">04</span>
+            <span class="task-main"><b>課本版本</b><span>可選康軒／翰林／南一，模組旁邊就會標出對應的課本單元；不想看可以選「不顯示」。</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="notice"><span>課本對照含上下兩冊，翰林上學期為 115 學年度、其餘為 114 學年度，<b>請以學校實際課本為準</b>。菁英艙銜接國一到國二，不對照國小課本單元。</span></div>
+    </section>
+
+    <section id="probe">
+      <div class="sec-head">
+        <div><p class="eyebrow">PAGE 03 / 入艙檢測</p><h2 class="sec-title">不知道從哪裡開始就先做這個</h2>
+        <p class="lede lede-wide">一艙一次，每個模組各抽一題，最多 10 題，用來畫出起點，不是考試。</p></div>
+      </div>
+      <div class="card bracket" style="padding:24px">
+        <ul style="margin:0;padding-left:20px;font-size:14.5px;line-height:2">
+          <li>檢測的題目<b>不會</b>算進正確率、不會影響精熟度，答錯也<b>不會</b>進錯題本。</li>
+          <li>看到沒學過的單元，直接按「還沒學過，跳過」就好，跳過本身就是一種資訊。</li>
+          <li>一艙第一次答完給 60 XP，結果會回頭影響「AI 推薦」的排序：檢測答錯的模組會被排到最前面。</li>
+          <li>菁英艙的綜合複習、多步驟解題、全真模擬三個模組不列入檢測，因為它們本來就是混合題型。</li>
+          <li>想重做檢測，再按一次「入艙檢測」就會覆蓋舊的結果（重做不再給 XP）。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="play">
+      <div class="sec-head">
+        <div><p class="eyebrow">PAGE 04 / 答題頁</p><h2 class="sec-title">play.html — 整個系統的核心</h2>
+        <p class="lede lede-wide">題目在按下開始的那一刻才生成，每個人拿到的數字都不一樣。</p></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-head"><h3>畫面上的工具</h3><span class="tag">TOOLS</span></div>
+        <div class="panel-body flush">
+          <div class="task-item">
+            <span class="task-no">01</span>
+            <span class="task-main"><b>唸題目</b><span>用裝置內建的語音把題目唸出來，題目不會被送到任何伺服器。沒有中文語音的裝置就不會出現這顆。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">02</span>
+            <span class="task-main"><b>注音</b><span>只有一、二年級有，預設開啟，可以隨時關掉。三年級以上不提供。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">03</span>
+            <span class="task-main"><b>教具</b><span>數線、積木圖、分數條等視覺輔助。一、二年級預設開啟，其他年級預設關閉但隨時可以打開。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">04</span>
+            <span class="task-main"><b>提示</b><span>分層給，不會一次講完解法。限時挑戰與入艙檢測不提供提示。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">05</span>
+            <span class="task-main"><b>太空人夥伴</b><span>右下角的短句，只在連擊、升星這類時刻才說話，不會一直跳。</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-head"><h3>答錯之後會發生什麼</h3><span class="tag red">RESCUE</span></div>
+        <div class="panel-body flush">
+          <div class="task-item">
+            <span class="task-no">01</span>
+            <span class="task-main"><b>第一次答錯</b><span>只給提示，不公布答案，同一題可以再答一次。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">02</span>
+            <span class="task-main"><b>第二次還是錯</b><span>公布答案與完整詳解，並強制把圖解教具攤開來，就算你剛剛把教具關掉也一樣。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">03</span>
+            <span class="task-main"><b>補一題變化題</b><span>同模組、同難度再出一題，確認是真的懂了。變化題不算進題數，也不影響精熟度。</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-head"><h3>這樣算對錯</h3><span class="tag">SCORING</span></div>
+        <div class="panel-body">
+          <ul class="ai-list">
+            <li><b>第一次就對</b>精熟度算對，得 1 片運算晶片。</li>
+            <li><b>第二次才對</b>精熟度算對，但不給晶片。</li>
+            <li><b>兩次都錯</b>精熟度算錯，這題進錯題本。</li>
+            <li><b>變化題答對</b>補發 1 片晶片，當作把觀念撿回來的獎勵。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-head"><h3>鍵盤與輸入格式</h3><span class="tag">INPUT</span></div>
+        <div class="panel-body">
+          <ul class="ai-list">
+            <li><b class="mono">Enter</b>送出答案；已經送出時再按一次就是下一題。</li>
+            <li><b class="mono">1–4</b>沒有在打字的時候，數字鍵可以直接選選擇題的選項。</li>
+            <li><b>分數題</b>分子填完按 Enter 會自動跳到分母。等值分數算對，但系統會提醒最簡形式。</li>
+            <li><b>全形也可以</b>全形數字、中文句號、各種長短不一的減號都會自動換成半形。</li>
+            <li><b>格式錯誤不算錯</b>輸入框裡有非數字時只會跳提醒並晃一下，不會判錯、不會進錯題本。</li>
+            <li><b>小數容許誤差</b>答案是小數時允許 0.01 以內的誤差；圓周率一律使用 3.14。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-head"><h3>限時挑戰</h3><span class="tag red">TIMED</span></div>
+        <div class="panel-body">
+          <ul class="ai-list">
+            <li><b>總時限</b>每題 20 秒（一、二年級 30 秒）換算成一個總碼錶，剩 30 秒以內會變紅。</li>
+            <li><b>不給提示</b>也沒有答錯補救，答完一題就直接下一題。</li>
+            <li><b>時間到當場結算</b>沒答完的題目算沒做，已經答對的仍然計分。</li>
+            <li><b>會記個人最佳</b>結算頁會同時顯示本次用時與個人最佳紀錄。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h3>結算頁</h3><span class="tag">REPORT</span></div>
+        <div class="panel-body flush">
+          <div class="task-item">
+            <span class="task-no">01</span>
+            <span class="task-main"><b>四格數字</b><span>正確率、本次獲得 XP、獲得晶片、目前精熟度。限時挑戰會多出本次用時與個人最佳。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">02</span>
+            <span class="task-main"><b>星星</b><span>三顆是「完美通過，模組已精熟」，兩顆是「再一次就能全對」，零顆代表這個模組還要再練。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">03</span>
+            <span class="task-main"><b>錯題回顧</b><span>把這場答錯的題目列在下面，標出你填了什麼、正解是什麼、算式怎麼走。全對就不會有這一區。</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="notice"><span>每個模組每天最多只給 20 題的獎勵（XP 與晶片）。超過還是可以一直練，只是不再累積獎勵，避免靠刷量換收藏品。</span></div>
+    </section>
+
+    <section id="collect">
+      <div class="sec-head">
+        <div><p class="eyebrow">PAGE 05 / 標本艙</p><h2 class="sec-title">collect.html — 用晶片換收藏</h2>
+        <p class="lede lede-wide">答對一題掉一片運算晶片，拿來換 16 件標本。收藏品不給任何數值加成。</p></div>
+      </div>
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-head"><h3>16 件收藏與稀有度</h3><span class="tag red">16 ITEMS</span></div>
+        <div class="panel-body flush">
+          <div class="task-item">
+            <span class="task-no">01</span>
+            <span class="task-main"><b>常見 ★★</b><span>5、10、15、21 片晶片，共 4 件。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">02</span>
+            <span class="task-main"><b>稀有 ★★★</b><span>27、34、41、49 片晶片，共 4 件。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">03</span>
+            <span class="task-main"><b>史詩 ★★★★</b><span>57、66、75、85 片晶片，共 4 件。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">04</span>
+            <span class="task-main"><b>傳說 ★★★★★</b><span>95、106、117、129 片晶片，共 4 件。</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="split even">
+        <div class="panel">
+          <div class="panel-head"><h3>三個系列</h3><span class="tag">SERIES</span></div>
+          <div class="panel-body">
+            <ul class="ai-list">
+              <li><b>礦物</b>5 件，集滿 +150 XP。</li>
+              <li><b>生命</b>5 件，集滿 +150 XP。</li>
+              <li><b>裝備</b>6 件，集滿 +180 XP。</li>
+              <li><b>全部 16 件</b>再追加 400 XP 的策展人獎勵。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>卡片上的東西</h3><span class="tag">CARD</span></div>
+          <div class="panel-body">
+            <ul class="ai-list">
+              <li><b>真實科學／科幻想像</b>每張卡都標，16 件裡有 5 件是科幻想像，其餘 11 件有真實依據。</li>
+              <li><b>標本檔案</b>換到之後才會出現：解鎖條件、當時正在練哪個模組、當時累計答對幾題、當時階級。</li>
+              <li><b>我的探索紀錄</b>自己寫的筆記，最多 200 字，邊打邊存。</li>
+              <li><b>展示櫃</b>三個位子，點卡片就能放上去；沒放滿的位子會留空台座。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="notice"><span><b>補簽卡</b>一張 35 片晶片，最多持有 5 張。只能補「昨天漏掉的那一天」，空兩天就接不回來；補完要今天真的練一場才算接上，還沒練之前不能再補第二張。</span></div>
+    </section>
+
+    <section id="dash">
+      <div class="sec-head">
+        <div><p class="eyebrow">PAGE 06 / 能力分析</p><h2 class="sec-title">dashboard.html — 給家長看的那一頁</h2>
+        <p class="lede lede-wide">預設顯示自己那一艙，上方可以切換到其他艙或「全部」。</p></div>
+      </div>
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-body flush">
+          <div class="task-item">
+            <span class="task-no">01</span>
+            <span class="task-main"><b>五格總覽</b><span>階級與 XP、累積星數、正確率、平均精熟度、連續練習天數。沒有資料的格子顯示「—」而不是 0。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">02</span>
+            <span class="task-main"><b>雷達圖</b><span>每個模組一個軸，紅色凹陷的方向就是這週該補的地方。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">03</span>
+            <span class="task-main"><b>弱項榜</b><span>只列作答滿 10 題以上、而且有答錯過的模組，依精熟度由低到高最多 10 筆。題數不夠時會明說「資料還不夠」。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">04</span>
+            <span class="task-main"><b>錯題本</b><span>最多保留 60 題、畫面顯示 30 筆。每一筆可以按「修復 · 3 題」重練，或按「已學會」移除。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">05</span>
+            <span class="task-main"><b>錯誤原因分析</b><span>把錯題歸類成位值差一位、數字順序顛倒、進位或借位、題目沒讀完、觀念還沒建立等。不到 3 題時只說「還看不出模式」，不硬給結論。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">06</span>
+            <span class="task-main"><b>本週學習報告</b><span>練習天數、完成題數、正確率跟上週比較，列出最多兩項優勢與兩項待加強，附一句下週建議。一週從星期一算起。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">07</span>
+            <span class="task-main"><b>最近紀錄</b><span>最近 8 次練習的模組、題數與正確率。</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="split even">
+        <div class="panel">
+          <div class="panel-head"><h3>分享成績圖</h3><span class="tag red">SHARE</span></div>
+          <div class="panel-body">
+            <ul class="ai-list">
+              <li><b>先預覽再送出</b>按下去會先跳出圖片預覽，確認沒問題才按「傳給家長」。</li>
+              <li><b>手機</b>會打開系統分享面板，可以直接選 LINE。</li>
+              <li><b>電腦</b>則是直接下載圖檔，再自己貼到對話視窗。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>清除進度</h3><span class="tag">RESET</span></div>
+          <div class="panel-body">
+            <ul class="ai-list">
+              <li><b>會問一次</b>確認視窗寫明「此動作無法復原」。</li>
+              <li><b>清得很乾淨</b>星星、XP、晶片、收藏、錯題本、連續天數全部歸零。</li>
+              <li><b>只影響這台裝置</b>別台裝置上的紀錄本來就是分開的。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="teacher">
+      <div class="sec-head">
+        <div><p class="eyebrow">PAGE 07 / 派作業</p><h2 class="sec-title">teacher.html — 老師用的出題機</h2>
+        <p class="lede lede-wide">選完條件就產生一條連結和一張 QR Code，學生免安裝、免註冊。</p></div>
+      </div>
+      <div class="panel" style="margin-bottom:14px">
+        <div class="panel-body flush">
+          <div class="task-item">
+            <span class="task-no">01</span>
+            <span class="task-main"><b>選年級</b><span>七座學習艙之外還有一組「資優挑戰」，裡面是初階／中階／高階三個跨年級模組。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">02</span>
+            <span class="task-main"><b>選模組</b><span>該艙的所有任務模組，一次指定一個。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">03</span>
+            <span class="task-main"><b>選題數</b><span>5、10、15、20 題四選一，預設 10 題。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">04</span>
+            <span class="task-main"><b>選模式</b><span>一般練習有提示、有詳解、不計時；限時挑戰不給提示、時間到當場結算，適合當小考前的計時練習。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">05</span>
+            <span class="task-main"><b>填班級名稱</b><span>選填，最多 20 字，會顯示在學生的答題頁上方，方便他知道這是哪一份作業。</span></span>
+          </div>
+          <div class="task-item">
+            <span class="task-no">06</span>
+            <span class="task-main"><b>複製連結／列印</b><span>列印是白底的單張作業單，含 QR Code、網址、姓名與完成日期欄。</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="notice"><span>連結裡只有模組代號、題數與模式，<b>不含任何學生資料</b>。題目是即時生成的，每個學生拿到的數字都不一樣，不會抄。學生做完請把成績截圖、或用「分享成績圖」傳給老師。</span></div>
+    </section>
+
+    <section id="notes">
+      <div class="sec-head">
+        <div><p class="eyebrow">FAQ / 注意事項</p><h2 class="sec-title">先知道這幾件事</h2></div>
+      </div>
+      <div class="card bracket" style="padding:24px">
+        <ul style="margin:0;padding-left:20px;font-size:14.5px;line-height:2">
+          <li><b>沒有帳號、沒有伺服器。</b>所有進度存在這台裝置的瀏覽器裡，換裝置不會同步，清除瀏覽資料會一併消失。</li>
+          <li><b>無痕視窗可以練，但關掉就沒了。</b>想留紀錄請用一般視窗。</li>
+          <li><b>需要開啟 JavaScript。</b>題目是瀏覽器即時算出來的，關掉就無法作答。</li>
+          <li><b>可以離線練習。</b>連過一次之後，頁面會被裝置暫存起來，沒有網路也能繼續做題。</li>
+          <li><b>收藏品不影響學習。</b>它不給任何數值加成，也不會改變題目難度，純粹是多練幾題的理由。</li>
+          <li><b>這裡的「AI」是規則，不是對話。</b>詳細說明在<a href="about.html">關於課程</a>那一頁。</li>
+          <li><b>課本對照僅供參考。</b>各校實際進度不同，請以學校發的課本為準。</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot" id="foot"></footer>
+
+<script src="assets/js/engine.js"></script>
+<script src="assets/js/progress.js"></script>
+<script src="assets/js/sfx.js"></script>
+<script src="assets/js/ui.js"></script>
+<script>
+(function () {
+  const U = MathLab.ui;
+  U.renderConsole('guide');
+  U.renderFoot();
+})();
+</script>
+</body>
+</html>

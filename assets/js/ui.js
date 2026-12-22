@@ -70,6 +70,7 @@
     { href: 'grade.html', label: '學習艙', key: 'grade' },
     { href: 'dashboard.html', label: '能力分析', key: 'dash' },
     { href: 'collect.html', label: '標本艙', key: 'collect' },
+    { href: 'guide.html', label: '使用手冊', key: 'guide' },
     { href: 'about.html', label: '關於課程', key: 'about' },
   ];
 
