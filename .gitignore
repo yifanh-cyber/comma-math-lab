@@ -1,2 +1,7 @@
 .DS_Store
 .playwright-mcp/
+
+# 底線開頭的 HTML 是截圖／錄影用的本機工具，不是網站的一部分。
+# 一定要擋掉：_seed.html 一打開就清空 localStorage 再灌假進度，
+# 誤推到 GitHub Pages 的話，學生點到就等於學習紀錄全沒了。
+_*.html
