@@ -209,7 +209,13 @@
           <img class="brand-mark" src="assets/img/brand-mark.webp" alt="" width="176" height="169">
           <img class="brand-word" src="assets/img/brand-word.webp" alt="" width="600" height="160">
         </a>
-        <span class="console-live"><span class="dot-live"></span>ORBIT LINK ONLINE · 星圖即時生成題目</span>
+        ${/* 尾巴原本還有「· 星圖即時生成題目」。主選單加到六項、右邊又多了
+             造訪計數之後，這一列的總寬變成 1200px，而 .console-inner 的
+             max-width 是寫死的 1180 —— 螢幕再寬也不會變，所以不是某個
+             解析度放不下，是永遠放不下，主選單會固定折成兩行。
+             這七個字首頁大標本來就講過一次（「每一題都由演算法即時生成」），
+             是這一列裡最便宜的 107px。 */ ''}
+        <span class="console-live"><span class="dot-live"></span>ORBIT LINK ONLINE</span>
         <nav class="console-nav" aria-label="主選單">
           ${NAV.map((n) => `<a href="${n.href}" class="${n.key === active ? 'on' : ''}"${n.key === active ? ' aria-current="page"' : ''}>${n.label}</a>`).join('')}
         </nav>
@@ -218,6 +224,7 @@
             aria-label="開啟或關閉宇宙音效與背景音樂"
             title="開啟／關閉宇宙音效">${sfxIcon(S.on)}</button>
           ${bgmMarkup()}
+          ${visitMarkup()}
         </div>
       </div>`;
     const b = qs('#sfxBtn');
@@ -227,6 +234,65 @@
       b.innerHTML = sfxIcon(S.on);
     });
     bindBgm();
+    countVisit();
+  }
+
+  /* 造訪計數。
+   *
+   * 這站沒有後端，數字只能跟外部服務要。用的是 Abacus（免註冊、免金鑰、
+   * CORS 開放）—— 先前常見的 countapi.xyz 已經停止服務，別再接那個。
+   *
+   * 送出去的只有「有人打開了這一頁」，沒有任何學習紀錄、沒有 cookie、
+   * 沒有識別碼。但它終究是一個對外請求，所以 about／guide 兩頁的
+   * 「不會把資料送到任何地方」那句得跟著改口徑，不能繼續寫成全稱。
+   *
+   * 這個 key 是用 /create/?initializer=1219 開的，所以上線第一次造訪就是
+   * 1220 —— 老闆指定的起算基數。基數放在服務端而不是寫成 JS 裡的
+   * 「value + 1220」，是因為後者任何人按 F12 都看得到自己被墊了多少。
+   * 要改數字得用建立當下發的 admin_key，存在 repo 外的 .abacus-key，
+   * 沒有進版控（這是公開 repo）。 */
+  const VISIT_URL = 'https://abacus.jasoncameron.dev/hit/comma-math-lab/site';
+  const VISIT_CACHE = 'commaMathLab.visits';
+
+  function visitMarkup() {
+    /* 先不給數字也不佔位：拿不到就讓它一直藏著。
+     * 預設畫一個「VISITS —」在那邊，服務掛掉時反而更像壞了。 */
+    return `
+      <span class="sfx-btn visit-ct" id="visitCt" hidden title="這個網站被打開過的總次數">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none"
+          stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+        </svg><span class="sfx-lab">VISITS <span id="visitNum"></span></span>
+      </span>`;
+  }
+
+  function countVisit() {
+    const el = qs('#visitCt');
+    const num = qs('#visitNum');
+    if (!el || !num) return;
+    const show = (v) => {
+      /* 千分位讓五位數以上還讀得出來；數字用 tabular-nums 排，
+       * 不然每翻一位整條主控列都會跟著抖一下。 */
+      num.textContent = Number(v).toLocaleString('en-US');
+      el.hidden = false;
+    };
+
+    /* 一次 session 只加一次。不擋的話，學生在站內點七頁就被算成七次造訪，
+     * 數字會變成「頁面瀏覽數」—— 那不是右上角那個詞的意思。 */
+    let cached = null;
+    try { cached = sessionStorage.getItem(VISIT_CACHE); } catch (e) { /* 封鎖 storage 就每頁都算 */ }
+    if (cached) { show(cached); return; }
+
+    fetch(VISIT_URL, { mode: 'cors', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || typeof d.value !== 'number') return;
+        try { sessionStorage.setItem(VISIT_CACHE, String(d.value)); } catch (e) { /* 同上 */ }
+        show(d.value);
+      })
+      /* 離線、被擋廣告、服務停掉 —— 一律就是不顯示。
+       * 這個數字跟「能不能做題」毫無關係，不該讓它把主控列弄出錯誤訊息。 */
+      .catch(() => {});
   }
 
   /* 背景音樂選單。音效開關只管「要不要有聲音」，這顆管「要哪一首」——

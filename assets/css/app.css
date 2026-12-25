@@ -162,7 +162,10 @@ button { font-family: inherit; }
   height: 60px;
   display: flex;
   align-items: center;
-  gap: 24px;
+  /* 24px 是六項主選單加上造訪計數之後放不下的那個值。真正有感的只有
+   * 品牌↔狀態、選單↔音效這兩道縫（選單自己有 margin-left:auto 撐開），
+   * 縮到 16 看不太出來，但換到的 24px 足夠讓計數跑到六位數都還是一行。 */
+  gap: 16px;
 }
 /* 品牌區＝主視覺切下來的兩片 PNG/WebP，不是文字。
  * 兩片都已經去背（太空人用連通區域去背，字樣用亮度當 alpha），
@@ -181,7 +184,9 @@ button { font-family: inherit; }
 .console-nav a {
   display: inline-flex; align-items: center;
   font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.1em;
-  padding: 6px 12px; color: rgba(255, 255, 255, 0.55);
+  /* 左右各 10（原本 12）：1024 寬的平板橫放時，六項主選單加上造訪計數
+   * 剛好差這 24px 才不折行。視覺上看不出來，折成兩行很明顯。 */
+  padding: 6px 10px; color: rgba(255, 255, 255, 0.55);
   border: 1px solid transparent; text-transform: uppercase; border-radius: 2px;
 }
 .console-nav a:hover { color: var(--white); border-color: var(--line); background: var(--surf); }
@@ -199,6 +204,21 @@ button { font-family: inherit; }
 .sfx-btn:hover { color: var(--white); background: var(--surf); }
 .sfx-btn[aria-pressed="true"] { color: var(--red-hi); border-color: var(--red-line); }
 .sfx-lab { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; }
+
+/* 造訪計數沿用 .sfx-btn 的外觀，但它是讀數不是按鈕：游標不該變手指，
+ * 也不該有 hover 變色。[hidden] 必須重寫一次 —— .sfx-btn 的 inline-flex
+ * 權重比 UA 樣式表的 [hidden]{display:none} 高，不蓋掉的話「還沒拿到
+ * 數字」的狀態會是一顆空殼框停在主控列上。 */
+/* line-height 要補回 normal：旁邊兩顆是 <button>，瀏覽器預設就給 normal，
+ * 這顆是 <span>，會去繼承 body 的 1.65 —— 10px 的字算出 16.5px 行高，
+ * 整顆比 SFX／MISSION 高 2px，三顆並排時中間那顆會自己凸出來。 */
+/* nowrap：寬度再怎麼不夠，「VISITS 1,234」也不能被折成上下兩截 ——
+ * 那會把整條主控列撐高，看起來像壞掉而不是像變窄。 */
+.visit-ct { cursor: default; line-height: normal; white-space: nowrap; }
+.visit-ct:hover { color: rgba(255, 255, 255, 0.55); background: transparent; }
+.visit-ct[hidden] { display: none; }
+/* 數字用等寬數列排，不然每進位一次整條主控列都會跟著抖一下 */
+#visitNum { font-variant-numeric: tabular-nums; color: var(--white); }
 
 /* 音效開關 + 背景音樂選單並排成一組 */
 .audio-ctl { display: inline-flex; align-items: center; }
@@ -250,6 +270,10 @@ button { font-family: inherit; }
   display: flex; align-items: center; gap: 7px;
   font-family: var(--mono); font-size: 11px; color: var(--txt-dim);
 }
+/* 1180 是 --shell 的值：再窄一點，六項主選單＋三顆控制鈕就擠不下這一列。
+ * 先前只在 620 以下藏，所以 620–1180 之間主選單會折成兩行、造訪計數被壓成
+ * 上下兩截。這行狀態燈是裝飾，第一個該讓位的就是它。 */
+@media (max-width: 1180px) { .console-live { display: none; } }
 .dot-live {
   width: 6px; height: 6px; border-radius: 50%; background: var(--red);
   box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.6);
