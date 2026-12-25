@@ -249,8 +249,9 @@
    * 這個 key 是用 /create/?initializer=1219 開的，所以上線第一次造訪就是
    * 1220 —— 老闆指定的起算基數。基數放在服務端而不是寫成 JS 裡的
    * 「value + 1220」，是因為後者任何人按 F12 都看得到自己被墊了多少。
-   * 要改數字得用建立當下發的 admin_key，存在 repo 外的 .abacus-key，
-   * 沒有進版控（這是公開 repo）。 */
+   * 要改數字得用建立當下發的 admin_key，存在 ~/.comma/math-lab-abacus-key.txt，
+   * 刻意放在 repo 外、不進版控（這是公開 repo）。改值是 POST /set/，key 放
+   * Authorization: Bearer 標頭 —— 塞進查詢字串的話會被 308 丟到說明頁。 */
   const VISIT_URL = 'https://abacus.jasoncameron.dev/hit/comma-math-lab/site';
   const VISIT_CACHE = 'commaMathLab.visits';
 
